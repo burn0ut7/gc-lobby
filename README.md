@@ -157,8 +157,10 @@ The standalone Workbench DLL installer and tools live in `external/source`:
 - `integrations/StatsIngest` and `integrations/Contracts`: separately deployed
   statistics/history service and shared data contracts. Follow the service README
   for PostgreSQL setup, migrations and profile access; the mod does not host it.
-- `integrations/MapDrawing`: separate optional addon requiring GC Lobby and
-  Map Drawing (`656AC01634459D8D`); publish it independently if needed.
+- `integrations/MapDrawing`: load **GC Lobby Map Drawing Plans** alongside GC Lobby
+  and Till W's **Map Drawing** (`656AC01634459D8D`) for drawing on the lobby
+  and briefing maps. With the default bindings, hold Left Shift, left-click
+  at least two points, then release Shift to finish the line.
 - `authoring`: detailed mission-authoring references.
 
 Test projects, captures and historical development notes are not release inputs.
