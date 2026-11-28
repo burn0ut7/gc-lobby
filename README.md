@@ -158,8 +158,8 @@ The standalone Workbench DLL installer and tools live in `external/source`:
   statistics/history service and shared data contracts. Follow the service README
   for PostgreSQL setup, migrations and profile access; the mod does not host it.
 - `integrations/MapDrawing`: load **GC Lobby Map Drawing Plans** alongside GC Lobby
-  and Till W's **Map Drawing** (`656AC01634459D8D`) for drawing on the lobby
-  and briefing maps. With the default bindings, hold Left Shift, left-click
+  and Till W's **Map Drawing** (`656AC01634459D8D`) for briefing map plan capture and recovery.
+  Preview supports panning and zooming. On the briefing map, hold Left Shift, left-click
   at least two points, then release Shift to finish the line.
 - `authoring`: detailed mission-authoring references.
 

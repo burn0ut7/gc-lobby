@@ -1,15 +1,13 @@
 class GC_Lobby_PreviewMenu : ChimeraMenuBase
 {
-	protected static const string INPUT_CONTEXT = "GC_Lobby_Preview";
-	protected static const int EDITOR_MANAGER_ATTACH_RETRIES = 20;
+	protected Widget m_wBriefingView;
+	protected SCR_InputButtonComponent m_BriefingToggle;
 
     protected SCR_MapEntity m_MapEntity;
 	protected ref GC_LobbyMenuChat m_MenuChat;
 	protected GC_HeaderComponent m_Header;
 	protected GC_LobbyManager m_LobbyManager;
 	protected GC_PlayerListTabsComponent m_PlayerListTabs;
-	protected SCR_EditorManagerEntity m_EditorManager;
-	protected int m_iEditorManagerAttachAttempts;
 	protected InputManager m_InputManager;
 
     override void OnMenuInit()
@@ -49,8 +47,15 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 		}
 
 		ApplyViewPresentation();
-		m_iEditorManagerAttachAttempts = 0;
-		AttachEditorManager();
+		m_wBriefingView = GetRootWidget().FindAnyWidget("BriefingView");
+		Widget button = GetRootWidget().FindAnyWidget("BriefingToggle");
+		if (button)
+		{
+			button.SetVisible(true);
+			m_BriefingToggle = SCR_InputButtonComponent.Cast(button.FindHandler(SCR_InputButtonComponent));
+		}
+		if (m_BriefingToggle)
+			m_BriefingToggle.m_OnActivated.Insert(OnToggleBriefing);
 
 		m_InputManager = GetGame().GetInputManager();
 		if (m_InputManager)
@@ -65,8 +70,21 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 
     override void OnMenuUpdate(float tDelta)
     {
+		super.OnMenuUpdate(tDelta);
 		if (m_MenuChat)
 			m_MenuChat.Update(tDelta);
+		if (!m_InputManager || !IsFocused() || !GC_LobbyGameMode.GetGameMode())
+			return;
+
+		// A higher-priority menu context suppresses the native map mouse actions.
+		// Activate only the additional shortcuts while this map owns focus.
+		m_InputManager.ActivateAction("GC_ToggleBriefing");
+		m_InputManager.ActivateAction("GC_OpenLobby");
+		m_InputManager.ActivateAction("GC_AdminVON");
+		m_InputManager.ActivateAction("MenuBack");
+		m_InputManager.ActivateAction("EditorToggle");
+		m_InputManager.ActivateAction("VONDirect");
+		m_InputManager.ActivateAction("VONChannel");
     }
 
 	//------------------------------------------------------------------------------------------------
@@ -95,11 +113,10 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 
 		if (m_LobbyManager)
 			m_LobbyManager.m_OnLobbyPhaseChanged.Remove(OnLobbyPhaseChanged);
-		if (m_EditorManager)
-			m_EditorManager.GetOnClosed().Remove(OnEditorClosed);
-
-		GetGame().GetCallqueue().Remove(AttachEditorManager);
-		GetGame().GetCallqueue().Remove(RestoreMapActionsAfterEditor);
+		if (m_BriefingToggle)
+			m_BriefingToggle.m_OnActivated.Remove(OnToggleBriefing);
+		m_BriefingToggle = null;
+		m_wBriefingView = null;
         GetGame().GetCallqueue().Remove(OpenMap);
 		GetGame().GetCallqueue().Remove(OpenMapNow);
 		SCR_MapEntity.GetOnMapClose().Remove(OnPreviousMapClosed);
@@ -117,7 +134,6 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 			m_MapEntity.CloseMap();
 
 		m_Header = null;
-		m_EditorManager = null;
 		m_LobbyManager = null;
 		m_PlayerListTabs = null;
 		m_MenuChat = null;
@@ -139,46 +155,12 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 		ArmaReforgerScripted.OpenPauseMenu(false, true);
 	}
 
-	protected void AttachEditorManager()
+	protected void OnToggleBriefing()
 	{
-		if (m_EditorManager)
+		if (!IsFocused() || !m_wBriefingView || !GC_LobbyGameMode.GetGameMode())
 			return;
 
-		m_EditorManager = SCR_EditorManagerEntity.GetInstance();
-		if (m_EditorManager)
-		{
-			m_EditorManager.GetOnClosed().Insert(OnEditorClosed);
-			return;
-		}
-
-		m_iEditorManagerAttachAttempts++;
-		if (m_iEditorManagerAttachAttempts < EDITOR_MANAGER_ATTACH_RETRIES)
-			GetGame().GetCallqueue().CallLater(AttachEditorManager, 250);
-	}
-
-	protected void OnEditorClosed()
-	{
-		GetGame().GetCallqueue().Remove(RestoreMapActionsAfterEditor);
-		GetGame().GetCallqueue().CallLater(RestoreMapActionsAfterEditor, 0);
-	}
-
-	protected void RestoreMapActionsAfterEditor()
-	{
-		InputManager inputManager = GetGame().GetInputManager();
-		if (!inputManager)
-		{
-			Print("GC | Cannot restore map actions after editor close: input manager is null", LogLevel.WARNING);
-			return;
-		}
-
-		inputManager.ActivateContext(INPUT_CONTEXT);
-		if (!inputManager.IsContextActive(INPUT_CONTEXT))
-		{
-			PrintFormat("GC | Failed to restore map action context '%1' after editor close", INPUT_CONTEXT, level: LogLevel.WARNING);
-			return;
-		}
-
-		PrintFormat("GC | Restored map action context '%1' after editor close", INPUT_CONTEXT);
+		m_wBriefingView.SetVisible(!m_wBriefingView.IsVisible());
 	}
 
 	protected void OnLobbyPhaseChanged(SCR_EGameModeState phase)
