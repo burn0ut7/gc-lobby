@@ -50,6 +50,10 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 		super.EOnFrame(owner, timeSlice);
 		if (GetGameMode() != this || RplSession.Mode() == RplMode.Dedicated)
 			return;
+		// Loading and spawn can finish after Preview opens and restore the SFX mix.
+		if (GetState() == SCR_EGameModeState.PREGAME && AudioSystem.GetMasterVolume(AudioSystem.SFX) > 0)
+			UpdateLocalPhaseAudio();
+
 		PlayerController controller = GetGame().GetPlayerController();
 		if (!controller)
 			return;
