@@ -476,8 +476,10 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected void RebuildFactions()
 	{
-		array<Faction> factions = {};
-		GetGame().GetFactionManager().GetFactionsList(factions);
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (!manager)
+			return;
+		array<Faction> factions = manager.GetRegisteredFactions();
 		string signature;
 		foreach (Faction faction : factions)
 		{
@@ -499,6 +501,11 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 				continue;
 			keys.Insert(faction.GetFactionKey());
 			labels.Insert(WidgetManager.Translate(faction.GetFactionName()) + " (" + faction.GetFactionKey() + ")");
+		}
+		for (int i = m_aSelectedFactions.Count() - 1; i >= 0; i--)
+		{
+			if (!keys.Contains(m_aSelectedFactions[i]))
+				m_aSelectedFactions.RemoveOrdered(i);
 		}
 		foreach (int index, string key : keys)
 		{

@@ -39,6 +39,12 @@ class GC_AdminSearchFilter : SCR_ComboBoxComponent
 			m_iSelectedItem = m_aValues.Find(m_sValue);
 			if (m_iSelectedItem > 0)
 				SetInputText(m_aElementNames[m_iSelectedItem]);
+			else if (m_iSelectedItem < 0)
+			{
+				m_bChosen = false;
+				m_sValue = "";
+				SetInputText("");
+			}
 		}
 		if (m_bOpened)
 		{

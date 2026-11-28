@@ -227,7 +227,7 @@ ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.la
     }
     ScrollLayoutWidgetClass {
      Name "NoticeFactionScroll" Slot FrameWidgetSlot {
-      Anchor 0 .29 .65 .72 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0
+      Anchor 0 .29 .65 .81 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0
      }
      "Scrollbar Always Visible" 1 {
       VerticalLayoutWidgetClass {

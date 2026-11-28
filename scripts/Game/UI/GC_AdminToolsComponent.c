@@ -2,6 +2,8 @@
 class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 {
 	protected static Widget s_wPanel;
+	protected static const int FACTION_ROW_HEIGHT = 40;
+	protected static const int MAX_VISIBLE_FACTIONS = 6;
 	protected GC_LobbyManager m_Manager;
 	protected GC_LobbyPlayerController m_Controller;
 	protected GC_AdminPlayerPicker m_Targets;
@@ -197,6 +199,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		{
 			m_Manager.m_OnPlayerRoleChanged.Insert(OnRoleChanged);
 			m_Manager.m_OnFactionTopologyChanged.Insert(OnFactionsChanged);
+			m_Manager.m_OnRegistryReset.Insert(OnRegistryReset);
 			m_Manager.m_OnSlotPresentationChanged.Insert(OnFactionSlotChanged);
 			m_Manager.m_OnPlayerDisconnected.Insert(OnFactionPlayerChanged);
 			m_Manager.m_OnPlayerConnected.Insert(OnFactionPlayerChanged);
@@ -502,20 +505,29 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		m_wRoot.FindAnyWidget("MessagePlayersLabel").SetVisible(selectedMessage);
 		Widget factionScroll = m_wRoot.FindAnyWidget("MessageFactionScroll");
 		factionScroll.SetVisible(factionTarget || (message && m_eMessageAudience == GC_EAdminMessageAudience.FACTION));
+		float listHeight = FACTION_ROW_HEIGHT * Math.Min(m_mFactionButtons.Count(), MAX_VISIBLE_FACTIONS);
+		float listTop = 0.36;
+		float topOffset;
+		if (teleport)
+			listTop = 0.30;
+		else if (clothing)
+			listTop = 0.46;
+		else if (message)
+		{
+			listTop = 0.26;
+			topOffset = 100; // MessageAudienceGroup height plus bottom padding.
+			SizeLayoutWidget.Cast(m_wRoot.FindAnyWidget("MessageFactionSpace")).SetHeightOverride(listHeight);
+		}
+		FrameSlot.SetAnchorMin(factionScroll, 0.24, listTop);
+		FrameSlot.SetAnchorMax(factionScroll, 0.94, listTop);
+		FrameSlot.SetOffsets(factionScroll, 0, topOffset, 0, -(topOffset + listHeight));
 		if (teleport)
 		{
-			FrameSlot.SetAnchorMin(factionScroll, 0.24, 0.30);
-			FrameSlot.SetAnchorMax(factionScroll, 0.94, 0.30);
-			FrameSlot.SetOffsets(factionScroll, 0, 0, 0, -88);
-		}
-		else
-		{
-			float factionOffset;
-			if (clothing)
-				factionOffset = 0.1;
-			FrameSlot.SetAnchorMin(factionScroll, 0.24, 0.36 + factionOffset);
-			FrameSlot.SetAnchorMax(factionScroll, 0.94, 0.46 + factionOffset);
-			FrameSlot.SetOffsets(factionScroll, 0, 0, 0, 0);
+			float destinationTop = 110;
+			if (m_bTeleportFaction)
+				destinationTop = listHeight + 22;
+			FrameSlot.SetOffsets(m_wRoot.FindAnyWidget("ToLabel"), 0, destinationTop, 0, -(destinationTop + 22));
+			FrameSlot.SetOffsets(m_wRoot.FindAnyWidget("ToPlayer"), 0, destinationTop + 28, 0, -(destinationTop + 88));
 		}
 		m_wRoot.FindAnyWidget("TeleportScope").SetVisible(teleport || unstuck);
 		m_wRoot.FindAnyWidget("ScopeFaction").SetVisible(playerScope);
@@ -875,9 +887,16 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void OnRegistryReset(int revision)
+	{
+		OnFactionsChanged(null);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void OnFactionsChanged(Faction faction)
 	{
 		m_bConfirmFactionTeleport = false;
+		m_Ending.RefreshFactions();
 		RebuildFactions();
 		Refresh();
 	}
@@ -892,8 +911,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		while (rows.GetChildren())
 			rows.GetChildren().RemoveFromHierarchy();
 		array<string> keys = {};
-		array<Faction> factions = {};
-		GetGame().GetFactionManager().GetFactionsList(factions);
+		array<Faction> factions = m_Manager.GetRegisteredFactions();
 		foreach (Faction faction : factions)
 		{
 			if (!faction)
@@ -956,6 +974,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		{
 			m_Manager.m_OnPlayerRoleChanged.Remove(OnRoleChanged);
 			m_Manager.m_OnFactionTopologyChanged.Remove(OnFactionsChanged);
+			m_Manager.m_OnRegistryReset.Remove(OnRegistryReset);
 			m_Manager.m_OnSlotPresentationChanged.Remove(OnFactionSlotChanged);
 			m_Manager.m_OnPlayerDisconnected.Remove(OnFactionPlayerChanged);
 			m_Manager.m_OnPlayerConnected.Remove(OnFactionPlayerChanged);

@@ -350,8 +350,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
   }
   ScrollLayoutWidgetClass {
    Name "MessageFactionScroll"
-   Slot FrameWidgetSlot { Anchor 0.24 0.36 0.94 0.46 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
-   "Scrollbar Always Visible" 1
+   Slot FrameWidgetSlot { Anchor 0.24 0.36 0.94 0.36 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -240 }
    {
     VerticalLayoutWidgetClass {
      Name "MessageFactionRows"

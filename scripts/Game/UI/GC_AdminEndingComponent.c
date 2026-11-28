@@ -56,8 +56,17 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 		}
 		if (!opening)
 			return;
-		array<Faction> factions = {};
-		GetGame().GetFactionManager().GetFactionsList(factions);
+		RefreshFactions();
+		Poll();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RefreshFactions()
+	{
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (!m_bActive || !manager)
+			return;
+		array<Faction> factions = manager.GetRegisteredFactions();
 		array<string> labels = {"Choose faction"}, values = {""}, terms = {""};
 		foreach (Faction faction : factions)
 		{
@@ -66,7 +75,6 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 			terms.Insert(faction.GetFactionKey());
 		}
 		m_Faction.SetChoices(labels, values, terms);
-		Poll();
 	}
 
 	//------------------------------------------------------------------------------------------------
