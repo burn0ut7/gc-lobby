@@ -9,21 +9,23 @@ class GC_AutoAdmin
 		if (!Replication.IsServer() || !mode || mode.FindComponent(GC_LobbyManager) != owner)
 			return;
 
-		PlayerManager players = GetGame().GetPlayerManager();
-		if (playerId <= 0 || !players.IsPlayerConnected(playerId))
+		if (playerId <= 0)
 			return;
 
 		BackendApi backend = GetGame().GetBackendApi();
-		if (!backend || backend.GetPlayerIdentityId(playerId).IsEmpty())
+		if (!backend)
 		{
 			GC_AdminActionLogger.Log(playerId, "auto-admin", "server-config game.admins", "rejected-unresolved-identity");
 			return;
 		}
+		// The audited player ID is the input to the engine's configured-admin lookup.
+		// The separate identity string can still be empty during this callback.
 		if (!backend.IsListedServerAdmin(playerId))
 		{
 			GC_AdminActionLogger.Log(playerId, "auto-admin", "server-config game.admins", "not-listed");
 			return;
 		}
+		PlayerManager players = GetGame().GetPlayerManager();
 		if (players.HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR))
 			return;
 
