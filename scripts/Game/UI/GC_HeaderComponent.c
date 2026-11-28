@@ -9,6 +9,7 @@ class GC_HeaderComponent : SCR_ScriptedWidgetComponent
     protected const int VIEW_DEBRIEF = 4;
 
     protected ref array<GC_HeaderButtonComponent> m_aButtons = {};
+    protected SCR_ButtonTextComponent m_AdminTools;
     protected GC_LobbyManager m_LobbyManager;
     protected int m_iActiveState = -1;
     protected bool m_bInitialized;
@@ -45,6 +46,9 @@ class GC_HeaderComponent : SCR_ScriptedWidgetComponent
                 button.m_OnClicked.Remove(OnButtonClicked);
         }
 
+        if (m_AdminTools)
+            m_AdminTools.m_OnClicked.Remove(OnAdminToolsClicked);
+        m_AdminTools = null;
         m_aButtons.Clear();
         m_LobbyManager = null;
         m_bInitialized = false;
@@ -58,6 +62,14 @@ class GC_HeaderComponent : SCR_ScriptedWidgetComponent
 
         m_bInitialized = true;
 		UpdateMissionHeader(SCR_MissionHeader.Cast(GetGame().GetMissionHeader()));
+
+        m_AdminTools = SCR_ButtonTextComponent.GetButtonText("HeaderAdminTools", m_wRoot);
+        if (m_AdminTools)
+        {
+            m_AdminTools.SetText("Admin Tools");
+            m_AdminTools.SetToggleable(false);
+            m_AdminTools.m_OnClicked.Insert(OnAdminToolsClicked);
+        }
 
         RegisterButton("Mission Preview Button");
         RegisterButton("Lobby Button");
@@ -228,8 +240,16 @@ class GC_HeaderComponent : SCR_ScriptedWidgetComponent
         return m_iActiveState;
     }
 
+    protected void OnAdminToolsClicked(SCR_ButtonBaseComponent button)
+    {
+        GC_AdminToolsComponent.Open();
+    }
+
     protected void RefreshButtonStates()
     {
+        if (m_AdminTools)
+            m_AdminTools.SetVisible(IsLocalAdmin());
+
         foreach (GC_HeaderButtonComponent button : m_aButtons)
         {
             if (!button)

@@ -17,11 +17,7 @@ class GC_AdminSendMessageAction : GC_AdminOpenToolsAction
 	//------------------------------------------------------------------------------------------------
 	override bool CanExecute(GC_ContextMenuContext context)
 	{
-		if (!super.CanExecute(context))
-			return false;
-		if (context.GetSlot())
-			return context.GetSlot().GetPlayerId() > 0;
-		return context.GetPlayerId() > 0;
+		return super.CanExecute(context) && GetCurrentTarget(context) > 0;
 	}
 
 	//------------------------------------------------------------------------------------------------

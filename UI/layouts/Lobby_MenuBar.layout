@@ -383,11 +383,19 @@ FrameWidgetClass {
     }
    }
   }
+  ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" {
+   Name "HeaderAdminTools"
+   Slot FrameWidgetSlot {
+    Anchor 1 0 1 0
+    OffsetLeft -402 OffsetTop 8 OffsetRight 232 OffsetBottom -62
+   }
+   "Is Visible" 0
+  }
   TextWidgetClass "{6A72000000000001}" {
    Name "PhaseElapsed"
    Slot FrameWidgetSlot {
     Anchor 1 0 1 0
-    OffsetLeft -278
+    OffsetLeft -228
     OffsetTop 0
     OffsetRight 142
     OffsetBottom -70

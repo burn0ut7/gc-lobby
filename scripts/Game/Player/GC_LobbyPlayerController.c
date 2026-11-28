@@ -172,7 +172,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		GetGame().GetCallqueue().Remove(GC_RestoreGameView);
 		GetGame().GetCallqueue().Remove(OpenSlottingFromPause);
 		GetGame().GetCallqueue().Remove(OpenBriefingFromPause);
-		GetGame().GetCallqueue().Remove(OpenAdminToolsFromPause);
 		CloseAdminSignIn();
 		PauseMenuUI.m_OnPauseMenuOpened.Remove(OnPauseMenuOpened);
 		PauseMenuUI.m_OnPauseMenuClosed.Remove(OnPauseMenuClosed);
@@ -1480,7 +1479,8 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 		if (SCR_Global.IsAdmin(GetPlayerId()))
 		{
-			RequestOpenAdminToolsFromPause();
+			m_PauseMenu.Close();
+			GC_AdminToolsComponent.Open();
 			return;
 		}
 
@@ -1508,20 +1508,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		m_AdminSignInDialog.m_OnClose.Remove(OnAdminSignInClosed);
 		m_AdminSignInDialog.Close();
 		m_AdminSignInDialog = null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void RequestOpenAdminToolsFromPause()
-	{
-		if (m_PauseMenu)
-			m_PauseMenu.Close();
-		GetGame().GetCallqueue().CallLater(OpenAdminToolsFromPause, 0);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void OpenAdminToolsFromPause()
-	{
-		GC_AdminToolsComponent.Open();
 	}
 
 	protected void RequestOpenSlottingFromPause()

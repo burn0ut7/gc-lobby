@@ -21,25 +21,26 @@ class GC_AdminOpenToolsAction : GC_ContextMenuAction
 	//------------------------------------------------------------------------------------------------
 	override bool CanExecute(GC_ContextMenuContext context)
 	{
-		if (!IsVisible(context))
-			return false;
+		return IsVisible(context);
+	}
+
+	// A stale target should clear the preselection when opening the workspace.
+	protected int GetCurrentTarget(GC_ContextMenuContext context)
+	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		int playerId = context.GetPlayerId();
-		if (context.GetSlot())
+		GC_Slot slot = context.GetSlot();
+		if (slot || context.GetTargetType() == GC_EContextTargetType.SLOT)
 		{
-			GC_Slot slot = context.GetSlot();
 			if (!slot || manager.GetSlot(slot.GetID()) != slot || slot.GetUUID() != context.GetPlayerIdentity())
-				return false;
+				return -1;
 			playerId = slot.GetPlayerId();
-			if (playerId <= 0)
-				return context.GetPlayerIdentity().IsEmpty();
 		}
-		else if (context.GetTargetType() != GC_EContextTargetType.PLAYER)
-			return true;
 
-		return !context.GetPlayerIdentity().IsEmpty()
-			&& GetGame().GetPlayerManager().IsPlayerConnected(playerId)
-			&& manager.GetPlayerVoiceIdentity(playerId) == context.GetPlayerIdentity();
+		if (playerId <= 0 || context.GetPlayerIdentity().IsEmpty() || !GetGame().GetPlayerManager().IsPlayerConnected(playerId)
+			|| manager.GetPlayerVoiceIdentity(playerId) != context.GetPlayerIdentity())
+			return -1;
+		return playerId;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -47,9 +48,6 @@ class GC_AdminOpenToolsAction : GC_ContextMenuAction
 	{
 		if (!CanExecute(context))
 			return;
-		int targetId = context.GetPlayerId();
-		if (context.GetSlot())
-			targetId = context.GetSlot().GetPlayerId();
-		GC_AdminToolsComponent.Open(targetId, false);
+		GC_AdminToolsComponent.Open(GetCurrentTarget(context), false);
 	}
 }
