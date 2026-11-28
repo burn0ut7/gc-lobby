@@ -6,7 +6,9 @@ Run [Start-GCMission.bat](../../Start-GCMission.bat) with the GUID-qualified mis
 Start-GCMission.bat "{9D79168D35FD07B1}Missions/Perfk/RaceDayRuha.conf"
 ```
 
-For IDs, the launcher checks addon folders beneath `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons` for the matching native header path and GUID. Override the lookup with `-AddonDirectory "D:\Reforger\addons"`. If there is no matching loose header, the launcher looks up the exact scenario in each installed Workshop package's ServerData.json, verifies its owner against addon.gproj and reads the header from data.pak. The selected package must contain a GC header with saved launch metadata. A full loose header path also works.
+For a Workshop launch with a GC `Missions/...` ID, the launcher fetches the native header, its resource metadata and the owning project file from one commit of the public `Global-Conflicts-ArmA/gc-reforger-missions` repository on `dev`. It verifies the scenario GUID and prints the commit. This works before any addons are installed. Reforger downloads the selected Workshop content on launch. Before reporting ready, the launcher checks the downloaded mission header's world, required addon IDs and version pins against the plan. A newly pushed mission needs a published Workshop build containing its playable content.
+
+Use `-AddonDirectory "D:\Reforger\addons"` to choose installed headers explicitly, including offline operation. Local tests, exports and IDs absent from the repository also use installed headers. The default installed lookup folder is `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons`. Loose headers and Workshop packages containing GC headers are supported. A full header path also works.
 
 The default server directory is `C:\steamCMD\steamapps\common\Arma Reforger Server`. The launcher uses `ArmaReforgerServer.exe` from that directory and `configs\new-modpack.json` beneath it. Use `-ServerDirectory "D:\Reforger Server"` to select another installation with the same layout, or `-Config "D:\configs\event.json"` to override the server JSON. Add `-PlanOnly` to preview the scenario and mod list.
 

@@ -126,11 +126,73 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $metadata
 }
 
+function Read-PackedMission($addon, $requested) {
+    $catalog = Join-Path $addon.FullName 'ServerData.json'
+    if (![IO.File]::Exists($catalog)) { return }
+    $data = Get-Content -Raw -Encoding UTF8 -LiteralPath $catalog | ConvertFrom-Json
+    $row = $data.revision.scenarios | Where-Object { $_.gameId -eq "{$($requested.id)}$($requested.path)" -and $_.ownerId -eq $data.id } | Select-Object -First 1
+    if (!$row) { return }
+    $missionProject = Get-Item -LiteralPath (Join-Path $addon.FullName 'addon.gproj')
+    if ([GcNativeBlock]::Read($missionProject.FullName,'GameProject').Text('GUID') -ne $data.id) {
+        throw "Workshop catalog and addon project disagree in $($addon.FullName)"
+    }
+    $archive = Join-Path $addon.FullName 'data.pak'
+    $bytes = [GcPackedHeader]::Read($archive, $requested.path)
+    $source = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xfeff)
+    if ($source -match '^\s*SCR_\w*MissionHeader\b') { return }
+    $body = [GcNativeBlock]::ParseMissionHeader($source,$row.gameId)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') } finally { $sha.Dispose() }
+    Get-HeaderMetadata $body $row.gameId $missionProject $hash
+}
+
+# Resolve all three native files from one revision; a branch can move during a launch.
+function Get-GitHubMission($requested) {
+    $revision = (Invoke-RestMethod -Uri 'https://api.github.com/repos/Global-Conflicts-ArmA/gc-reforger-missions/git/ref/heads/dev' -TimeoutSec 30).object.sha
+    if ($revision -notmatch '^[0-9a-f]{40}$') { throw 'Cannot resolve the GC Missions Dev revision.' }
+    $base = "https://raw.githubusercontent.com/Global-Conflicts-ArmA/gc-reforger-missions/$revision"
+    $path = ($requested.path.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
+    $temp = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
+    try {
+        $metaFile = Join-Path $temp 'header.meta'
+        $headerFile = Join-Path $temp 'header.conf'
+        $projectFile = Join-Path $temp 'addon.gproj'
+        try {
+            Invoke-WebRequest "$base/$path.meta" -UseBasicParsing -OutFile $metaFile -TimeoutSec 30
+        } catch {
+            if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return }
+            throw
+        }
+        $scenario = [GcNativeBlock]::Read($metaFile,'MetaFileClass').Text('Name')
+        if ($scenario -ne "{$($requested.id)}$($requested.path)") { return }
+        Invoke-WebRequest "$base/$path" -UseBasicParsing -OutFile $headerFile -TimeoutSec 30
+        Invoke-WebRequest "$base/addon.gproj" -UseBasicParsing -OutFile $projectFile -TimeoutSec 30
+        $ownerId = Get-AddonGuid ([GcNativeBlock]::Read($projectFile,'GameProject').Text('GUID'))
+        $data = Get-HeaderMetadata ([GcNativeBlock]::ReadMissionHeader($headerFile)) $scenario (Get-Item -LiteralPath $projectFile) (Get-FileHash -LiteralPath $headerFile).Hash
+        $data.PSObject.Properties.Remove('ownerProject')
+        Set-Field $data githubOwner $ownerId
+        Write-Host "Using GC Missions Dev header at $revision (Workshop addon $ownerId)."
+        return $data
+    } catch {
+        throw "Cannot prepare GC Missions Dev scenario $($requested.path) from GitHub: $($_.Exception.Message)"
+    } finally {
+        [IO.Directory]::Delete($temp, $true)
+    }
+}
+
 $metadata = $null
 if ($Mission.StartsWith('{')) {
     $requested = Get-Resource $Mission '.conf'
+    if (!$Local -and !$ExportMetadata -and !$AddonDirectory -and $requested.path -like 'Missions/*') {
+        $metadata = Get-GitHubMission $requested
+    }
+}
+if ($Mission.StartsWith('{') -and !$metadata) {
     $roots = $AddonDirectory
     if (!$roots) { $roots = @('C:\Users\Administrator\Documents\My Games\ArmaReforger\addons') }
+    if (!$Local -and !$ExportMetadata) {
+        $roots = @($roots | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+    }
     $headers = @(
         foreach ($root in $roots) {
             if (!(Test-Path -LiteralPath $root -PathType Container)) {
@@ -148,27 +210,11 @@ if ($Mission.StartsWith('{')) {
         $packed = @(
             foreach ($root in $roots) {
                 foreach ($addon in Get-ChildItem -LiteralPath $root -Directory) {
-                    $catalog = Join-Path $addon.FullName 'ServerData.json'
-                    if (![IO.File]::Exists($catalog)) { continue }
-                    $data = Get-Content -Raw -Encoding UTF8 -LiteralPath $catalog | ConvertFrom-Json
-                    $row = $data.revision.scenarios | Where-Object { $_.gameId -eq "{$($requested.id)}$($requested.path)" -and $_.ownerId -eq $data.id } | Select-Object -First 1
-                    if (!$row) { continue }
-                    $missionProject = Get-Item -LiteralPath (Join-Path $addon.FullName 'addon.gproj')
-                    if ([GcNativeBlock]::Read($missionProject.FullName,'GameProject').Text('GUID') -ne $data.id) {
-                        throw "Workshop catalog and addon project disagree in $($addon.FullName)"
-                    }
-                    $archive = Join-Path $addon.FullName 'data.pak'
-                    $bytes = [GcPackedHeader]::Read($archive, $requested.path)
-                    $source = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xfeff)
-                    if ($source -match '^\s*SCR_\w*MissionHeader\b') { continue }
-                    $body = [GcNativeBlock]::ParseMissionHeader($source,$row.gameId)
-                    $sha = [Security.Cryptography.SHA256]::Create()
-                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') } finally { $sha.Dispose() }
-                    Get-HeaderMetadata $body $row.gameId $missionProject $hash
+                    Read-PackedMission $addon $requested
                 }
             }
         )
-        if (!$packed.Count) { throw "No installed GC mission header matches $Mission in $($roots -join ', '). Check the installed mission addon and version, or set -AddonDirectory." }
+        if (!$packed.Count) { throw "No installed GC mission header matches $Mission in $($roots -join ', ')." }
         if ($packed.Count -gt 1) { throw "Multiple packed GC addons provide $Mission. Use -AddonDirectory with a single matching GC mission package." }
         $metadata = $packed[0]
     }
@@ -369,6 +415,16 @@ try {
                     if ($entries[$id].required -isnot [bool] -or $entries[$id].required -or $id -in $actual) { $id }
                 }
                 $selected = Get-Dependencies $installed $roots
+                if ($metadata.githubOwner) {
+                    $owner = $selected[$metadata.githubOwner]
+                    if (!$owner) { throw 'Workshop did not install the requested mission owner.' }
+                    $published = Read-PackedMission (Get-Item -LiteralPath $owner.directory) $resource
+                    if (!$published -or $published.world -ne $world -or
+                        (Compare-Object @($metadata.requiredAddonIds) @($published.requiredAddonIds)) -or
+                        (($metadata.requiredAddonVersions -join ',') -ne ($published.requiredAddonVersions -join ','))) {
+                        throw 'Published Workshop mission requirements differ from the GC Missions Dev header.'
+                    }
+                }
                 foreach ($id in $entries.Keys) {
                     if ($entries[$id].version -and $id -in $actual) {
                         Assert-AddonVersion $selected[$id] $id $entries[$id].version
