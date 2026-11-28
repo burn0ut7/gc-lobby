@@ -264,6 +264,13 @@ if (!(Test-Path -LiteralPath $Config -PathType Leaf)) {
 $configFile = (Get-Item -LiteralPath $Config).FullName
 $template = Get-Content -LiteralPath $configFile -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($template.game -isnot [pscustomobject]) { throw 'Server JSON must contain a game object' }
+if ($template.PSObject.Properties['admins']) {
+    if ($template.game.PSObject.Properties['admins']) {
+        throw 'Both admins and game.admins are set. Keep one admin list in the server config.'
+    }
+    Set-Field $template.game admins $template.admins
+    $template.PSObject.Properties.Remove('admins')
+}
 if ($template.game.admins -is [pscustomobject]) {
     $adminIds = @(foreach ($admin in $template.game.admins.PSObject.Properties) {
         $uid = [guid]::Empty
@@ -396,11 +403,45 @@ try {
     $quoted = foreach ($arg in $arguments) { '"' + $arg.Replace('"','\"') + '"' }
     [IO.File]::WriteAllText($active,"Launch $nonce, scenario $scenario, profile $profilePath")
     $ownsMarker = $true
-    $child = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList ($quoted -join ' ') -WindowStyle Hidden -PassThru
+    $launchLog = Join-Path $profilePath 'gc-launch.log'
+    $stdout = Join-Path $profilePath 'gc-server.stdout.log'
+    $stderr = Join-Path $profilePath 'gc-server.stderr.log'
+    $workingDirectory = Split-Path $exe
+    [IO.File]::WriteAllLines($launchLog, [string[]]@(
+        "Launch: $nonce at $([DateTime]::UtcNow.ToString('o'))",
+        "Scenario: $scenario", "Executable: $exe", "Working directory: $workingDirectory",
+        "Arguments: $($quoted -join ' ')", "Standard output: $stdout", "Standard error: $stderr"
+    ))
+    try {
+        $info = New-Object Diagnostics.ProcessStartInfo
+        $info.FileName = $exe
+        $info.WorkingDirectory = $workingDirectory
+        $info.Arguments = $quoted -join ' '
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $outStream = [IO.File]::Create($stdout)
+        $errStream = [IO.File]::Create($stderr)
+        $child = [Diagnostics.Process]::Start($info)
+        $outCopy = $child.StandardOutput.BaseStream.CopyToAsync($outStream)
+        $errCopy = $child.StandardError.BaseStream.CopyToAsync($errStream)
+    } catch {
+        [IO.File]::AppendAllText($launchLog, "Process creation failed: $($_.Exception.Message)`r`n")
+        throw
+    }
+    $started = "Started Reforger PID $($child.Id). Launch diagnostics: $launchLog"
+    [IO.File]::AppendAllText($launchLog, "$started`r`n")
+    Write-Host $started
     $receiptPath = Join-Path $profilePath 'profile\GCLaunchReceipt.json'
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
-        if ($child.HasExited) { throw "Reforger exited during startup ($($child.ExitCode)). See $profilePath." }
+        if ($child.HasExited) {
+            $child.WaitForExit()
+            $failure = "Reforger PID $($child.Id) exited before mission readiness (code $($child.ExitCode))."
+            [IO.File]::AppendAllText($launchLog, "$failure`r`n")
+            throw "$failure See $launchLog, $stderr and $stdout."
+        }
         if ($timer.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) { throw "Timed out waiting for startup receipt. See $profilePath." }
         $receipt = $null
         if ([IO.File]::Exists($receiptPath)) {
@@ -449,6 +490,12 @@ try {
     }
 } finally {
     if ($child -and !$child.HasExited) { $child.Kill(); $child.WaitForExit() }
+    try {
+        foreach ($copy in @($outCopy,$errCopy)) { if ($copy) { $copy.GetAwaiter().GetResult() | Out-Null } }
+    } finally {
+        if ($outStream) { $outStream.Dispose() }
+        if ($errStream) { $errStream.Dispose() }
+    }
     if ($ownsMarker) { [IO.File]::Delete($active) }
     if ($tempConfig -and [IO.File]::Exists($tempConfig)) { [IO.File]::Delete($tempConfig) }
     if ($stage) {
