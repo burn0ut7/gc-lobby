@@ -263,7 +263,7 @@ public static class GcPackedHeader
 }
 '@
  }
-$stock = @('5614BBCCBB55ED1C','58D0FB3206B6F859')
+$stock = @('5614BBCCBB55ED1C','58D0FB3206B6F859','6566A2D70498DA6B')
 
 function Get-AddonGuid([string]$value) {
     if ($value -notmatch '^[a-f0-9]{16}$') { throw "Invalid addon GUID '$value'" }
@@ -729,6 +729,11 @@ try {
             $allowedWorlds = @($knownWorldFile)
             if (!$knownWorldFile) {
                 $allowedWorlds = foreach ($name in @('core','ArmaReforger') + @($selected.Values.name)) { '$' + $name + ':' + $worldResource.path }
+            }
+            # Workshop builds can report both engine paths relative to their mount.
+            # The receipt's world GUID is checked independently below.
+            if (!$Local -and !$knownWorldFile -and $receipt.headerWorldFile -eq $worldResource.path) {
+                $allowedWorlds += $worldResource.path
             }
             if ($receipt.version -ne 1 -or $receipt.scenario -notin @($scenario,$resource.id) -or
                 $receipt.world -notin @($world,$worldResource.id) -or $receipt.worldFile -notin $allowedWorlds -or

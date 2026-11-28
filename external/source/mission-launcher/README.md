@@ -22,6 +22,12 @@ or downloaded package version. Schema 1 captures fewer references
 than schema 2. Inherited headers and missing snapshots require a self-contained
 metadata export for this prototype.
 
+**Watch Workshop downloads.** While the launcher runs, paste this into a second Command Prompt on the SteamCMD host. It follows the newest engine console log under the default launcher profile. Download entries show the addon, progress, and speed when Reforger reports them. Ctrl+C stops the monitor.
+
+```cmd
+powershell -NoProfile -Command "$p='C:\steamCMD\steamapps\common\Arma Reforger Server\configs\gc-server-profile\logs'; $f=Get-ChildItem -LiteralPath $p -Recurse -Filter console.log -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($f) { Get-Content -LiteralPath $f.FullName -Tail 100 -Wait | Select-String 'Addon Download started|Downloading |Download speed| MB|Entered online game state|GC \| Launch' }"
+```
+
 **What happens on launch.** The script reads the base config afresh. It keeps
 baseline mod entries, including version pins, and adds the mission owner,
 author-declared requirements and captured references by GUID. An optional
