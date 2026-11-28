@@ -66,6 +66,10 @@ function Read-MissionHeader([string]$path) {
     $resource = Get-Resource $scenario '.conf'
     if ([IO.Path]::GetFullPath((Join-Path $owner.FullName $resource.path)) -ne $header.FullName) { throw 'Scenario .meta does not match the deployed header path' }
     $body = [GcNativeBlock]::ReadMissionHeader($header.FullName)
+    Get-HeaderMetadata $body $scenario $projects[0] (Get-FileHash -LiteralPath $header.FullName).Hash
+}
+
+function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $world = $body.Text('World')
     $worldResource = Get-Resource $world '.ent'
     $catalog = $body.Object('m_GC_Catalog','GC_CatalogMissionMetadata')
@@ -101,19 +105,19 @@ function Read-MissionHeader([string]$path) {
         $required += $names[$name]
     }
 
-    $ownerProject = [GcNativeBlock]::Read($projects[0].FullName,'GameProject')
+    $ownerProject = [GcNativeBlock]::Read($missionProject.FullName,'GameProject')
     $ownerId = Get-AddonGuid $ownerProject.Text('GUID')
     $required = @(@($ownerId) + $required | ForEach-Object { Get-AddonGuid $_ } | Where-Object { $_ -notin $stock } | Sort-Object -Unique)
     $knownWorldFile = $null
-    $ownerMeta = Join-Path $owner.FullName ($worldResource.path + '.meta')
+    $ownerMeta = Join-Path $missionProject.DirectoryName ($worldResource.path + '.meta')
     if (Test-Path -LiteralPath $ownerMeta) {
         if ([GcNativeBlock]::Read($ownerMeta,'MetaFileClass').Text('Name') -ne $world) { throw 'World .meta identity mismatch' }
         $knownWorldFile = '$' + $ownerProject.Text('ID') + ':' + $worldResource.path
     }
     $metadata = [pscustomobject]@{
         format='gc-mission-launch-v1'; scenario=$scenario; world=$world; worldFile=$knownWorldFile
-        coverage=$coverage; requiredAddonIds=$required; headerSha256=(Get-FileHash -LiteralPath $header.FullName).Hash
-        ownerProject=$projects[0].FullName
+        coverage=$coverage; requiredAddonIds=$required; headerSha256=$hash
+        ownerProject=$missionProject.FullName
     }
     if ($pins.Count) {
         $versions = @($pins.Keys | Sort-Object | ForEach-Object { "$_=$($pins[$_])" })
@@ -122,6 +126,7 @@ function Read-MissionHeader([string]$path) {
     $metadata
 }
 
+$metadata = $null
 if ($Mission.StartsWith('{')) {
     $requested = Get-Resource $Mission '.conf'
     $roots = $AddonDirectory
@@ -140,10 +145,35 @@ if ($Mission.StartsWith('{')) {
         }
     ) | Sort-Object -Unique
     if (!$headers) {
-        throw "Cannot find $Mission in $($roots -join ', '). Install the unpacked mission addon with its header and .conf.meta, or select its parent folder with -AddonDirectory. Packed data.pak alone cannot supply the native text header."
+        $packed = @(
+            foreach ($root in $roots) {
+                foreach ($addon in Get-ChildItem -LiteralPath $root -Directory) {
+                    $catalog = Join-Path $addon.FullName 'ServerData.json'
+                    if (![IO.File]::Exists($catalog)) { continue }
+                    $data = Get-Content -Raw -Encoding UTF8 -LiteralPath $catalog | ConvertFrom-Json
+                    $row = $data.revision.scenarios | Where-Object { $_.gameId -eq "{$($requested.id)}$($requested.path)" -and $_.ownerId -eq $data.id } | Select-Object -First 1
+                    if (!$row) { continue }
+                    $missionProject = Get-Item -LiteralPath (Join-Path $addon.FullName 'addon.gproj')
+                    if ([GcNativeBlock]::Read($missionProject.FullName,'GameProject').Text('GUID') -ne $data.id) {
+                        throw "Workshop catalog and addon project disagree in $($addon.FullName)"
+                    }
+                    $archive = Join-Path $addon.FullName 'data.pak'
+                    $bytes = [GcPackedHeader]::Read($archive, $requested.path)
+                    $source = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xfeff)
+                    if ($source -match '^\s*SCR_\w*MissionHeader\b') { continue }
+                    $body = [GcNativeBlock]::ParseMissionHeader($source,$row.gameId)
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') } finally { $sha.Dispose() }
+                    Get-HeaderMetadata $body $row.gameId $missionProject $hash
+                }
+            }
+        )
+        if (!$packed.Count) { throw "No installed GC mission header matches $Mission in $($roots -join ', '). Check the installed mission addon and version, or set -AddonDirectory." }
+        if ($packed.Count -gt 1) { throw "Multiple packed GC addons provide $Mission. Use -AddonDirectory with a single matching GC mission package." }
+        $metadata = $packed[0]
     }
     if (@($headers).Count -gt 1) { throw "Multiple installed headers match $Mission. Select the intended .conf by path: $($headers -join ', ')" }
-    $Mission = [string]$headers
+    if ($headers) { $Mission = [string]$headers }
 }
 
 if ([IO.Path]::GetExtension($Mission) -eq '.json') {
@@ -152,7 +182,7 @@ if ([IO.Path]::GetExtension($Mission) -eq '.json') {
     if ($metadata.format -cne 'gc-mission-launch-v1' -or $metadata.requiredAddonIds -isnot [array] -or !$metadata.requiredAddonIds.Count) {
         throw 'Expected portable GC launch metadata'
     }
-} else {
+} elseif (!$metadata) {
     $metadata = Read-MissionHeader $Mission
 }
 if ($ExportMetadata) {

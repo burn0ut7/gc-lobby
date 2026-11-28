@@ -70,7 +70,16 @@ public sealed class GcNativeBlock
 
     static GcNativeBlock ReadRoot(string path, string[] types)
     {
-        string source = File.ReadAllText(path);
+        return ParseRoot(File.ReadAllText(path), path, types);
+    }
+
+    public static GcNativeBlock ParseMissionHeader(string source, string path)
+    {
+        return ParseRoot(source, path, new[] { "GC_MissionHeader", "GC_ScenarioFrameworkMissionHeader" });
+    }
+
+    static GcNativeBlock ParseRoot(string source, string path, string[] types)
+    {
         var tokens = new List<string>();
         var stack = new Stack<int>();
         var ends = new Dictionary<int, int>();
@@ -162,6 +171,96 @@ public sealed class GcNativeBlock
         }
     }
 }
+
+
+// Workshop PAC1 archives have big-endian chunk sizes, then a little-endian
+// directory tree. Read only the catalogue and the selected header payload.
+public static class GcPackedHeader
+{
+    static uint ChunkSize(BinaryReader reader)
+    {
+        var bytes = reader.ReadBytes(4);
+        if (bytes.Length != 4) throw new EndOfStreamException();
+        return ((uint)bytes[0] << 24) | ((uint)bytes[1] << 16) | ((uint)bytes[2] << 8) | bytes[3];
+    }
+
+    sealed class Entry { public uint offset, stored, size; public byte compression; }
+
+    static void Visit(BinaryReader index, string parent, string wanted, int depth, ref Entry found)
+    {
+        if (depth > 128) throw new InvalidDataException("Invalid PAC1 directory depth");
+        int kind = index.ReadByte();
+        string name = System.Text.Encoding.UTF8.GetString(index.ReadBytes(index.ReadByte()));
+        string path = parent.Length == 0 ? name : parent + "/" + name;
+        if (kind == 0)
+        {
+            uint count = index.ReadUInt32();
+            for (uint i = 0; i < count; i++) Visit(index, path, wanted, depth + 1, ref found);
+            return;
+        }
+        if (kind != 1) throw new InvalidDataException("Unknown PAC1 directory entry");
+        var entry = new Entry { offset = index.ReadUInt32(), stored = index.ReadUInt32(), size = index.ReadUInt32() };
+        index.ReadUInt32();
+        index.ReadUInt16();
+        entry.compression = index.ReadByte();
+        index.ReadByte();
+        index.ReadUInt32();
+        if (String.Equals(path, wanted, StringComparison.OrdinalIgnoreCase))
+        {
+            if (found != null) throw new InvalidDataException("Duplicate packed header: " + path);
+            found = entry;
+        }
+    }
+
+    public static byte[] Read(string archive, string wanted)
+    {
+        using (var r = new BinaryReader(File.OpenRead(archive)))
+        {
+            if (r.ReadUInt32() != 0x4D524F46) throw new InvalidDataException("Expected FORM");
+            ChunkSize(r);
+            if (r.ReadUInt32() != 0x31434150) throw new InvalidDataException("Expected PAC1");
+            long start = 0, end = 0;
+            Entry found = null;
+            while (r.BaseStream.Position < r.BaseStream.Length)
+            {
+                uint tag = r.ReadUInt32(), length = ChunkSize(r);
+                long next = r.BaseStream.Position + length;
+                if (next > r.BaseStream.Length) throw new InvalidDataException("Invalid PAC1 chunk length");
+                if (tag == 0x41544144) { start = r.BaseStream.Position; end = next; } // DATA
+                if (tag == 0x454C4946) // FILE
+                {
+                    if (length > 64 * 1024 * 1024) throw new InvalidDataException("Oversized PAC1 index");
+                    using (var index = new BinaryReader(new MemoryStream(r.ReadBytes((int)length))))
+                        Visit(index, "", wanted, 0, ref found);
+                }
+                r.BaseStream.Position = next;
+            }
+            if (found == null || found.offset < start || (long)found.offset + found.stored > end ||
+                found.stored > 32 * 1024 * 1024 || found.size > 32 * 1024 * 1024)
+                throw new InvalidDataException("Invalid or missing packed header: " + wanted);
+            r.BaseStream.Position = found.offset;
+            byte[] data = r.ReadBytes((int)found.stored);
+            if (found.compression == 0 && data.Length == found.size) return data;
+            if (found.compression != 1 || data.Length < 6 || (data[0] & 15) != 8)
+                throw new InvalidDataException("Unsupported packed header encoding");
+            using (var input = new MemoryStream(data, 2, data.Length - 6))
+            using (var inflater = new System.IO.Compression.DeflateStream(input, System.IO.Compression.CompressionMode.Decompress))
+            using (var output = new BinaryReader(inflater))
+            {
+                byte[] result = output.ReadBytes((int)found.size);
+                if (result.Length != found.size || inflater.ReadByte() != -1)
+                    throw new InvalidDataException("Packed header size mismatch");
+                uint a = 1, b = 0;
+                foreach (byte value in result) { a = (a + value) % 65521; b = (b + a) % 65521; }
+                int tail = data.Length - 4;
+                uint checksum = ((uint)data[tail] << 24) | ((uint)data[tail + 1] << 16) |
+                    ((uint)data[tail + 2] << 8) | data[tail + 3];
+                if (checksum != ((b << 16) | a)) throw new InvalidDataException("Packed header checksum mismatch");
+                return result;
+            }
+        }
+    }
+}
 '@
  }
 $stock = @('5614BBCCBB55ED1C','58D0FB3206B6F859')
@@ -212,6 +311,10 @@ function Read-MissionHeader([string]$path) {
     $resource = Get-Resource $scenario '.conf'
     if ([IO.Path]::GetFullPath((Join-Path $owner.FullName $resource.path)) -ne $header.FullName) { throw 'Scenario .meta does not match the deployed header path' }
     $body = [GcNativeBlock]::ReadMissionHeader($header.FullName)
+    Get-HeaderMetadata $body $scenario $projects[0] (Get-FileHash -LiteralPath $header.FullName).Hash
+}
+
+function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $world = $body.Text('World')
     $worldResource = Get-Resource $world '.ent'
     $catalog = $body.Object('m_GC_Catalog','GC_CatalogMissionMetadata')
@@ -247,19 +350,19 @@ function Read-MissionHeader([string]$path) {
         $required += $names[$name]
     }
 
-    $ownerProject = [GcNativeBlock]::Read($projects[0].FullName,'GameProject')
+    $ownerProject = [GcNativeBlock]::Read($missionProject.FullName,'GameProject')
     $ownerId = Get-AddonGuid $ownerProject.Text('GUID')
     $required = @(@($ownerId) + $required | ForEach-Object { Get-AddonGuid $_ } | Where-Object { $_ -notin $stock } | Sort-Object -Unique)
     $knownWorldFile = $null
-    $ownerMeta = Join-Path $owner.FullName ($worldResource.path + '.meta')
+    $ownerMeta = Join-Path $missionProject.DirectoryName ($worldResource.path + '.meta')
     if (Test-Path -LiteralPath $ownerMeta) {
         if ([GcNativeBlock]::Read($ownerMeta,'MetaFileClass').Text('Name') -ne $world) { throw 'World .meta identity mismatch' }
         $knownWorldFile = '$' + $ownerProject.Text('ID') + ':' + $worldResource.path
     }
     $metadata = [pscustomobject]@{
         format='gc-mission-launch-v1'; scenario=$scenario; world=$world; worldFile=$knownWorldFile
-        coverage=$coverage; requiredAddonIds=$required; headerSha256=(Get-FileHash -LiteralPath $header.FullName).Hash
-        ownerProject=$projects[0].FullName
+        coverage=$coverage; requiredAddonIds=$required; headerSha256=$hash
+        ownerProject=$missionProject.FullName
     }
     if ($pins.Count) {
         $versions = @($pins.Keys | Sort-Object | ForEach-Object { "$_=$($pins[$_])" })
@@ -268,6 +371,7 @@ function Read-MissionHeader([string]$path) {
     $metadata
 }
 
+$metadata = $null
 if ($Mission.StartsWith('{')) {
     $requested = Get-Resource $Mission '.conf'
     $roots = $AddonDirectory
@@ -286,10 +390,35 @@ if ($Mission.StartsWith('{')) {
         }
     ) | Sort-Object -Unique
     if (!$headers) {
-        throw "Cannot find $Mission in $($roots -join ', '). Install the unpacked mission addon with its header and .conf.meta, or select its parent folder with -AddonDirectory. Packed data.pak alone cannot supply the native text header."
+        $packed = @(
+            foreach ($root in $roots) {
+                foreach ($addon in Get-ChildItem -LiteralPath $root -Directory) {
+                    $catalog = Join-Path $addon.FullName 'ServerData.json'
+                    if (![IO.File]::Exists($catalog)) { continue }
+                    $data = Get-Content -Raw -Encoding UTF8 -LiteralPath $catalog | ConvertFrom-Json
+                    $row = $data.revision.scenarios | Where-Object { $_.gameId -eq "{$($requested.id)}$($requested.path)" -and $_.ownerId -eq $data.id } | Select-Object -First 1
+                    if (!$row) { continue }
+                    $missionProject = Get-Item -LiteralPath (Join-Path $addon.FullName 'addon.gproj')
+                    if ([GcNativeBlock]::Read($missionProject.FullName,'GameProject').Text('GUID') -ne $data.id) {
+                        throw "Workshop catalog and addon project disagree in $($addon.FullName)"
+                    }
+                    $archive = Join-Path $addon.FullName 'data.pak'
+                    $bytes = [GcPackedHeader]::Read($archive, $requested.path)
+                    $source = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xfeff)
+                    if ($source -match '^\s*SCR_\w*MissionHeader\b') { continue }
+                    $body = [GcNativeBlock]::ParseMissionHeader($source,$row.gameId)
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') } finally { $sha.Dispose() }
+                    Get-HeaderMetadata $body $row.gameId $missionProject $hash
+                }
+            }
+        )
+        if (!$packed.Count) { throw "No installed GC mission header matches $Mission in $($roots -join ', '). Check the installed mission addon and version, or set -AddonDirectory." }
+        if ($packed.Count -gt 1) { throw "Multiple packed GC addons provide $Mission. Use -AddonDirectory with a single matching GC mission package." }
+        $metadata = $packed[0]
     }
     if (@($headers).Count -gt 1) { throw "Multiple installed headers match $Mission. Select the intended .conf by path: $($headers -join ', ')" }
-    $Mission = [string]$headers
+    if ($headers) { $Mission = [string]$headers }
 }
 
 if ([IO.Path]::GetExtension($Mission) -eq '.json') {
@@ -298,7 +427,7 @@ if ([IO.Path]::GetExtension($Mission) -eq '.json') {
     if ($metadata.format -cne 'gc-mission-launch-v1' -or $metadata.requiredAddonIds -isnot [array] -or !$metadata.requiredAddonIds.Count) {
         throw 'Expected portable GC launch metadata'
     }
-} else {
+} elseif (!$metadata) {
     $metadata = Read-MissionHeader $Mission
 }
 if ($ExportMetadata) {
