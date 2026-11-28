@@ -4047,7 +4047,16 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	protected bool IsFactionSquadLeader(int playerId, Faction faction)
 	{
 		SCR_AIGroup group = GetPlayerGroup(playerId);
-		return group && group.GetFaction() == faction && group.GetLeaderID() == playerId;
+		if (!group || group.GetFaction() != faction)
+			return false;
+		int leaderId = group.GetLeaderID();
+		if (leaderId > 0)
+			return leaderId == playerId;
+
+		// A slotted squad can still be waiting for a native player leader.
+		GC_Slot slot = GetSlotByPlayerId(playerId);
+		return slot && slot.GetGroup() == group && slot.GetGroupSlotIndex() == 0 && !slot.IsKIA()
+			&& slot.GetState() != GC_SlotState.DISCONNECTED;
 	}
 
 	//------------------------------------------------------------------------------------------------
