@@ -76,15 +76,12 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 		if (!m_InputManager || !IsFocused() || !GC_LobbyGameMode.GetGameMode())
 			return;
 
-		// A higher-priority menu context suppresses the native map mouse actions.
-		// Activate only the additional shortcuts while this map owns focus.
+		// Voice uses the same non-exclusive context flags as the native VONContext.
+		m_InputManager.ActivateContext("GC_LobbyMapVoice");
 		m_InputManager.ActivateAction("GC_ToggleBriefing");
 		m_InputManager.ActivateAction("GC_OpenLobby");
-		m_InputManager.ActivateAction("GC_AdminVON");
 		m_InputManager.ActivateAction("MenuBack");
 		m_InputManager.ActivateAction("EditorToggle");
-		m_InputManager.ActivateAction("VONDirect");
-		m_InputManager.ActivateAction("VONChannel");
     }
 
 	//------------------------------------------------------------------------------------------------
