@@ -61,6 +61,24 @@ in your default browser.
 
 ## Automatic admin login
 
+For a profile-owned admin list, save `GC_ServerAdmins.json` under the active
+Reforger profile (`<launcher profile directory>/profile/GC_ServerAdmins.json`).
+The default location is `configs/gc-server-profile/profile/GC_ServerAdmins.json`
+under the server installation. Example file:
+
+```json
+{
+  "admins": {
+    "00000000-0000-0000-0000-000000000001": "Gray"
+  }
+}
+```
+
+At each launch the batch file uses this list in place of inline admin entries.
+An empty `admins` object clears the list. If the file is absent, the launcher
+uses the base server config. Restart after editing. The names stay in the
+profile file and the generated Reforger config receives the native UID array.
+
 With `Start-GCMission.bat`, you can label Arma identity UIDs in the base server
 config. For example, inside `game`:
 

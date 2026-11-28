@@ -264,7 +264,16 @@ if (!(Test-Path -LiteralPath $Config -PathType Leaf)) {
 $configFile = (Get-Item -LiteralPath $Config).FullName
 $template = Get-Content -LiteralPath $configFile -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($template.game -isnot [pscustomobject]) { throw 'Server JSON must contain a game object' }
-if ($template.PSObject.Properties['admins']) {
+if (!$ProfileDirectory) { $ProfileDirectory = Join-Path (Split-Path $configFile) 'gc-server-profile' }
+$adminFile = Join-Path $ProfileDirectory 'profile\GC_ServerAdmins.json'
+if (Test-Path -LiteralPath $adminFile -PathType Leaf) {
+    $profileAdmins = Get-Content -LiteralPath $adminFile -Encoding UTF8 -Raw | ConvertFrom-Json
+    if ($profileAdmins.admins -isnot [pscustomobject]) {
+        throw "Expected an admins object mapping Arma identity UIDs to names in $adminFile."
+    }
+    Set-Field $template.game admins $profileAdmins.admins
+    $template.PSObject.Properties.Remove('admins')
+} elseif ($template.PSObject.Properties['admins']) {
     if ($template.game.PSObject.Properties['admins']) {
         throw 'Both admins and game.admins are set. Keep one admin list in the server config.'
     }
@@ -367,7 +376,6 @@ if ($PlanOnly) { return $plan }
 
 if (!$ServerExe) { $ServerExe = Join-Path $ServerDirectory 'ArmaReforgerServer.exe' }
 $exe = (Get-Item -LiteralPath $ServerExe).FullName
-if (!$ProfileDirectory) { $ProfileDirectory = Join-Path (Split-Path $configFile) 'gc-server-profile' }
 $profilePath = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProfileDirectory)).FullName
 if (!$AddonDownloadDirectory) { $AddonDownloadDirectory = Join-Path $profilePath 'workshop' }
 $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AddonDownloadDirectory)
