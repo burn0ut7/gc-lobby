@@ -1,6 +1,5 @@
 class GC_Lobby_SlottingMenu : ChimeraMenuBase
 {
-	protected static const int LOADOUT_HOVER_EXIT_DELAY_MS = 100;
     protected static const ResourceName PREVIEW_MANAGER_PREFAB = "{9F18C476AB860F3B}Prefabs/World/Game/ItemPreviewManager.et";
     protected static const ResourceName GROUP_LAYOUT = "{6A25000000000001}UI/layouts/Groups/Lobby_Group.layout";
 
@@ -23,7 +22,7 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
     protected PreviewRenderAttributes m_PlayerRenderAttributes;
     protected GC_LobbyCharacterPreviewHelper m_CharacterWidgetHelper;
     protected IEntity m_PreviewEntity;
-	protected GC_Slot m_HoveredSlot;
+	protected GC_Slot m_InspectedSlot;
 	protected GC_Slot m_PendingHoveredSlot;
 	protected bool m_bWasManipulatingPreview;
 	protected InputManager m_InputManager;
@@ -84,7 +83,6 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 		if (m_InventoryDetail && m_InventoryDetail.IsOpen())
 		{
 			m_PendingHoveredSlot = null;
-			CancelPendingLoadoutRestore();
 			return;
 		}
 
@@ -97,9 +95,9 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 
 		if (m_bWasManipulatingPreview && !isManipulatingPreview && m_PendingHoveredSlot)
 		{
-			m_HoveredSlot = m_PendingHoveredSlot;
+			m_InspectedSlot = m_PendingHoveredSlot;
 			m_PendingHoveredSlot = null;
-			ShowSlotPreview(m_HoveredSlot);
+			ShowSlotPreview(m_InspectedSlot);
 		}
 
 		m_bWasManipulatingPreview = isManipulatingPreview;
@@ -150,7 +148,6 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 		if (m_InputManager)
 			m_InputManager.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPauseMenuRequested);
 
-		CancelPendingLoadoutRestore();
 		CancelPendingGroupScrollReset();
 		GetGame().GetCallqueue().Remove(RefreshBalanceInteraction);
 
@@ -180,7 +177,7 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 		}
 
         m_PreviewEntity = null;
-		m_HoveredSlot = null;
+		m_InspectedSlot = null;
 		m_PendingHoveredSlot = null;
 		m_bWasManipulatingPreview = false;
         m_PlayerRenderAttributes = null;
@@ -268,11 +265,10 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 
     protected void OnFactionSelected(FactionKey factionKey)
     {
-		CancelPendingLoadoutRestore();
 		CancelPendingGroupScrollReset();
 		ResetGroupScrollPosition();
 		m_SelectedFactionKey = factionKey;
-		m_HoveredSlot = null;
+		m_InspectedSlot = null;
 		m_PendingHoveredSlot = null;
 		RefreshGroupWidget();
 		GetGame().GetCallqueue().CallLater(ResetGroupScrollPosition, 0);
@@ -347,6 +343,8 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 	//! resolved all replicated group references.
 	protected void OnRegistryReset(int revision)
 	{
+		m_InspectedSlot = null;
+		m_PendingHoveredSlot = null;
 		RefreshBalanceInteraction();
 
 		if (m_SelectedFactionKey.IsEmpty() || !m_LobbyManager.GetRegisteredFaction(m_SelectedFactionKey))
@@ -413,7 +411,10 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 		if (!HasCurrentGroupTopology())
 			RefreshGroupWidget();
 
-		if (!m_HoveredSlot && !m_PendingHoveredSlot && (!m_CharacterWidgetHelper || !m_CharacterWidgetHelper.IsManipulatingPreview()))
+		if (m_InspectedSlot && m_LobbyManager.GetSlot(m_InspectedSlot.GetID()) != m_InspectedSlot)
+			m_InspectedSlot = null;
+
+		if (!m_InspectedSlot && !m_PendingHoveredSlot && (!m_CharacterWidgetHelper || !m_CharacterWidgetHelper.IsManipulatingPreview()))
 			RefreshLoadoutPreview();
 	}
 
@@ -626,7 +627,6 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 		if (m_InventoryDetail && m_InventoryDetail.IsOpen())
 			return;
 
-		CancelPendingLoadoutRestore();
 		if (m_CharacterWidgetHelper && m_CharacterWidgetHelper.IsManipulatingPreview())
 		{
 			m_PendingHoveredSlot = slot;
@@ -634,7 +634,7 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 		}
 
 		m_PendingHoveredSlot = null;
-		m_HoveredSlot = slot;
+		m_InspectedSlot = slot;
 		ShowSlotPreview(slot);
 	}
 
@@ -645,27 +645,6 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 
 		if (slot && slot == m_PendingHoveredSlot)
 			m_PendingHoveredSlot = null;
-
-		if (!slot || slot != m_HoveredSlot)
-			return;
-
-		m_HoveredSlot = null;
-		CancelPendingLoadoutRestore();
-		GetGame().GetCallqueue().CallLater(RestoreSelectedLoadoutAfterHover, LOADOUT_HOVER_EXIT_DELAY_MS);
-	}
-
-	protected void RestoreSelectedLoadoutAfterHover()
-	{
-		if (m_InventoryDetail && m_InventoryDetail.IsOpen())
-			return;
-
-		if (!m_HoveredSlot)
-			RefreshLoadoutPreview();
-	}
-
-	protected void CancelPendingLoadoutRestore()
-	{
-		GetGame().GetCallqueue().Remove(RestoreSelectedLoadoutAfterHover);
 	}
 
 	protected void RefreshLoadoutPreview()
