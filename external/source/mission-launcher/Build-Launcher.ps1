@@ -7,7 +7,6 @@ $reader = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'GcNativeBlock.cs')).T
 $loader = 'Add-Type -Path "$PSScriptRoot\GcNativeBlock.cs"'
 if (!$script.Contains($loader)) { throw 'Cannot locate native reader loader' }
 $script = $script.Replace($loader, "Add-Type -TypeDefinition @'" + [Environment]::NewLine + $reader + [Environment]::NewLine + "'@" + [Environment]::NewLine)
-$script = $script.Replace('[string]$ServerDirectory = $PSScriptRoot','[string]$ServerDirectory = $env:GC_LAUNCH_DIRECTORY')
 $stub = @'
 @echo off
 setlocal DisableDelayedExpansion
@@ -15,11 +14,10 @@ rem Let Windows PowerShell discover its own modules when called from PowerShell 
 set "PSModulePath="
 if "%~1"=="" (
   echo Drop a GC mission header or its .launch.json on this file.
-  echo Or run Start-GCMission.bat "path to mission" [-Config "path to server.json"] [-PlanOnly]
+  echo Or run Start-GCMission.bat "path to mission" [-ServerDirectory "server folder"] [-Config "server.json"] [-PlanOnly]
   exit /b 2
 )
 set "GC_LAUNCH_BUNDLE=%~f0"
-set "GC_LAUNCH_DIRECTORY=%~dp0"
 set "GC_LAUNCH_TEMP=%TEMP%\gc-launch-%RANDOM%-%RANDOM%-%RANDOM%.ps1"
 set "GC_LAUNCH_PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 "%GC_LAUNCH_PS%" -NoProfile -Command "$ErrorActionPreference='Stop'; $s=[IO.File]::ReadAllText($env:GC_LAUNCH_BUNDLE); $i=$s.IndexOf([char]10+'#requires -Version'); if ($i -lt 0) {throw 'Missing launcher payload'}; $b=[Text.Encoding]::UTF8.GetBytes($s.Substring($i+1)); $f=[IO.File]::Open($env:GC_LAUNCH_TEMP,'CreateNew','Write','None'); try {$f.Write($b,0,$b.Length)} finally {$f.Dispose()}"

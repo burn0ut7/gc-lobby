@@ -1,39 +1,14 @@
 # Launch a GC mission on Windows
 
-Copy [Start-GCMission.bat](../../Start-GCMission.bat) beside
-`ArmaReforgerServer.exe` and your existing server JSON. Drop a mission header
-from its addon folder, or its portable `.launch.json`, onto the batch file.
-The batch file contains the launcher and native reader and runs with Windows
-PowerShell 5.1. You can also call it from a terminal or scheduler:
+Run [Start-GCMission.bat](../../Start-GCMission.bat) with the mission header from its addon checkout. The batch file includes the launcher and native reader and uses Windows PowerShell 5.1.
 
-```powershell
-.\Start-GCMission.bat "C:\GC\missions\Operation.launch.json"
-.\Start-GCMission.bat "C:\GC\MissionAddon\Missions\Operation.conf" -Config "C:\GC\private\event.json"
+```cmd
+Start-GCMission.bat "C:\GC\gc-reforger-missions\Missions\Jub\OperationArrowheadIronCipher.conf"
 ```
 
-By default the launcher uses `configs\new-modpack.json` under the server
-directory beside the batch file. If that file is absent, it looks for a single
-JSON with a `game` object beside the batch file. An explicit `-Config` path
-overrides either default. Keep your normal server settings
-and always-on mods there. Pass a different mission path for the next launch.
-Add `-PlanOnly` to preview the
-scenario and merged mod list without downloading anything or starting a process.
+The default server directory is `C:\steamCMD\steamapps\common\Arma Reforger Server`. The launcher uses `ArmaReforgerServer.exe` from that directory and `configs\new-modpack.json` beneath it. Use `-ServerDirectory "D:\Reforger Server"` to select another installation with the same layout, or `-Config "D:\configs\event.json"` to override the server JSON. Add `-PlanOnly` to preview the scenario and mod list.
 
-**What to deploy.** On the authoring PC use **GC → Create Mission Data → Refresh
-metadata only**. Generate portable metadata from the saved header on that PC:
-
-```powershell
-.\Start-GCMission.bat "C:\GC\MissionAddon\Missions\Operation.conf" -ExportMetadata "C:\GC\deploy\Operation.launch.json"
-```
-
-Copy that JSON to the server. It contains the scenario, world, required addon
-IDs, coverage and header hash. Export again to the same path after a mission
-update. You can also pass the native `.conf` directly when its adjacent
-`.conf.meta` and owning `addon.gproj` are deployed in their original relative
-layout. Windows PowerShell 5.1 reads native text with the included .NET helper.
-The actual scenario, GC Lobby startup receipt code and content must be
-in Workshop packages available to the server. Use metadata from that published
-build. A mission with script-selected content can declare extra Workshop GUIDs
+Keep the header's adjacent `.conf.meta` and owning `addon.gproj` in their original layout. Use the header from the published build available to the server. For deployments that use portable metadata, `-ExportMetadata "Operation.launch.json"` can export a header and the launcher also accepts that export as input. A mission with script-selected content can declare extra Workshop GUIDs
 in its catalogue's `m_aRequiredAddonIds`. To require a specific release, add
 `m_aRequiredAddonVersions` at the root of the native header with quoted
 `GUID=version` entries. The portable export carries those entries in

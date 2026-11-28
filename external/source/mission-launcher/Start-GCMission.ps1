@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='Export')][string]$ExportMetadata,
     [string[]]$AddonDirectory = @(),
     [string[]]$Project = @(),
-    [string]$ServerDirectory = $PSScriptRoot,
+    [string]$ServerDirectory = 'C:\steamCMD\steamapps\common\Arma Reforger Server',
     [string]$ServerExe,
     [string]$ProfileDirectory,
     [string]$AddonDownloadDirectory,
@@ -157,20 +157,9 @@ $coverage = $metadata.coverage
 $versionPins = Get-AddonVersionPins $metadata.requiredAddonVersions
 $required = @(@($metadata.requiredAddonIds) + @($versionPins.Keys) |
     ForEach-Object { Get-AddonGuid $_ })
-if (!$Config) {
-    $gcConfig = Join-Path $ServerDirectory 'configs\new-modpack.json'
-    if (Test-Path -LiteralPath $gcConfig -PathType Leaf) { $Config = $gcConfig }
-}
-if (!$Config) {
-    $candidates = @(
-        foreach ($file in Get-ChildItem -LiteralPath $ServerDirectory -File -Filter '*.json') {
-            if ($file.Name -eq 'gc-launch.generated.json') { continue }
-            try { $candidate = [IO.File]::ReadAllText($file.FullName) | ConvertFrom-Json } catch { continue }
-            if ($candidate.game -is [pscustomobject]) { $file.FullName }
-        }
-    )
-    if ($candidates.Count -ne 1) { throw "Found $($candidates.Count) server configs in $ServerDirectory. Select the server JSON with -Config." }
-    $Config = $candidates[0]
+if (!$Config) { $Config = Join-Path $ServerDirectory 'configs\new-modpack.json' }
+if (!(Test-Path -LiteralPath $Config -PathType Leaf)) {
+    throw "Server config not found: $Config. Supply the server JSON with -Config."
 }
 $configFile = (Get-Item -LiteralPath $Config).FullName
 $template = Get-Content -LiteralPath $configFile -Encoding UTF8 -Raw | ConvertFrom-Json
