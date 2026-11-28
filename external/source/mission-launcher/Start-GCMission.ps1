@@ -8,7 +8,7 @@ param(
     [string[]]$Project = @(),
     [string]$ServerDirectory = 'C:\steamCMD\steamapps\common\Arma Reforger Server',
     [string]$ServerExe,
-    [string]$ProfileDirectory,
+    [string]$ProfileDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [string]$AddonDownloadDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [switch]$PlanOnly,
     [switch]$Local,
@@ -266,7 +266,6 @@ if (!(Test-Path -LiteralPath $Config -PathType Leaf)) {
 $configFile = (Get-Item -LiteralPath $Config).FullName
 $template = Get-Content -LiteralPath $configFile -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($template.game -isnot [pscustomobject]) { throw 'Server JSON must contain a game object' }
-if (!$ProfileDirectory) { $ProfileDirectory = Join-Path (Split-Path $configFile) 'gc-server-profile' }
 $adminFile = Join-Path $ProfileDirectory 'profile\GC_ServerAdmins.json'
 if (Test-Path -LiteralPath $adminFile -PathType Leaf) {
     $profileAdmins = Get-Content -LiteralPath $adminFile -Encoding UTF8 -Raw | ConvertFrom-Json

@@ -63,8 +63,7 @@ in your default browser.
 
 For a profile-owned admin list, save `GC_ServerAdmins.json` under the active
 Reforger profile (`<launcher profile directory>/profile/GC_ServerAdmins.json`).
-The default location is `configs/gc-server-profile/profile/GC_ServerAdmins.json`
-under the server installation. Example file:
+The default location is `C:\Users\Administrator\Documents\My Games\ArmaReforger\profile\GC_ServerAdmins.json`. Example file:
 
 ```json
 {
