@@ -122,6 +122,30 @@ function Read-MissionHeader([string]$path) {
     $metadata
 }
 
+if ($Mission.StartsWith('{')) {
+    $requested = Get-Resource $Mission '.conf'
+    $roots = $AddonDirectory
+    if (!$roots) { $roots = @('C:\Users\Administrator\Documents\My Games\ArmaReforger\addons') }
+    $headers = @(
+        foreach ($root in $roots) {
+            if (!(Test-Path -LiteralPath $root -PathType Container)) {
+                throw "Addons folder not found: $root. Set -AddonDirectory to the installed addons folder."
+            }
+            foreach ($addon in Get-ChildItem -LiteralPath $root -Directory) {
+                $header = Join-Path $addon.FullName $requested.path
+                if (![IO.File]::Exists($header) -or ![IO.File]::Exists("$header.meta")) { continue }
+                $name = [GcNativeBlock]::Read("$header.meta",'MetaFileClass').Text('Name')
+                if ($name -and $name.Replace('\','/') -eq "{$($requested.id)}$($requested.path)") { $header }
+            }
+        }
+    ) | Sort-Object -Unique
+    if (!$headers) {
+        throw "Cannot find $Mission in $($roots -join ', '). Install the unpacked mission addon with its header and .conf.meta, or select its parent folder with -AddonDirectory. Packed data.pak alone cannot supply the native text header."
+    }
+    if (@($headers).Count -gt 1) { throw "Multiple installed headers match $Mission. Select the intended .conf by path: $($headers -join ', ')" }
+    $Mission = [string]$headers
+}
+
 if ([IO.Path]::GetExtension($Mission) -eq '.json') {
     if ($Local -or $ExportMetadata) { throw 'Use the native mission header for export or local addon testing' }
     $metadata = Get-Content -LiteralPath $Mission -Encoding UTF8 -Raw | ConvertFrom-Json

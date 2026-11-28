@@ -4,7 +4,7 @@ rem Let Windows PowerShell discover its own modules when called from PowerShell 
 set "PSModulePath="
 if "%~1"=="" (
   echo Drop a GC mission header or its .launch.json on this file.
-  echo Or run Start-GCMission.bat "path to mission" [-ServerDirectory "server folder"] [-Config "server.json"] [-PlanOnly]
+  echo Or run Start-GCMission.bat "{GUID}Missions/Author/Mission.conf" [-AddonDirectory "addons folder"] [-ServerDirectory "server folder"] [-Config "server.json"] [-PlanOnly]
   exit /b 2
 )
 set "GC_LAUNCH_BUNDLE=%~f0"
@@ -266,6 +266,30 @@ function Read-MissionHeader([string]$path) {
         Set-Field $metadata requiredAddonVersions $versions
     }
     $metadata
+}
+
+if ($Mission.StartsWith('{')) {
+    $requested = Get-Resource $Mission '.conf'
+    $roots = $AddonDirectory
+    if (!$roots) { $roots = @('C:\Users\Administrator\Documents\My Games\ArmaReforger\addons') }
+    $headers = @(
+        foreach ($root in $roots) {
+            if (!(Test-Path -LiteralPath $root -PathType Container)) {
+                throw "Addons folder not found: $root. Set -AddonDirectory to the installed addons folder."
+            }
+            foreach ($addon in Get-ChildItem -LiteralPath $root -Directory) {
+                $header = Join-Path $addon.FullName $requested.path
+                if (![IO.File]::Exists($header) -or ![IO.File]::Exists("$header.meta")) { continue }
+                $name = [GcNativeBlock]::Read("$header.meta",'MetaFileClass').Text('Name')
+                if ($name -and $name.Replace('\','/') -eq "{$($requested.id)}$($requested.path)") { $header }
+            }
+        }
+    ) | Sort-Object -Unique
+    if (!$headers) {
+        throw "Cannot find $Mission in $($roots -join ', '). Install the unpacked mission addon with its header and .conf.meta, or select its parent folder with -AddonDirectory. Packed data.pak alone cannot supply the native text header."
+    }
+    if (@($headers).Count -gt 1) { throw "Multiple installed headers match $Mission. Select the intended .conf by path: $($headers -join ', ')" }
+    $Mission = [string]$headers
 }
 
 if ([IO.Path]::GetExtension($Mission) -eq '.json') {

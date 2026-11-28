@@ -14,7 +14,7 @@ rem Let Windows PowerShell discover its own modules when called from PowerShell 
 set "PSModulePath="
 if "%~1"=="" (
   echo Drop a GC mission header or its .launch.json on this file.
-  echo Or run Start-GCMission.bat "path to mission" [-ServerDirectory "server folder"] [-Config "server.json"] [-PlanOnly]
+  echo Or run Start-GCMission.bat "{GUID}Missions/Author/Mission.conf" [-AddonDirectory "addons folder"] [-ServerDirectory "server folder"] [-Config "server.json"] [-PlanOnly]
   exit /b 2
 )
 set "GC_LAUNCH_BUNDLE=%~f0"

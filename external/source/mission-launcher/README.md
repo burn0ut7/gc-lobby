@@ -1,10 +1,12 @@
 # Launch a GC mission on Windows
 
-Run [Start-GCMission.bat](../../Start-GCMission.bat) with the mission header from its addon checkout. The batch file includes the launcher and native reader and uses Windows PowerShell 5.1.
+Run [Start-GCMission.bat](../../Start-GCMission.bat) with the GUID-qualified mission header ID. The batch file includes the launcher and native reader and uses Windows PowerShell 5.1.
 
 ```cmd
-Start-GCMission.bat "C:\GC\gc-reforger-missions\Missions\Jub\OperationArrowheadIronCipher.conf"
+Start-GCMission.bat "{9D79168D35FD07B1}Missions/Perfk/RaceDayRuha.conf"
 ```
+
+For IDs, the launcher checks addon folders beneath `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons` for the matching native header path and GUID. Override the lookup with `-AddonDirectory "D:\Reforger\addons"`. This lookup requires unpacked headers. A full header path also works.
 
 The default server directory is `C:\steamCMD\steamapps\common\Arma Reforger Server`. The launcher uses `ArmaReforgerServer.exe` from that directory and `configs\new-modpack.json` beneath it. Use `-ServerDirectory "D:\Reforger Server"` to select another installation with the same layout, or `-Config "D:\configs\event.json"` to override the server JSON. Add `-PlanOnly` to preview the scenario and mod list.
 
