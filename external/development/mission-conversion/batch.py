@@ -3959,7 +3959,7 @@ def passive_asset(source, path):
             if bounds:
                 from_x, from_z, to_x, to_z = bounds
                 detail += f', world X/Z ({from_x:g}, {from_z:g}) to ({to_x:g}, {to_z:g})'
-        raise ValueError(detail + '. Regeneration needed.')
+        raise ValueError(detail + '. Use the terrain-provided navigation in the converted world.')
     if suffix == '.emat':
         body = source.read(path)
         if re.match(r'MatPBR(?:Basic|Decal) \{\n', body) and not LEGACY.search(body):

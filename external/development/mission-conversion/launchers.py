@@ -76,9 +76,7 @@ REVIEWED_VERSION_PINS = {
     'Missions/Til/MetsalaAirfield.conf': (
         '24e9b6684a21e9e9d41e187999f55e9522f7199f',
         (('worlds/Til/MetsalaAirfield/MetsalaAirfield_Layers/ru.layer',
-          'd2b64a9a0d8d2081238c2aff1ee520b4b42a6b61', '628933A0D3A0D700=8.4.0'),
-         ('worlds/Til/MetsalaAirfield/MetsalaAirfield_Layers/props.layer',
-          'bf64e6ba099e6921f5e62ae93c884943b669fac1', '653CB36244ADBE0F=0.3.2')),
+          'd2b64a9a0d8d2081238c2aff1ee520b4b42a6b61', '628933A0D3A0D700=8.4.0'),),
     ),
 }
 
