@@ -1,5 +1,6 @@
 FrameWidgetClass {
  Name "BriefingMarker"
+ "Is Visible" 0
  Clipping False
  "Z Order" 2
  components {

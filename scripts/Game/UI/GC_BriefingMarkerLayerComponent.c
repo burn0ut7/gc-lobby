@@ -86,6 +86,12 @@ class GC_BriefingMarkerWidgetComponent : SCR_ScriptedWidgetComponent
 		}
 	}
 
+	void HideFromMap()
+	{
+		SetHovered(false);
+		m_wRoot.SetVisible(false);
+	}
+
 	protected void StartPreview()
 	{
 		if (!m_PreviewAnchor || !m_wPreview || m_PreviewCamera || !GC_LobbyManager.GetManager())
@@ -320,6 +326,9 @@ class GC_BriefingMarkerLayer
 			return;
 
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		float viewportWidth, viewportHeight;
+		if (m_MapEntity.GetMapWidget())
+			m_MapEntity.GetMapWidget().GetScreenSize(viewportWidth, viewportHeight);
 		for (int markerIndex; markerIndex < m_aMarkers.Count(); markerIndex++)
 		{
 			GC_BriefingMarker marker = m_aMarkers[markerIndex];
@@ -364,12 +373,29 @@ class GC_BriefingMarkerLayer
 			int screenX;
 			int screenY;
 			m_MapEntity.WorldToScreen(worldPosition[0], worldPosition[2], screenX, screenY, true);
+			// Allow the rotated icon and its attached label to cross the viewport edge.
+			float extent = workspace.DPIScale((displayWidth + displayHeight + labelWidth) * 0.5 + labelHeight);
+			if (viewportWidth <= 0 || viewportHeight <= 0 || m_MapEntity.GetCurrentZoom() <= 0 ||
+				screenX < -extent || screenX > viewportWidth + extent || screenY < -extent || screenY > viewportHeight + extent)
+			{
+				if (markerRoot.IsVisible())
+				{
+					GC_BriefingMarkerWidgetComponent handler = GC_BriefingMarkerWidgetComponent.Cast(markerRoot.FindHandler(GC_BriefingMarkerWidgetComponent));
+					if (handler)
+						handler.HideFromMap();
+					else
+						markerRoot.SetVisible(false);
+				}
+				continue;
+			}
+
+			bool returning = !markerRoot.IsVisible();
 			float localX = workspace.DPIUnscale(screenX) - labelWidth * 0.5;
 			float localY = workspace.DPIUnscale(screenY) - displayHeight * 0.5;
 
 			FrameSlot.SetPos(markerRoot, localX, localY);
 			// Panning only translates the marker; do not rebuild rotated text geometry.
-			if (!updateLayout)
+			if (!updateLayout && !returning)
 				continue;
 
 			markerDescription.SetExactFontSize(fontSize);
@@ -392,6 +418,8 @@ class GC_BriefingMarkerLayer
 			FrameSlot.SetSize(markerLabel, labelWidth, labelHeight);
 			FrameSlot.SetPos(markerDescription, 0, 0);
 			FrameSlot.SetSize(markerDescription, labelWidth, labelHeight);
+			if (returning)
+				markerRoot.SetVisible(true);
 		}
 	}
 
