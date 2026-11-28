@@ -277,7 +277,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		radio.GetTransceiver(GC_LobbyRadio.FACTION).SetFrequency(m_iLobbyFactionFrequency);
 		//! Avoid a duplicate receiver when selected chat is already faction HQ.
 		radio.GetTransceiver(GC_LobbyRadio.FACTION).SetMuteState(!spectator || m_bLobbyVoiceDeafened || m_iLobbyFactionFrequency == GC_LobbyRadio.INACTIVE_FREQUENCY || m_iLobbyFactionFrequency == m_iLobbyChatFrequency);
-		PrintFormat("GC | Voice | tuned: player=%1 admin=0 chat=%2 faction=%3 spectator=%4 deafened=%5", GetPlayerId(), m_iLobbyChatFrequency, m_iLobbyFactionFrequency, spectator, m_bLobbyVoiceDeafened);
 	}
 
 	//! Native capture/receive callbacks describe locally observed speech only.
@@ -334,7 +333,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		StopLobbyVoice();
 		m_iLobbyVoiceSlot = slot;
 		m_bLobbyVoiceHeld = true;
-		PrintFormat("GC | Voice transmit | request player=%1 slot=%2 sequence=%3", GetPlayerId(), slot, m_iLobbyVoiceRequest);
 		Rpc(RpcAsk_LobbyVoice, slot, m_iLobbyVoiceRequest);
 	}
 
@@ -393,7 +391,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			else
 				allowed = false;
 		}
-		PrintFormat("GC | Voice transmit | authority player=%1 slot=%2 sequence=%3 allowed=%4 chat=%5 faction=%6", GetPlayerId(), slot, request, allowed, m_iLobbyChatFrequency, m_iLobbyFactionFrequency);
 		m_iServerLobbyVoiceSlot = -1;
 		if (allowed)
 			m_iServerLobbyVoiceSlot = slot;
@@ -406,7 +403,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (!GC_LobbyGameMode.GetGameMode() || GetGame().GetPlayerController() != this)
 			return;
 
-		PrintFormat("GC | Voice transmit | grant player=%1 slot=%2 sequence=%3 allowed=%4 held=%5 currentSequence=%6 currentSlot=%7", GetPlayerId(), slot, request, allowed, m_bLobbyVoiceHeld, m_iLobbyVoiceRequest, m_iLobbyVoiceSlot);
 		if (!allowed || !m_bLobbyVoiceHeld || request != m_iLobbyVoiceRequest || slot != m_iLobbyVoiceSlot)
 			return;
 		IEntity body = GetControlledEntity();
@@ -429,8 +425,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		m_LobbyCapture = voice;
 		voice.SetTransmitRadio(radio.GetTransceiver(slot));
 		voice.SetCommMethod(ECommMethod.SQUAD_RADIO);
-		bool captured = voice.GC_SetLobbyCapture(true, GetPlayerId());
-		PrintFormat("GC | Voice transmit | capture player=%1 slot=%2 frequency=%3 accepted=%4", GetPlayerId(), slot, radio.GetTransceiver(slot).GetFrequency(), captured);
+		voice.GC_SetLobbyCapture(true, GetPlayerId());
 		GetGame().GetCallqueue().CallLater(CheckLobbyVoiceHold, 50, true);
 	}
 

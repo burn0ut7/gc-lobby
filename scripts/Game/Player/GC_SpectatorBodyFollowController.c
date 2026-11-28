@@ -2,7 +2,6 @@
 modded class GC_LobbyPlayerController
 {
 	protected float m_fGC_NextBodyFollowRequest;
-	protected float m_fGC_NextBodyFollowLog;
 
 	//------------------------------------------------------------------------------------------------
 	void GC_StartSpectatorBodyFollow()
@@ -15,16 +14,6 @@ modded class GC_LobbyPlayerController
 	void GC_StopSpectatorBodyFollow()
 	{
 		GetGame().GetCallqueue().Remove(GC_UpdateSpectatorBodyPosition);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	string GC_GetSpectatorVoiceDiagnostics()
-	{
-		IEntity body = GetControlledEntity();
-		if (!body || !m_SpectatorCamera)
-			return "body or camera unavailable";
-		return string.Format("body=%1 camera=%2 separation=%3 listening=%4", body.GetOrigin(),
-			m_SpectatorCamera.GetOrigin(), vector.Distance(body.GetOrigin(), m_SpectatorCamera.GetOrigin()), GC_LobbyPlayerController.Cast(this).GC_IsListeningToRadios());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -77,11 +66,5 @@ modded class GC_LobbyPlayerController
 		body.GetTransform(transform);
 		transform[3] = position;
 		spectatorBody.Teleport(transform);
-		float now = GetGame().GetWorld().GetWorldTime();
-		if (now >= m_fGC_NextBodyFollowLog)
-		{
-			m_fGC_NextBodyFollowLog = now + 5000;
-			PrintFormat("GC | Spectator voice | body-follow %1", GC_GetSpectatorVoiceDiagnostics());
-		}
 	}
 }
