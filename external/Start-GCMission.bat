@@ -27,7 +27,7 @@ param(
     [string]$ServerDirectory = 'C:\steamCMD\steamapps\common\Arma Reforger Server',
     [string]$ServerExe,
     [string]$ProfileDirectory,
-    [string]$AddonDownloadDirectory,
+    [string]$AddonDownloadDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [switch]$PlanOnly,
     [switch]$Local,
     [string]$LocalBaseProject,
@@ -624,7 +624,6 @@ if ($PlanOnly) { return $plan }
 if (!$ServerExe) { $ServerExe = Join-Path $ServerDirectory 'ArmaReforgerServer.exe' }
 $exe = (Get-Item -LiteralPath $ServerExe).FullName
 $profilePath = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProfileDirectory)).FullName
-if (!$AddonDownloadDirectory) { $AddonDownloadDirectory = Join-Path $profilePath 'workshop' }
 $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AddonDownloadDirectory)
 $generatedPath = Join-Path $profilePath 'gc-launch.generated.json'
 if ($generatedPath -eq $configFile) { throw 'Choose a base config distinct from the generated output' }

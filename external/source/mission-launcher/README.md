@@ -28,7 +28,7 @@ author-declared requirements and captured references by GUID. An optional
 baseline entry becomes required for that launch if the mission names it.
 Unpinned versions follow Workshop resolution. Reforger receives `-config` with
 one replaceable private runtime copy under `gc-server-profile` beside the base
-config. The same profile and Workshop cache serve subsequent missions.
+config. Workshop uses the existing server cache at `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons`. For a different cache, pass its **parent** to `-AddonDownloadDirectory`. Reforger can download missing required packages and updates there. To share startup diagnostics, send only `gc-launch.log`, `gc-server.stderr.log` and `gc-server.stdout.log` from the launch profile.
 `-ServerExe`, `-ProfileDirectory` and `-AddonDownloadDirectory` override these
 locations. Use a profile writable only by the server account because its runtime
 config includes the server's private settings.
