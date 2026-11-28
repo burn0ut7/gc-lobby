@@ -146,14 +146,13 @@ class GC_AdminMessagePopupComponent : SCR_ScriptedWidgetComponent
 		if (m_Message.m_bWarning)
 			m_Sound = AudioSystem.PlaySound("{4819D5A581AF66BB}Sounds/UI/Samples/Editor/UI_E_Notification_Warning.wav");
 		else
-		{
 			m_Sound = AudioSystem.PlaySound("{06C02AFB2CA882EB}Sounds/UI/Samples/Menu/UI_Task_Created.wav");
-			if (!m_Message.m_bMission && m_Sound != AudioHandle.Invalid)
-			{
-				SCR_SoundManagerModule soundManager = SCR_SoundManagerModule.GetInstance(GetGame().GetWorld());
-				if (soundManager)
-					soundManager.SetVolume(m_Sound, 0.5);
-			}
+
+		if (m_Sound != AudioHandle.Invalid)
+		{
+			SCR_SoundManagerModule soundManager = SCR_SoundManagerModule.GetInstance(GetGame().GetWorld());
+			if (soundManager)
+				soundManager.SetVolume(m_Sound, 0.35);
 		}
 		GetGame().GetCallqueue().CallLater(FadeOut, 14000);
 		GetGame().GetCallqueue().CallLater(Expire, 15000);
