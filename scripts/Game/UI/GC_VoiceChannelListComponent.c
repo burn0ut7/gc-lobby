@@ -80,7 +80,7 @@ class GC_VoiceChannelListComponent : SCR_ScriptedWidgetComponent
 			RefreshPlayers();
 	}
 
-	//! Keeps the active channel first, followed by the existing channel hierarchy.
+	//! Rebuilds the visible channel hierarchy and its membership.
 	void Refresh()
 	{
 		if (!m_wChannels || !m_LobbyManager)
@@ -100,55 +100,47 @@ class GC_VoiceChannelListComponent : SCR_ScriptedWidgetComponent
 		array<string> desiredKeys = {};
 		bool changed;
 		int localPlayerId = GetLocalPlayerId();
-		// Keep the active room first, including a cross-faction admin assignment. This
-		// presents the assigned room, without broadening ordinary join permissions.
-		GC_VoiceChannelAssignment assigned = m_LobbyManager.GetPlayerVoiceAssignment(localPlayerId);
-		if (assigned)
-		{
-			Faction assignedFaction = m_LobbyManager.GetRegisteredFaction(assigned.GetFactionKey());
-			SCR_AIGroup assignedGroup = m_LobbyManager.GetRegisteredGroupByRplId(assigned.GetGroupRplId());
-			UUID ownerIdentity = assigned.GetPersonalOwnerIdentity();
-			int ownerId = m_LobbyManager.GetConnectedPlayerIdByIdentity(ownerIdentity);
-			if (assigned.GetChannelType() != GC_VoiceChannelType.PERSONAL || ownerId > 0)
-				changed = EnsureChannel(desiredKeys, assigned.GetChannelType(), assignedFaction,
-					assignedGroup, ownerIdentity, ownerId) || changed;
-		}
-
 		Faction localFaction = GetLocalPlayerFaction();
-		bool admin = SCR_Global.IsAdmin(GetLocalPlayerId());
-		if (admin || m_LobbyManager.GetLobbyPhase() != SCR_EGameModeState.BRIEFING || !localFaction)
-			changed = EnsureChannel(desiredKeys, GC_VoiceChannelType.GLOBAL) || changed;
+		bool admin = SCR_Global.IsAdmin(localPlayerId);
+		GC_VoiceChannelAssignment assigned = m_LobbyManager.GetPlayerVoiceAssignment(localPlayerId);
 
-		array<Faction> factions = m_LobbyManager.GetRegisteredFactions();
-		array<SCR_AIGroup> groups = m_LobbyManager.GetRegisteredGroups();
-		array<int> connectedPlayers = {};
-		GetGame().GetPlayerManager().GetPlayers(connectedPlayers);
-
-		// Keep each faction's channel beside its group channels so the list reads
-		// as one hierarchy: Global, faction, that faction's groups, next faction.
-		foreach (Faction faction : factions)
+		// An admin may assign the player a room outside their usual visible faction.
+		foreach (Faction faction : m_LobbyManager.GetRegisteredFactions())
 		{
-			if (!faction || (!admin && (!localFaction || faction != localFaction)))
+			if (!faction)
 				continue;
 
-			changed = EnsureChannel(desiredKeys, GC_VoiceChannelType.FACTION, faction) || changed;
-			foreach (SCR_AIGroup group : groups)
+			FactionKey key = faction.GetFactionKey();
+			bool showFaction = admin || localFaction == faction;
+			if (!showFaction && (!assigned || assigned.GetFactionKey() != key))
+				continue;
+
+			if (showFaction || assigned.GetChannelType() == GC_VoiceChannelType.FACTION)
+				changed = EnsureChannel(desiredKeys, GC_VoiceChannelType.FACTION, faction) || changed;
+
+			foreach (SCR_AIGroup group : m_LobbyManager.GetGroupsForFaction(key))
 			{
-				if (group && group.GetFaction() == faction)
+				if (showFaction || (assigned.GetChannelType() == GC_VoiceChannelType.GROUP && assigned.GetGroupRplId() == Replication.FindItemId(group)))
 					changed = EnsureChannel(desiredKeys, GC_VoiceChannelType.GROUP, faction, group) || changed;
 			}
 		}
 
+		if (admin || m_LobbyManager.GetLobbyPhase() != SCR_EGameModeState.BRIEFING || !localFaction || (assigned && assigned.GetChannelType() == GC_VoiceChannelType.GLOBAL))
+			changed = EnsureChannel(desiredKeys, GC_VoiceChannelType.GLOBAL) || changed;
+
+		array<int> connectedPlayers = {};
+		GetGame().GetPlayerManager().GetPlayers(connectedPlayers);
 		foreach (int ownerPlayerId : connectedPlayers)
 		{
 			if (ownerPlayerId == excludedPlayerId)
 				continue;
 			UUID ownerIdentity = m_LobbyManager.GetPlayerVoiceIdentity(ownerPlayerId);
-			if (ownerPlayerId != localPlayerId && (admin || m_LobbyManager.CanAccessPersonalVoiceChannel(localPlayerId, ownerIdentity)))
+			bool assignedPersonal = assigned && assigned.GetChannelType() == GC_VoiceChannelType.PERSONAL && assigned.GetPersonalOwnerIdentity() == ownerIdentity;
+			if (ownerPlayerId != localPlayerId && (admin || assignedPersonal || m_LobbyManager.CanAccessPersonalVoiceChannel(localPlayerId, ownerIdentity)))
 				changed = EnsureChannel(desiredKeys, GC_VoiceChannelType.PERSONAL, m_LobbyManager.GetPersonalVoiceChannelFaction(ownerIdentity), null, ownerIdentity, ownerPlayerId) || changed;
 		}
 
-		// An inactive local personal channel remains private and follows other rooms.
+		// The local personal channel follows the other personal rooms.
 		if (localPlayerId > 0)
 		{
 			UUID localIdentity = m_LobbyManager.GetPlayerVoiceIdentity(localPlayerId);
