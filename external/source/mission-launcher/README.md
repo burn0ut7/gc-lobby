@@ -22,18 +22,14 @@ or downloaded package version. Schema 1 captures fewer references
 than schema 2. Inherited headers and missing snapshots require a self-contained
 metadata export for this prototype.
 
-**Watch Workshop downloads.** While the launcher runs, paste this into a second Command Prompt on the SteamCMD host. It follows the newest engine console log under the default launcher profile. Download entries show the addon, progress, and speed when Reforger reports them. Ctrl+C stops the monitor.
-
-```cmd
-powershell -NoProfile -Command "$p='C:\Users\Administrator\Documents\My Games\ArmaReforger\logs'; $f=Get-ChildItem -LiteralPath $p -Recurse -Filter console.log -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($f) { Get-Content -LiteralPath $f.FullName -Tail 100 -Wait | Select-String 'Addon Download started|Downloading |Download speed| MB|Entered online game state|GC \| Launch' }"
-```
+**Live server output.** Run the batch file in Command Prompt. The dedicated server inherits that window and writes its full console output there, including Workshop downloads and mission loading. The launcher prints the verified readiness result in the same window. For troubleshooting, use the current run's engine `console.log` in the profile's `logs` folder.
 
 **What happens on launch.** The script reads the base config afresh. It keeps
 baseline mod entries, including version pins, and adds the mission owner,
 author-declared requirements and captured references by GUID. An optional
 baseline entry becomes required for that launch if the mission names it.
 Unpinned versions follow Workshop resolution. Reforger receives `-config` with
-one replaceable runtime config in the existing server profile root, `C:\Users\Administrator\Documents\My Games\ArmaReforger`. Workshop uses the existing server cache at `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons`. For a different cache, pass its **parent** to `-AddonDownloadDirectory`. Reforger can download missing required packages and updates there. To share startup diagnostics, send only `gc-launch.log`, `gc-server.stderr.log` and `gc-server.stdout.log` from the launch profile.
+one replaceable runtime config in the existing server profile root, `C:\Users\Administrator\Documents\My Games\ArmaReforger`. Workshop uses the existing server cache at `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons`. For a different cache, pass its **parent** to `-AddonDownloadDirectory`. Reforger can download missing required packages and updates there. To share startup diagnostics, send the latest engine console log and the launcher's `gc-launch.log`.
 `-ServerExe`, `-ProfileDirectory` and `-AddonDownloadDirectory` override these
 locations. Use a profile writable only by the server account because its runtime
 config includes the server's private settings.

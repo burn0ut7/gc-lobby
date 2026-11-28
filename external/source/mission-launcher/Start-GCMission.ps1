@@ -412,13 +412,11 @@ try {
     [IO.File]::WriteAllText($active,"Launch $nonce, scenario $scenario, profile $profilePath")
     $ownsMarker = $true
     $launchLog = Join-Path $profilePath 'gc-launch.log'
-    $stdout = Join-Path $profilePath 'gc-server.stdout.log'
-    $stderr = Join-Path $profilePath 'gc-server.stderr.log'
     $workingDirectory = Split-Path $exe
     [IO.File]::WriteAllLines($launchLog, [string[]]@(
         "Launch: $nonce at $([DateTime]::UtcNow.ToString('o'))",
         "Scenario: $scenario", "Executable: $exe", "Working directory: $workingDirectory",
-        "Arguments: $($quoted -join ' ')", "Standard output: $stdout", "Standard error: $stderr"
+        "Arguments: $($quoted -join ' ')", "Engine logs: $(Join-Path $profilePath 'logs')"
     ))
     try {
         $info = New-Object Diagnostics.ProcessStartInfo
@@ -426,14 +424,9 @@ try {
         $info.WorkingDirectory = $workingDirectory
         $info.Arguments = $quoted -join ' '
         $info.UseShellExecute = $false
-        $info.CreateNoWindow = $true
-        $info.RedirectStandardOutput = $true
-        $info.RedirectStandardError = $true
-        $outStream = [IO.File]::Create($stdout)
-        $errStream = [IO.File]::Create($stderr)
+        # Inherit this console and its output handles so the engine writes live.
+        $info.CreateNoWindow = $false
         $child = [Diagnostics.Process]::Start($info)
-        $outCopy = $child.StandardOutput.BaseStream.CopyToAsync($outStream)
-        $errCopy = $child.StandardError.BaseStream.CopyToAsync($errStream)
     } catch {
         [IO.File]::AppendAllText($launchLog, "Process creation failed: $($_.Exception.Message)`r`n")
         throw
@@ -448,7 +441,7 @@ try {
             $child.WaitForExit()
             $failure = "Reforger PID $($child.Id) exited before mission readiness (code $($child.ExitCode))."
             [IO.File]::AppendAllText($launchLog, "$failure`r`n")
-            throw "$failure See $launchLog, $stderr and $stdout."
+            throw "$failure See $launchLog and the engine logs in $(Join-Path $profilePath 'logs')."
         }
         if ($timer.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) { throw "Timed out waiting for startup receipt. See $profilePath." }
         $receipt = $null
@@ -503,12 +496,6 @@ try {
     }
 } finally {
     if ($child -and !$child.HasExited) { $child.Kill(); $child.WaitForExit() }
-    try {
-        foreach ($copy in @($outCopy,$errCopy)) { if ($copy) { $copy.GetAwaiter().GetResult() | Out-Null } }
-    } finally {
-        if ($outStream) { $outStream.Dispose() }
-        if ($errStream) { $errStream.Dispose() }
-    }
     if ($ownsMarker) { [IO.File]::Delete($active) }
     if ($tempConfig -and [IO.File]::Exists($tempConfig)) { [IO.File]::Delete($tempConfig) }
     if ($stage) {
