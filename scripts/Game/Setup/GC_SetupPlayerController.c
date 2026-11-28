@@ -14,8 +14,6 @@ modded class GC_LobbyPlayerController
 	protected bool m_bGC_SetupSent;
 	protected string m_sGC_SetupText;
 	protected int m_iGC_SetupDisplayed = -1;
-	protected RplId m_GC_StagingRestrictedBody = RplId.Invalid();
-	protected RplId m_GC_LocalStagingRestrictedBody = RplId.Invalid();
 
 	//------------------------------------------------------------------------------------------------
 	GC_SetupZoneEntity GC_GetSetupZone()
@@ -124,80 +122,13 @@ modded class GC_LobbyPlayerController
 		if (!character)
 			return;
 		Vehicle vehicle = Vehicle.Cast(character.GetRootParent());
-		bool outsideZone = m_GC_LocalStagingRestrictedBody != RplId.Invalid()
-			&& Replication.FindItemId(character) == m_GC_LocalStagingRestrictedBody;
-		if (outsideZone)
-			GC_FilterStagingCharacterMovement(actions);
-		if (!vehicle)
-		{
-			if (outsideZone)
-				GC_FilterStagingVehicleActions(actions);
-			return;
-		}
-		bool exempt = vehicle.FindComponent(GC_StagingVehicleExemptionComponent) != null;
-		if (exempt && !outsideZone)
+		if (!vehicle || vehicle.FindComponent(GC_StagingVehicleExemptionComponent))
 			return;
 
 		GC_FilterStagingVehicleActions(actions);
-		if (!exempt)
-		{
-			VehicleWheeledSimulation simulation = VehicleWheeledSimulation.Cast(vehicle.FindComponent(VehicleWheeledSimulation));
-			if (simulation && simulation.EngineIsOn())
-				simulation.EngineStop();
-		}
-		if (outsideZone)
-		{
-			BaseVehicleNodeComponent node = BaseVehicleNodeComponent.Cast(vehicle.FindComponent(BaseVehicleNodeComponent));
-			if (!node)
-				return;
-			SCR_HelicopterControllerComponent helicopter = SCR_HelicopterControllerComponent.Cast(node.FindComponent(SCR_HelicopterControllerComponent));
-			if (helicopter && !helicopter.GetAutohoverEnabled())
-				actions.SetActionValue("AutohoverToggle", 1);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	void GC_SetStagingZoneMovementRestricted(IEntity character)
-	{
-		GC_LobbyFreezeComponent freeze = GC_LobbyFreezeComponent.GetInstance();
-		if (!Replication.IsServer() || !freeze || !freeze.IsAuthoredStagingCombatRestricted()
-			|| (character && character != GetControlledEntity()))
-			return;
-		RplId body = RplId.Invalid();
-		if (character)
-			body = Replication.FindItemId(character);
-		if (m_GC_StagingRestrictedBody == body)
-			return;
-
-		m_GC_StagingRestrictedBody = body;
-		Rpc(GC_RpcDoStagingZoneMovementRestricted, body);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void GC_RpcDoStagingZoneMovementRestricted(RplId body)
-	{
-		GC_LobbyFreezeComponent freeze = GC_LobbyFreezeComponent.GetInstance();
-		if (freeze && freeze.IsAuthoredStagingCombatRestricted() && GetGame().GetPlayerController() == this)
-			m_GC_LocalStagingRestrictedBody = body;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void GC_FilterStagingCharacterMovement(ActionManager actions)
-	{
-		actions.SetActionValue("CharacterForward", 0);
-		actions.SetActionValue("CharacterRight", 0);
-		actions.SetActionValue("CharacterTurnUp", 0);
-		actions.SetActionValue("CharacterTurnRight", 0);
-		actions.SetActionValue("GetOut", 0);
-		actions.SetActionValue("JumpOut", 0);
-		actions.SetActionValue("CharacterStand", 0);
-		actions.SetActionValue("CharacterCrouch", 0);
-		actions.SetActionValue("CharacterProne", 0);
-		actions.SetActionValue("CharacterStandCrouchToggle", 0);
-		actions.SetActionValue("CharacterStandProneToggle", 0);
-		actions.SetActionValue("CharacterRoll", 0);
-		actions.SetActionValue("CharacterJump", 0);
+		VehicleWheeledSimulation simulation = VehicleWheeledSimulation.Cast(vehicle.FindComponent(VehicleWheeledSimulation));
+		if (simulation && simulation.EngineIsOn())
+			simulation.EngineStop();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -392,8 +323,6 @@ modded class GC_LobbyPlayerController
 		GC_CloseSetupHud();
 		m_GC_SetupCharacter = null;
 		m_GC_SetupZone = null;
-		m_GC_StagingRestrictedBody = RplId.Invalid();
-		m_GC_LocalStagingRestrictedBody = RplId.Invalid();
 		super.ShutdownLobbyPresentation();
 	}
 }
