@@ -61,7 +61,19 @@ in your default browser.
 
 ## Automatic admin login
 
-Add player identity UIDs to the existing `game.admins` array in the main server
+With `Start-GCMission.bat`, you can label Arma identity UIDs in the base server
+config. For example, inside `game`:
+
+```json
+"admins": {
+  "00000000-0000-0000-0000-000000000001": "Gray"
+}
+```
+
+Replace the example UID with the player's Arma identity UID. Names are labels
+for the operator. The launcher writes only the UIDs to the generated server config.
+
+When starting the server executable directly, add player identity UIDs to the native `game.admins` array in the main server
 configuration (merge this fragment into its `game` object):
 
 ```json

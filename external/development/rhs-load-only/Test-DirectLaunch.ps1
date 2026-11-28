@@ -81,6 +81,10 @@ $rebuilt = Join-Path $root 'rebuilt.bat'
 & "$repo\external\source\mission-launcher\Build-Launcher.ps1" -Output $rebuilt
 Check ((Get-FileHash $rebuilt).Hash -eq (Get-FileHash $batch).Hash) 'Single-file distribution is stale'
 Copy-Item -LiteralPath $config -Destination "$box\community.json"
+$namedTemplate = Get-Content -Raw $config | ConvertFrom-Json
+$exampleUid = '00000000-0000-0000-0000-000000000001'
+$namedTemplate.game | Add-Member -NotePropertyName admins -NotePropertyValue @{$exampleUid='Gray'}
+Save-TestJson "$box\community.json" $namedTemplate
 Copy-Item -LiteralPath $stub -Destination "$box\ArmaReforgerServer.exe"
 $receipt.addonGuids = $ids
 Save-TestJson "$profileDir\expected.json" $receipt
@@ -88,6 +92,9 @@ Save-TestJson "$profileDir\expected.json" $receipt
 # working directory, with only the bundled launcher alongside the executable.
 & $batch $arland -ProfileDirectory $profileDir -AddonDownloadDirectory (Split-Path $cache) -StopAfterReceipt
 Check ($LASTEXITCODE -eq 0) 'Positional mission or automatic server/config discovery failed'
+$runtimeAdmins = (Get-Content -Raw "$profileDir\gc-launch.generated.json" | ConvertFrom-Json).game.admins
+Check ($runtimeAdmins -is [array] -and $runtimeAdmins.Count -eq 1 -and $runtimeAdmins[0] -ceq $exampleUid) 'Named admin did not produce a native UID array'
+Check ((Get-Content -Raw "$box\community.json" | ConvertFrom-Json).game.admins.$exampleUid -ceq 'Gray') 'Base config lost admin label'
 Copy-Item -LiteralPath $config -Destination "$box\second.json"
 $ErrorActionPreference = 'Continue'
 try { $errorOutput = & $batch $export -PlanOnly 2>&1 } finally { $ErrorActionPreference = 'Stop' }

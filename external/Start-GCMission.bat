@@ -322,6 +322,20 @@ if (!$Config) {
 $configFile = (Get-Item -LiteralPath $Config).FullName
 $template = Get-Content -LiteralPath $configFile -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($template.game -isnot [pscustomobject]) { throw 'Server JSON must contain a game object' }
+if ($template.game.admins -is [pscustomobject]) {
+    $adminIds = @(foreach ($admin in $template.game.admins.PSObject.Properties) {
+        $uid = [guid]::Empty
+        if (![guid]::TryParseExact($admin.Name, 'D', [ref]$uid) -or $uid -eq [guid]::Empty) {
+            throw 'Each named game.admins entry must use an Arma identity UID as its key.'
+        }
+        if ($admin.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($admin.Value)) {
+            throw "Missing admin display name for $uid."
+        }
+        $uid.ToString()
+    })
+    if ($adminIds.Count -gt 20) { throw 'Reforger supports up to 20 listed admins.' }
+    $template.game.admins = $adminIds
+}
 $entries = [ordered]@{}
 foreach ($entry in $template.game.mods) {
     $id = Get-AddonGuid $entry.modId
