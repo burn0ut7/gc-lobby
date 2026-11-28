@@ -50,10 +50,7 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 		m_wBriefingView = GetRootWidget().FindAnyWidget("BriefingView");
 		Widget button = GetRootWidget().FindAnyWidget("BriefingToggle");
 		if (button)
-		{
-			button.SetVisible(true);
 			m_BriefingToggle = SCR_InputButtonComponent.Cast(button.FindHandler(SCR_InputButtonComponent));
-		}
 		if (m_BriefingToggle)
 			m_BriefingToggle.m_OnActivated.Insert(OnToggleBriefing);
 
@@ -77,8 +74,7 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 			return;
 
 		// Voice uses the same non-exclusive context flags as the native VONContext.
-		m_InputManager.ActivateContext("GC_LobbyMapVoice");
-		m_InputManager.ActivateAction("GC_ToggleBriefing");
+		m_InputManager.ActivateContext("GC_LobbyMapControls");
 		m_InputManager.ActivateAction("GC_OpenLobby");
 		m_InputManager.ActivateAction("MenuBack");
 		m_InputManager.ActivateAction("EditorToggle");
@@ -157,7 +153,12 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 		if (!IsFocused() || !m_wBriefingView || !GC_LobbyGameMode.GetGameMode())
 			return;
 
-		m_wBriefingView.SetVisible(!m_wBriefingView.IsVisible());
+		bool show = !m_wBriefingView.IsVisible();
+		m_wBriefingView.SetVisible(show);
+		if (show)
+			m_BriefingToggle.SetLabel("Hide briefing");
+		else
+			m_BriefingToggle.SetLabel("Show briefing");
 	}
 
 	protected void OnLobbyPhaseChanged(SCR_EGameModeState phase)

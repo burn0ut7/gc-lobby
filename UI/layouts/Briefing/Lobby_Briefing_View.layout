@@ -74,22 +74,6 @@ SizeLayoutWidgetClass {
                "Font Size" 17
                "Min Font Size" 15
               }
-              ButtonWidgetClass "{6A75000000000041}" : "{08CF3B69CB1ACBC4}UI/layouts/WidgetLibrary/Buttons/WLib_NavigationButton.layout" {
-               Name "BriefingToggle"
-               Slot LayoutSlot {
-                VerticalAlign 1
-                Padding 8 0 0 0
-               }
-               "Is Visible" 0
-               components {
-                SCR_InputButtonComponent "{5D346C3DD81D95CD}" {
-                 m_sActionName "GC_ToggleBriefing"
-                 m_sLabel "Hide"
-                 m_iHeightInPixel 48
-                 m_bCanBeDisabled 0
-                }
-               }
-              }
              }
             }
             ImageWidgetClass "{6A4100000000000E}" {
