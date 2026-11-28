@@ -1,25 +1,6 @@
 modded class SCR_VoNComponent : VoNComponent
 {
 	protected bool m_bGC_LobbyCaptureActive;
-	protected float m_fGC_NextSpectatorReceiveLog;
-	protected float m_fGC_NextCaptureLog;
-	protected float m_fGC_NextServerVoiceLog;
-
-	//------------------------------------------------------------------------------------------------
-	override protected event void OnCapture(BaseTransceiver transmitter)
-	{
-		super.OnCapture(transmitter);
-		if (!GC_LobbyManager.GetManager())
-			return;
-		float now = GetGame().GetWorld().GetWorldTime();
-		if (now < m_fGC_NextCaptureLog)
-			return;
-		m_fGC_NextCaptureLog = now + 2000;
-		int frequency;
-		if (transmitter)
-			frequency = transmitter.GetFrequency();
-		PrintFormat("GC | Voice path | capture component=%1 radio=%2 frequency=%3", this, transmitter != null, frequency);
-	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Explicit Lobby VON boundary; never changes normal game capture or social mute.
@@ -66,29 +47,6 @@ modded class SCR_VoNComponent : VoNComponent
 		super.OnVoNUsed(senderId);
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		if (manager)
-		{
 			manager.ObserveLobbyVoiceTransmission(senderId);
-			float now = GetGame().GetWorld().GetWorldTime();
-			if (now >= m_fGC_NextServerVoiceLog)
-			{
-				m_fGC_NextServerVoiceLog = now + 2000;
-				PrintFormat("GC | Voice path | server-used talker=%1 component=%2", senderId, this);
-			}
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	override protected event void OnReceive(int playerId, bool isSenderEditor, BaseTransceiver receiver, int frequency, float quality)
-	{
-		super.OnReceive(playerId, isSenderEditor, receiver, frequency, quality);
-		GC_LobbyManager lobbyManager = GC_LobbyManager.GetManager();
-		GC_LobbyPlayerController localController = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
-		float now = GetGame().GetWorld().GetWorldTime();
-		if (lobbyManager && localController && now >= m_fGC_NextSpectatorReceiveLog)
-		{
-			m_fGC_NextSpectatorReceiveLog = now + 2000;
-			PrintFormat("GC | Voice path | received talker=%1 radio=%2 frequency=%3 quality=%4 editor=%5 component=%6 state=%7 %8",
-				playerId, receiver != null, frequency, quality, isSenderEditor, this, localController.GetLobbyPlayerState(), localController.GC_GetSpectatorVoiceDiagnostics());
-		}
 	}
 }
