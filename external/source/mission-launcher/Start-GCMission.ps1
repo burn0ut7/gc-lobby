@@ -14,7 +14,7 @@ param(
     [switch]$Local,
     [string]$LocalBaseProject,
     [switch]$StopAfterReceipt,
-    [ValidateRange(1,86400)][int]$StartupTimeoutSeconds = 300
+    [ValidateRange(0,86400)][int]$StartupTimeoutSeconds = 0
 )
 $ErrorActionPreference = 'Stop'
 if (-not ('GcNativeBlock' -as [type])) { Add-Type -Path "$PSScriptRoot\GcNativeBlock.cs" }
@@ -443,7 +443,7 @@ try {
             [IO.File]::AppendAllText($launchLog, "$failure`r`n")
             throw "$failure See $launchLog and the engine logs in $(Join-Path $profilePath 'logs')."
         }
-        if ($timer.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) { throw "Timed out waiting for startup receipt. See $profilePath." }
+        if ($StartupTimeoutSeconds -gt 0 -and $timer.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) { throw "Timed out waiting for startup receipt. See $profilePath." }
         $receipt = $null
         if ([IO.File]::Exists($receiptPath)) {
             try { $receipt = [IO.File]::ReadAllText($receiptPath) | ConvertFrom-Json } catch { }

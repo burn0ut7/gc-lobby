@@ -39,8 +39,8 @@ the nonce-bound GC receipt against the scenario, world and exact addon closure
 read from the cache's downloaded projects. It checks configured version pins.
 When the world's loose metadata is available in the mission addon, it also
 checks that exact world owner. Otherwise it checks the world GUID and resource
-path and requires a loaded world owner. Allow extra time for a cold download
-with `-StartupTimeoutSeconds` (default 300). Keep the launcher running with
+path and requires a loaded world owner. Startup waits indefinitely by default, including while Workshop downloads run.
+Set `-StartupTimeoutSeconds` to a positive number to opt into a deadline. Keep the launcher running with
 the server. Shut the server down normally before selecting the next mission.
 After an interrupted launcher, check the server process before clearing an
 orphaned `gc-launch.active` marker. Startup failures stop the child created by
