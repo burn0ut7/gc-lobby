@@ -193,10 +193,10 @@ ButtonWidgetClass {
              Color 1 1 1 1
              Texture "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset"
              Image "VoNIdle"
-             Size 26 26
+             Size 34 34
             }
             ImageWidgetClass "{6A33000000000021}" {
-             Name "VoiceDeafenedIcon"
+             Name "VoiceDisabledIcon"
              "Ignore Cursor" 1
              Slot OverlayWidgetSlot "{6A33000000000022}" {
               HorizontalAlign 1
@@ -206,7 +206,33 @@ ButtonWidgetClass {
              Color 1 1 1 1
              Texture "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset"
              Image "VoNDisabled"
-             Size 26 26
+             Size 34 34
+            }
+            ImageWidgetClass "{6A33000000000031}" {
+             Name "VoiceSpeakingIcon"
+             "Ignore Cursor" 1
+             Slot OverlayWidgetSlot "{6A33000000000032}" {
+              HorizontalAlign 1
+              VerticalAlign 1
+             }
+             "Is Visible" 0
+             Color 1 1 1 1
+             Texture "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset"
+             Image "VoNDirect"
+             Size 34 34
+            }
+            ImageWidgetClass "{6A33000000000033}" {
+             Name "VoicePriorityIcon"
+             "Ignore Cursor" 1
+             Slot OverlayWidgetSlot "{6A33000000000034}" {
+              HorizontalAlign 1
+              VerticalAlign 1
+             }
+             "Is Visible" 0
+             Color 1 1 1 1
+             Texture "{2EFEA2AF1F38E7F0}UI/Textures/Icons/icons_wrapperUI-64.imageset"
+             Image "microphone"
+             Size 34 34
             }
            }
           }

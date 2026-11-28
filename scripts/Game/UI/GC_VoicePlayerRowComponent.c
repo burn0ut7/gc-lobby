@@ -160,42 +160,33 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		GC_VoiceChannelAssignment assignment;
 		if (lobbyManager)
 			assignment = lobbyManager.GetPlayerVoiceAssignment(m_iPlayerId);
-		ImageWidget voiceIcon = ImageWidget.Cast(m_wRoot.FindAnyWidget("VoiceIcon"));
-		Widget deafenedIcon = m_wRoot.FindAnyWidget("VoiceDeafenedIcon");
-		if (!voiceIcon || !deafenedIcon)
+		Widget idleIcon = m_wRoot.FindAnyWidget("VoiceIcon");
+		Widget speakingIcon = m_wRoot.FindAnyWidget("VoiceSpeakingIcon");
+		Widget disabledIcon = m_wRoot.FindAnyWidget("VoiceDisabledIcon");
+		Widget priorityIcon = m_wRoot.FindAnyWidget("VoicePriorityIcon");
+		if (!idleIcon || !speakingIcon || !disabledIcon || !priorityIcon)
 			return;
 
-		voiceIcon.SetColor(Color.White);
-		voiceIcon.SetOpacity(1);
-		voiceIcon.SetVisible(true);
-		deafenedIcon.SetVisible(false);
-		// Moderation takes precedence over priority and local activity.
+		Widget visibleIcon = idleIcon;
 		if (assignment && assignment.IsAdminMuted())
+			visibleIcon = disabledIcon;
+		else if (assignment && assignment.IsPrioritySpeaker())
 		{
-			voiceIcon.LoadImageFromSet(0, "{2EFEA2AF1F38E7F0}UI/Textures/Icons/icons_wrapperUI-64.imageset", "lockedCircle");
-			return;
+			visibleIcon = priorityIcon;
+			if (m_bSpeaking)
+				priorityIcon.SetColor(Color.White);
+			else
+				priorityIcon.SetColor(GC_LobbyPalette.Muted());
 		}
-		if (assignment && assignment.IsPrioritySpeaker())
-		{
-			voiceIcon.LoadImageFromSet(0, "{2EFEA2AF1F38E7F0}UI/Textures/Icons/icons_wrapperUI-64.imageset", "microphone");
-			if (!m_bSpeaking)
-				voiceIcon.SetColor(GC_LobbyPalette.Muted());
-			return;
-		}
+		else if (m_bSpeaking)
+			visibleIcon = speakingIcon;
+		else if (lobbyManager && lobbyManager.IsPlayerVoiceDeafened(m_iPlayerId))
+			visibleIcon = disabledIcon;
 
-		bool deafened;
-		if (lobbyManager)
-			deafened = lobbyManager.IsPlayerVoiceDeafened(m_iPlayerId);
-
-		voiceIcon.SetVisible(m_bSpeaking || !deafened);
-		deafenedIcon.SetVisible(deafened && !m_bSpeaking);
-		if (m_bSpeaking)
-			voiceIcon.LoadImageFromSet(0, "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset", "VoNDirect");
-		else
-		{
-			voiceIcon.LoadImageFromSet(0, "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset", "VoNIdle");
-			voiceIcon.SetOpacity(0.38);
-		}
+		idleIcon.SetVisible(visibleIcon == idleIcon);
+		speakingIcon.SetVisible(visibleIcon == speakingIcon);
+		disabledIcon.SetVisible(visibleIcon == disabledIcon);
+		priorityIcon.SetVisible(visibleIcon == priorityIcon);
 	}
 
 
