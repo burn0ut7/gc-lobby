@@ -159,16 +159,28 @@ function Get-GitHubMission($requested) {
         $metaFile = Join-Path $temp 'header.meta'
         $headerFile = Join-Path $temp 'header.conf'
         $projectFile = Join-Path $temp 'addon.gproj'
+        $packageRoot = "$base/PublishedMissionPackages/$($requested.id)/addon"
+        $standalone = $false
+        try {
+            Invoke-WebRequest "$packageRoot/addon.gproj" -UseBasicParsing -OutFile $projectFile -TimeoutSec 30
+            $base = $packageRoot
+            $standalone = $true
+        } catch {
+            if (!$_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 404) { throw }
+        }
         try {
             Invoke-WebRequest "$base/$path.meta" -UseBasicParsing -OutFile $metaFile -TimeoutSec 30
         } catch {
-            if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return }
+            if (!$standalone -and $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return }
             throw
         }
         $scenario = [GcNativeBlock]::Read($metaFile,'MetaFileClass').Text('Name')
-        if ($scenario -ne "{$($requested.id)}$($requested.path)") { return }
+        if ($scenario -ne "{$($requested.id)}$($requested.path)") {
+            if ($standalone) { throw 'Published package scenario metadata disagrees with the requested mission.' }
+            return
+        }
         Invoke-WebRequest "$base/$path" -UseBasicParsing -OutFile $headerFile -TimeoutSec 30
-        Invoke-WebRequest "$base/addon.gproj" -UseBasicParsing -OutFile $projectFile -TimeoutSec 30
+        if (!$standalone) { Invoke-WebRequest "$base/addon.gproj" -UseBasicParsing -OutFile $projectFile -TimeoutSec 30 }
         $ownerId = Get-AddonGuid ([GcNativeBlock]::Read($projectFile,'GameProject').Text('GUID'))
         $data = Get-HeaderMetadata ([GcNativeBlock]::ReadMissionHeader($headerFile)) $scenario (Get-Item -LiteralPath $projectFile) (Get-FileHash -LiteralPath $headerFile).Hash
         $data.PSObject.Properties.Remove('ownerProject')
