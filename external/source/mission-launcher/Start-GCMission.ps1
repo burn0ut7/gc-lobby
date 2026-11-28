@@ -100,13 +100,15 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
         $names[$name] = $id
         $identities[$id] = $name
     }
-    foreach ($name in $generated.Strings('m_aReferencedAddonIds')) {
-        if (!$names.ContainsKey($name)) { throw "No captured GUID for referenced addon $name" }
-        $required += $names[$name]
-    }
-
     $ownerProject = [GcNativeBlock]::Read($missionProject.FullName,'GameProject')
     $ownerId = Get-AddonGuid $ownerProject.Text('GUID')
+    $ownerName = $ownerProject.Text('ID')
+    foreach ($name in $generated.Strings('m_aReferencedAddonIds')) {
+        if (!$names.ContainsKey($name)) { throw "No captured GUID for referenced addon $name" }
+        # The owner is already required by its current project GUID. Saved scans can predate a project migration.
+        if ($name -ne $ownerName) { $required += $names[$name] }
+    }
+
     $required = @(@($ownerId) + $required | ForEach-Object { Get-AddonGuid $_ } | Where-Object { $_ -notin $stock } | Sort-Object -Unique)
     $knownWorldFile = $null
     $ownerMeta = Join-Path $missionProject.DirectoryName ($worldResource.path + '.meta')
