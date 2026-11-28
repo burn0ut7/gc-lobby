@@ -1205,6 +1205,30 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void RequestFactionVoicePull(FactionKey factionKey, GC_VoiceChannelType channelType, RplId groupId, UUID personalOwner, bool leadersOnly)
+	{
+		if (GC_LobbyManager.GetManager() && GetGame().GetPlayerController() == this)
+			Rpc(RpcAsk_FactionVoicePull, factionKey, channelType, groupId, personalOwner, leadersOnly);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_FactionVoicePull(string factionKey, GC_VoiceChannelType channelType, RplId groupId, string personalOwner, bool leadersOnly)
+	{
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (manager && !manager.PullFactionVoice(GetPlayerId(), factionKey, channelType, groupId, personalOwner, leadersOnly))
+			Rpc(RpcDo_FactionVoicePullRejected);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_FactionVoicePullRejected()
+	{
+		if (GC_LobbyManager.GetManager() && GetGame().GetPlayerController() == this)
+			SCR_HintManagerComponent.ShowCustomHint("#GC-Voice_PullUnavailable", "#GC-Voice_Command", 4);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int RequestAdminVoiceChannel(int targetId, UUID expectedIdentity, GC_VoiceChannelType channelType,
 		string factionKey, RplId groupRplId, UUID personalOwnerIdentity, int requestId = -1)
 	{

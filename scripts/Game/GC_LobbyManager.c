@@ -3992,6 +3992,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Validates the room address. Each caller authorizes its own requester and audience.
 	bool IsAdminVoiceDestinationValid(GC_VoiceChannelType channelType, string factionKey, RplId groupRplId, UUID personalOwnerIdentity)
 	{
 		switch (channelType)
@@ -4043,6 +4044,66 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		return outcome;
 	}
 
+	protected bool IsFactionSquadLeader(int playerId, Faction faction)
+	{
+		SCR_AIGroup group = GetPlayerGroup(playerId);
+		return group && group.GetFaction() == faction && group.GetLeaderID() == playerId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CanPullFactionVoice(int requesterId, FactionKey factionKey, GC_VoiceChannelType channelType,
+		RplId groupId, UUID personalOwner, bool leadersOnly)
+	{
+		if (GetManager() != this || m_bShutdown || requesterId <= 0 || factionKey.IsEmpty()
+			|| GetFactionCommanderPlayerId(factionKey) != requesterId)
+			return false;
+		SCR_EGameModeState phase = GetLobbyPhase();
+		if (phase != SCR_EGameModeState.PREGAME && phase != SCR_EGameModeState.SLOTTING && phase != SCR_EGameModeState.BRIEFING)
+			return false;
+
+		if (channelType == GC_VoiceChannelType.FACTION || channelType == GC_VoiceChannelType.GROUP)
+			return IsAdminVoiceDestinationValid(channelType, factionKey, groupId, personalOwner);
+		if (channelType != GC_VoiceChannelType.PERSONAL || groupId != RplId.Invalid() || !CanAccessPersonalVoiceChannel(requesterId, personalOwner))
+			return false;
+
+		int ownerId = GetConnectedPlayerIdByIdentity(personalOwner);
+		Faction faction = GetPlayerFaction(requesterId);
+		if (SCR_Global.IsAdmin(ownerId) || GetPlayerFaction(ownerId) != faction)
+			return false;
+		GC_VoiceChannelAssignment roomOwner = GetPlayerVoiceAssignment(ownerId);
+		if (roomOwner && roomOwner.GetChannelType() == channelType && roomOwner.GetPersonalOwnerIdentity() == personalOwner)
+			return true;
+		// A closed personal room opens only if its owner is part of this move.
+		return requesterId == ownerId && (!leadersOnly || IsFactionSquadLeader(ownerId, faction));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool PullFactionVoice(int requesterId, FactionKey factionKey, GC_VoiceChannelType channelType,
+		RplId groupId, UUID personalOwner, bool leadersOnly)
+	{
+		if (!Replication.IsServer() || !CanPullFactionVoice(requesterId, factionKey, channelType, groupId, personalOwner, leadersOnly))
+			return false;
+
+		Faction faction = GetPlayerFaction(requesterId);
+		string destinationFaction = factionKey;
+		if (channelType == GC_VoiceChannelType.PERSONAL)
+			destinationFaction = string.Empty;
+		array<int> players = {};
+		GetGame().GetPlayerManager().GetPlayers(players);
+		foreach (int playerId : players)
+		{
+			if (GetPlayerFaction(playerId) != faction || (leadersOnly && !IsFactionSquadLeader(playerId, faction)))
+				continue;
+			GC_VoiceChannelAssignment current = GetPlayerVoiceAssignment(playerId);
+			if (current && current.GetChannelType() == channelType && current.GetFactionKey() == destinationFaction
+				&& current.GetGroupRplId() == groupId && current.GetPersonalOwnerIdentity() == personalOwner)
+				continue;
+			SetPlayerVoiceChannel(playerId, channelType, destinationFaction, groupId, personalOwner, true);
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool TrySetPlayerVoiceChannel(int playerId, GC_VoiceChannelType channelType, string factionKey = "", RplId groupRplId = RplId.Invalid(), UUID personalOwnerIdentity = "")
 	{
 		if (!Replication.IsServer() || playerId <= 0)

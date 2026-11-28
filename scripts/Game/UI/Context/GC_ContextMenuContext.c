@@ -52,7 +52,7 @@ class GC_ContextMenuContext
 		return context;
 	}
 
-	static GC_ContextMenuContext ForGroup(SCR_AIGroup group)
+	static GC_ContextMenuContext ForGroup(SCR_AIGroup group, bool voiceHeader = false)
 	{
 		if (!group)
 			return null;
@@ -60,6 +60,8 @@ class GC_ContextMenuContext
 		GC_ContextMenuContext context = new GC_ContextMenuContext();
 		context.m_eTargetType = GC_EContextTargetType.GROUP;
 		context.m_Group = group;
+		if (voiceHeader)
+			context.m_eVoiceChannelType = GC_VoiceChannelType.GROUP;
 		context.CaptureRequester();
 		return context;
 	}
@@ -392,6 +394,8 @@ class GC_ContextMenuActionRegistry
 		s_aActions.Insert(new GC_SlotLotteryAction(false));
 		s_aActions.Insert(new GC_SlotLotteryAction(true));
 		s_aActions.Insert(new GC_JoinGroupVoiceAction());
+		s_aActions.Insert(new GC_CommanderVoicePullAction(true));
+		s_aActions.Insert(new GC_CommanderVoicePullAction(false));
 		s_aActions.Insert(new GC_AdminCopyPlayerDetailsAction());
 		s_aActions.Insert(new GC_AdminRemoveBanAction());
 		s_aActions.Insert(new GC_AdminMakePlayableAction());

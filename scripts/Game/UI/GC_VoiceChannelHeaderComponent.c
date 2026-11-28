@@ -45,7 +45,7 @@ class GC_VoiceChannelHeaderComponent : SCR_ButtonBaseComponent
 		{
 			if (m_Channel.GetChannelType() == GC_VoiceChannelType.GROUP && m_Channel.GetGroup())
 			{
-				GC_ContextMenuComponent.Open(GC_ContextMenuContext.ForGroup(m_Channel.GetGroup()), m_wRoot);
+				GC_ContextMenuComponent.Open(GC_ContextMenuContext.ForGroup(m_Channel.GetGroup(), true), m_wRoot);
 				return true;
 			}
 

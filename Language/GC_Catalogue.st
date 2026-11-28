@@ -1,6 +1,10 @@
 StringTable {
  ItemClassName "CustomStringTableItem"
  Items {
+  CustomStringTableItem "{AC9473F3C824A101}" { Id "GC-Voice_Command" Target_en_us "COMMAND" }
+  CustomStringTableItem "{AC9473F3C824A102}" { Id "GC-Voice_PullLeaders" Target_en_us "Pull squad leaders" }
+  CustomStringTableItem "{AC9473F3C824A103}" { Id "GC-Voice_PullFaction" Target_en_us "Pull entire faction" }
+  CustomStringTableItem "{AC9473F3C824A104}" { Id "GC-Voice_PullUnavailable" Target_en_us "This channel move is no longer available." }
   CustomStringTableItem "{618DBD5BF860DA01}" { Id "GC-Gear_Inventory" Target_en_us "Inventory" }
   CustomStringTableItem "{8A00323DE2000000}" { Id "GC-Vehicle_Browser" Target_en_us "Vehicles" }
   CustomStringTableItem "{8A00323DE2000001}" { Id "GC-Vehicle_All" Target_en_us "All vehicle classes" }
