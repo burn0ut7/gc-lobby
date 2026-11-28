@@ -181,20 +181,18 @@ class GC_LobbyVoiceState
 		return false;
 	}
 
-	bool Apply(GC_VoiceChannelAssignment update)
+	void ApplyAssignment(int playerId, UUID identity, GC_VoiceChannelType channel, string factionKey, RplId groupId, UUID personalOwner, int flags)
 	{
-		if (!update)
-			return false;
-
-		GC_VoiceChannelAssignment assignment = Get(update.GetPlayerId());
+		GC_VoiceChannelAssignment assignment = Get(playerId);
 		if (!assignment)
 		{
 			assignment = new GC_VoiceChannelAssignment();
 			m_aAssignments.Insert(assignment);
 		}
 
-		assignment.CopyFrom(update);
-		return true;
+		assignment.Set(playerId, channel, factionKey, groupId, personalOwner);
+		assignment.SetPlayerIdentity(identity);
+		assignment.SetVoiceFlags(flags);
 	}
 
 	bool Save(ScriptBitWriter writer)

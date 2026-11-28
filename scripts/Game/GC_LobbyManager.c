@@ -3828,7 +3828,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			assignment.SetPriorityTransmitting(false);
 			m_mPriorityVoiceExpiry.Remove(targetId);
 		}
-		PublishVoiceModeration(assignment);
+		PublishVoiceAssignment(assignment);
 		GC_AdminActionLogger.Log(requesterId, action, target, "applied");
 		return true;
 	}
@@ -3855,7 +3855,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (!assignment.IsPriorityTransmitting())
 		{
 			assignment.SetPriorityTransmitting(true);
-			PublishVoiceModeration(assignment);
+			PublishVoiceAssignment(assignment);
 		}
 		if (startExpiry)
 		{
@@ -3874,7 +3874,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (assignment && assignment.IsPriorityTransmitting())
 		{
 			assignment.SetPriorityTransmitting(false);
-			PublishVoiceModeration(assignment);
+			PublishVoiceAssignment(assignment);
 		}
 	}
 
@@ -3896,9 +3896,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void PublishVoiceModeration(GC_VoiceChannelAssignment assignment)
+	protected void PublishVoiceAssignment(GC_VoiceChannelAssignment assignment)
 	{
-		Rpc(RpcDo_UpdateVoiceAssignment, assignment);
+		string identity = assignment.GetPlayerIdentity();
+		string personalOwner = assignment.GetPersonalOwnerIdentity();
+		Rpc(RpcDo_UpdateVoiceAssignment, assignment.GetPlayerId(), identity, assignment.GetChannelType(),
+			assignment.GetFactionKey(), assignment.GetGroupRplId(), personalOwner, assignment.GetVoiceFlags());
 		m_OnVoiceAssignmentChanged.Invoke(assignment.GetPlayerId());
 	}
 
@@ -3949,8 +3952,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
 		PrintFormat("GC | Voice deafen state changed: player=%1 deafened=%2", playerId, deafened);
 		RefreshPlayerRadio(playerId);
-		Rpc(RpcDo_UpdateVoiceAssignment, assignment);
-		m_OnVoiceAssignmentChanged.Invoke(playerId);
+		PublishVoiceAssignment(assignment);
 		return true;
 	}
 
@@ -4136,8 +4138,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		assignment.SetAdminAssigned(adminAssigned);
 		PrintFormat("GC | Voice assignment changed: player=%1 type=%2 faction=%3 group=%4 personalOwner=%5", playerId, channelType, factionKey, groupRplId, personalOwnerIdentity);
 		RefreshPlayerRadio(playerId);
-		Rpc(RpcDo_UpdateVoiceAssignment, assignment);
-		m_OnVoiceAssignmentChanged.Invoke(playerId);
+		PublishVoiceAssignment(assignment);
 
 		if (wasOpenPersonalOwner && (channelType != GC_VoiceChannelType.PERSONAL || personalOwnerIdentity != playerIdentity))
 			ClosePersonalVoiceChannel(playerIdentity);
@@ -4216,7 +4217,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		GC_VoiceChannelAssignment identityAssignment;
 		if (m_VoiceState.SetPlayerIdentity(playerId, identity, identityAssignment))
 		{
-			Rpc(RpcDo_UpdateVoiceAssignment, identityAssignment);
+			PublishVoiceAssignment(identityAssignment);
 			changed = true;
 		}
 
@@ -4265,12 +4266,14 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
-	protected void RpcDo_UpdateVoiceAssignment(GC_VoiceChannelAssignment updateAssignment)
+	protected void RpcDo_UpdateVoiceAssignment(int playerId, string identity, GC_VoiceChannelType channel,
+		string factionKey, RplId groupId, string personalOwner, int flags)
 	{
-		if (Replication.IsServer() || !m_VoiceState.Apply(updateAssignment))
+		if (Replication.IsServer() || GetManager() != this || m_bShutdown)
 			return;
 
-		m_OnVoiceAssignmentChanged.Invoke(updateAssignment.GetPlayerId());
+		m_VoiceState.ApplyAssignment(playerId, identity, channel, factionKey, groupId, personalOwner, flags);
+		m_OnVoiceAssignmentChanged.Invoke(playerId);
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]

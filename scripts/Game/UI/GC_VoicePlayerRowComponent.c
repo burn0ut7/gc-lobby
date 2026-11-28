@@ -153,7 +153,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 
 
 	//------------------------------------------------------------------------------------------------
-	//! Speech uses native local capture/receive activity; deafen remains replicated.
+	//! The replicated designation stays visible alongside the current voice state.
 	protected void UpdateVoiceVisuals()
 	{
 		GC_LobbyManager lobbyManager = GC_LobbyManager.GetManager();
@@ -170,15 +170,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		Widget visibleIcon = idleIcon;
 		if (assignment && assignment.IsAdminMuted())
 			visibleIcon = disabledIcon;
-		else if (assignment && assignment.IsPrioritySpeaker())
-		{
-			visibleIcon = priorityIcon;
-			if (m_bSpeaking)
-				priorityIcon.SetColor(Color.White);
-			else
-				priorityIcon.SetColor(GC_LobbyPalette.Muted());
-		}
-		else if (m_bSpeaking)
+		else if (m_bSpeaking || (assignment && assignment.IsPriorityTransmitting()))
 			visibleIcon = speakingIcon;
 		else if (lobbyManager && lobbyManager.IsPlayerVoiceDeafened(m_iPlayerId))
 			visibleIcon = disabledIcon;
@@ -186,7 +178,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		idleIcon.SetVisible(visibleIcon == idleIcon);
 		speakingIcon.SetVisible(visibleIcon == speakingIcon);
 		disabledIcon.SetVisible(visibleIcon == disabledIcon);
-		priorityIcon.SetVisible(visibleIcon == priorityIcon);
+		priorityIcon.SetVisible(assignment && assignment.IsPrioritySpeaker());
 	}
 
 
