@@ -1491,7 +1491,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 		CloseAdminSignIn();
 		m_AdminSignInDialog = new GC_AdminSignInDialog();
-		m_AdminSignInDialog.m_OnAuthenticated.Insert(RequestOpenAdminToolsFromPause);
 		SCR_ConfigurableDialogUi.CreateFromPreset("{471EFCF445C3E9C6}Configs/ServerBrowser/JoiningDialogs.conf", "PASSWORD_REQUIRED", m_AdminSignInDialog);
 		m_AdminSignInDialog.m_OnClose.Insert(OnAdminSignInClosed);
 	}
@@ -1501,7 +1500,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	{
 		if (!m_AdminSignInDialog)
 			return;
-		m_AdminSignInDialog.m_OnAuthenticated.Remove(RequestOpenAdminToolsFromPause);
 		m_AdminSignInDialog.m_OnClose.Remove(OnAdminSignInClosed);
 		m_AdminSignInDialog = null;
 	}
@@ -1512,7 +1510,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (!m_AdminSignInDialog)
 			return;
 
-		m_AdminSignInDialog.m_OnAuthenticated.Remove(RequestOpenAdminToolsFromPause);
 		m_AdminSignInDialog.m_OnClose.Remove(OnAdminSignInClosed);
 		m_AdminSignInDialog.Close();
 		m_AdminSignInDialog = null;

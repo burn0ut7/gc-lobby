@@ -1,10 +1,8 @@
 //! Uses the game's #login command. This dialog never grants an admin role.
 class GC_AdminSignInDialog : SCR_EditboxDialogUi
 {
-	ref ScriptInvoker m_OnAuthenticated = new ScriptInvoker();
 	protected GC_LobbyManager m_Manager;
 	protected bool m_bPending;
-	protected bool m_bAuthenticated;
 
 	//------------------------------------------------------------------------------------------------
 	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
@@ -18,7 +16,6 @@ class GC_AdminSignInDialog : SCR_EditboxDialogUi
 		if (m_Manager)
 			m_Manager.m_OnPlayerRoleChanged.Insert(OnRoleChanged);
 		m_OnCloseStart.Insert(OnClosing);
-		m_OnClose.Insert(OnClosed);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -32,7 +29,7 @@ class GC_AdminSignInDialog : SCR_EditboxDialogUi
 			return;
 		if (SCR_Global.IsAdmin(controller.GetPlayerId()))
 		{
-			CompleteSignIn();
+			Close();
 			return;
 		}
 
@@ -70,14 +67,7 @@ class GC_AdminSignInDialog : SCR_EditboxDialogUi
 		if (!m_bPending || m_bIsClosing || !controller || controller.GetPlayerId() != playerId)
 			return;
 		if (m_Manager == GC_LobbyManager.GetManager() && SCR_Global.IsAdmin(playerId))
-			CompleteSignIn();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void CompleteSignIn()
-	{
-		m_bAuthenticated = true;
-		Close();
+			Close();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -101,12 +91,5 @@ class GC_AdminSignInDialog : SCR_EditboxDialogUi
 		if (m_Manager)
 			m_Manager.m_OnPlayerRoleChanged.Remove(OnRoleChanged);
 		m_Manager = null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void OnClosed()
-	{
-		if (m_bAuthenticated)
-			m_OnAuthenticated.Invoke();
 	}
 }
