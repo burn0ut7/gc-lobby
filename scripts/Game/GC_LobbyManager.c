@@ -866,7 +866,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			}
 
             EntitySpawnParams params = new EntitySpawnParams();
-            params.Transform[3] = GetOwner().GetOrigin();
+            params.Transform[3] = GetOwner().GetOrigin() + Vector(playerId, 0, 0);
             Resource spectatorPrefab = Resource.Load(SPECTATOR_PREFAB);
 			PrintFormat("GC | Lifecycle | spectator prefab loaded: valid=%1", spectatorPrefab != null);
 			if (!spectatorPrefab)
