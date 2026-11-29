@@ -549,7 +549,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	protected void RpcDo_SlotLotteryResult(string result)
 	{
 		if (GC_LobbyManager.GetManager() && GetGame().GetPlayerController() == this && result != "started")
-			SCR_HintManagerComponent.ShowCustomHint(result, "Slot lottery", 8);
+			ShowLocalFrameworkMessage("Slot lottery", result);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -597,8 +597,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			return;
 		if (!content || content.Count() != 2)
 			return;
-		if (audience == GC_EAdminMessageAudience.ADMINS && !SCR_Global.IsAdmin(GetPlayerId()))
-			return;
 		GC_AdminMessage entry = new GC_AdminMessage();
 		entry.m_iMessageId = messageId;
 		entry.m_iSenderId = senderId;
@@ -609,11 +607,38 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		entry.m_bWarning = warning;
 		entry.m_bMission = missionMessage;
 		entry.m_eAudience = audience;
+		ReceiveFrameworkMessage(entry);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Present feedback on this client without sending an admin request or broadcasting an RPC.
+	static void ShowLocalFrameworkMessage(string title, string message, bool warning = false, GC_EAdminMessageAudience audience = GC_EAdminMessageAudience.SELECTED_PLAYERS)
+	{
+		GC_LobbyPlayerController local = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
+		if (!local || !GC_LobbyManager.GetManager())
+			return;
+
+		GC_AdminMessage entry = new GC_AdminMessage();
+		entry.m_sTitle = WidgetManager.Translate(title);
+		entry.m_sText = WidgetManager.Translate(message);
+		entry.m_sSenderName = "Framework";
+		entry.m_bPreserveLineBreaks = true;
+		entry.m_bWarning = warning;
+		entry.m_bMission = true;
+		entry.m_eAudience = audience;
+		local.ReceiveFrameworkMessage(entry);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ReceiveFrameworkMessage(GC_AdminMessage entry)
+	{
+		if (entry.m_eAudience == GC_EAdminMessageAudience.ADMINS && !SCR_Global.IsAdmin(GetPlayerId()))
+			return;
 		if (m_aAdminMessages.Count() >= 100)
 			m_aAdminMessages.RemoveOrdered(0);
 		m_aAdminMessages.Insert(entry);
 		m_OnAdminMessagesChanged.Invoke();
-		if (audience != GC_EAdminMessageAudience.ADMINS || missionMessage)
+		if (entry.m_eAudience != GC_EAdminMessageAudience.ADMINS || entry.m_bMission)
 			GC_AdminMessagePopupComponent.Show(entry);
 	}
 
@@ -961,7 +986,16 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	{
 		if (!GC_LobbyManager.GetManager() || GetGame().GetPlayerController() != this)
 			return;
-		SCR_HintManagerComponent.ShowCustomHint(GC_AdminActionResultText.Get(outcome), "Playable slots", 8);
+		ShowLocalSlotActionResult("Playable slots", outcome);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ShowLocalSlotActionResult(string title, string outcome)
+	{
+		GC_EAdminMessageAudience audience = GC_EAdminMessageAudience.ADMINS;
+		if (outcome == "rejected-not-logged-in")
+			audience = GC_EAdminMessageAudience.SELECTED_PLAYERS;
+		ShowLocalFrameworkMessage(title, GC_AdminActionResultText.Get(outcome), outcome != "applied", audience);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1179,7 +1213,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (!GC_LobbyManager.GetManager() || GetGame().GetPlayerController() != this)
 			return;
 		if (outcome != "applied")
-			SCR_HintManagerComponent.ShowCustomHint(GC_AdminActionResultText.Get(outcome), "Slot actions", 8);
+			ShowLocalSlotActionResult("Slot actions", outcome);
 		m_OnAdminGroupLockResult.Invoke(requestId, outcome);
 		m_OnAdminActionResult.Invoke(outcome);
 	}
@@ -1225,7 +1259,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	protected void RpcDo_FactionVoicePullRejected()
 	{
 		if (GC_LobbyManager.GetManager() && GetGame().GetPlayerController() == this)
-			SCR_HintManagerComponent.ShowCustomHint("#GC-Voice_PullUnavailable", "#GC-Voice_Command", 4);
+			ShowLocalFrameworkMessage("#GC-Voice_Command", "#GC-Voice_PullUnavailable", true);
 	}
 
 	//------------------------------------------------------------------------------------------------

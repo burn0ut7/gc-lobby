@@ -78,7 +78,7 @@ modded class GC_LobbyPlayerController
 		m_GC_SpectatorJumpCamera = null;
 		if (!error.IsEmpty())
 		{
-			SCR_HintManagerComponent.ShowCustomHint(error, "Spectator", 4);
+			ShowLocalFrameworkMessage("Spectator", error, true);
 			return;
 		}
 		// No entity lookup on the receiving client: moving the camera brings the

@@ -236,6 +236,6 @@ modded class GC_LobbyPlayerController
 		m_bGC_RadioAll = all;
 		m_aGC_RadioSelected.Copy(selected);
 		if (!error.IsEmpty())
-			SCR_HintManagerComponent.ShowCustomHint(error, "Listen only", 4);
+			ShowLocalFrameworkMessage("Listen only", error, true);
 	}
 }

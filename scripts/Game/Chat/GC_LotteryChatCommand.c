@@ -12,7 +12,7 @@ modded class SCR_ChatPanelManager
 		otherData.TrimInPlace();
 		if (!otherData.IsEmpty())
 		{
-			SCR_HintManagerComponent.ShowCustomHint("Type /join to enter the newest open lottery.", "Slot lottery", 8);
+			GC_LobbyPlayerController.ShowLocalFrameworkMessage("Slot lottery", "Type /join to enter the newest open lottery.");
 			return;
 		}
 		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());

@@ -52,7 +52,6 @@ class GC_FactionInfoAction : GC_ContextMenuAction
 		}
 		message += "\n\nTargets use total slots, including locked slots.";
 
-		SCR_HintManagerComponent.ShowCustomHint(message,
-			WidgetManager.Translate(selectedFaction.GetFactionName()), 15);
+		GC_LobbyPlayerController.ShowLocalFrameworkMessage(selectedFaction.GetFactionName(), message);
 	}
 }
