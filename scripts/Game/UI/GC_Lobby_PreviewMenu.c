@@ -1,6 +1,8 @@
 class GC_Lobby_PreviewMenu : ChimeraMenuBase
 {
 	protected Widget m_wBriefingView;
+	protected Widget m_wBriefingHeaderControls;
+	protected Widget m_wCollapsedBriefingControls;
 	protected SCR_InputButtonComponent m_BriefingToggle;
 
     protected SCR_MapEntity m_MapEntity;
@@ -48,11 +50,17 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 
 		ApplyViewPresentation();
 		m_wBriefingView = GetRootWidget().FindAnyWidget("BriefingView");
+		m_wBriefingHeaderControls = GetRootWidget().FindAnyWidget("BriefingHeaderControls");
+		m_wCollapsedBriefingControls = GetRootWidget().FindAnyWidget("CollapsedBriefingControls");
 		Widget button = GetRootWidget().FindAnyWidget("BriefingToggle");
 		if (button)
 			m_BriefingToggle = SCR_InputButtonComponent.Cast(button.FindHandler(SCR_InputButtonComponent));
-		if (m_BriefingToggle)
+		if (m_BriefingToggle && m_wBriefingHeaderControls && m_wCollapsedBriefingControls)
+		{
+			m_wBriefingHeaderControls.AddChild(button);
+			m_wCollapsedBriefingControls.SetVisible(false);
 			m_BriefingToggle.m_OnActivated.Insert(OnToggleBriefing);
+		}
 
 		m_InputManager = GetGame().GetInputManager();
 		if (m_InputManager)
@@ -109,6 +117,8 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 		if (m_BriefingToggle)
 			m_BriefingToggle.m_OnActivated.Remove(OnToggleBriefing);
 		m_BriefingToggle = null;
+		m_wBriefingHeaderControls = null;
+		m_wCollapsedBriefingControls = null;
 		m_wBriefingView = null;
         GetGame().GetCallqueue().Remove(OpenMap);
 		GetGame().GetCallqueue().Remove(OpenMapNow);
@@ -155,7 +165,12 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 			return;
 
 		bool show = !m_wBriefingView.IsVisible();
+		Widget controls = m_wCollapsedBriefingControls;
+		if (show)
+			controls = m_wBriefingHeaderControls;
+		controls.AddChild(m_BriefingToggle.GetRootWidget());
 		m_wBriefingView.SetVisible(show);
+		m_wCollapsedBriefingControls.SetVisible(!show);
 		if (show)
 			m_BriefingToggle.SetLabel("Hide briefing");
 		else

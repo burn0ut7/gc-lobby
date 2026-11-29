@@ -74,6 +74,12 @@ SizeLayoutWidgetClass {
                "Font Size" 17
                "Min Font Size" 15
               }
+              HorizontalLayoutWidgetClass {
+               Name "BriefingHeaderControls"
+               Slot LayoutSlot {
+                VerticalAlign 1
+               }
+              }
              }
             }
             ImageWidgetClass "{6A4100000000000E}" {

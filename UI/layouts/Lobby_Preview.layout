@@ -49,16 +49,25 @@ FrameWidgetClass {
    }
    "Z Order" 1
   }
-  ButtonWidgetClass : "{08CF3B69CB1ACBC4}UI/layouts/WidgetLibrary/Buttons/WLib_NavigationButton.layout" {
-   Name "BriefingToggle"
+  HorizontalLayoutWidgetClass {
+   Name "CollapsedBriefingControls"
    Slot FrameWidgetSlot {
-    OffsetLeft 8 OffsetTop 114 OffsetRight -283 OffsetBottom -162
+    OffsetLeft 8 OffsetTop 171 OffsetRight -283 OffsetBottom -219
    }
    "Z Order" 1
-   components {
-    SCR_InputButtonComponent "{5D346C3DD81D95CD}" {
-     m_sActionName "GC_ToggleBriefing"
-     m_sLabel "Hide briefing"
+   "Ignore Cursor" 1
+   {
+    ButtonWidgetClass : "{08CF3B69CB1ACBC4}UI/layouts/WidgetLibrary/Buttons/WLib_NavigationButton.layout" {
+     Name "BriefingToggle"
+     Slot LayoutSlot {
+      VerticalAlign 1
+     }
+     components {
+      SCR_InputButtonComponent "{5D346C3DD81D95CD}" {
+       m_sActionName "GC_ToggleBriefing"
+       m_sLabel "Hide briefing"
+      }
+     }
     }
    }
   }
