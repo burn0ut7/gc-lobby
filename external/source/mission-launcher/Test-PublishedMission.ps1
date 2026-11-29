@@ -19,6 +19,10 @@ function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $OutFile, $TimeoutSec
     if ($Uri -like '*/PublishedMissionPackages/*') { throw 'Expected the shared mission repository' }
     if ($mode -eq 'unavailable') { throw 'HTTP error' }
     $owner = '2222222222222222'
+    if ($mode -eq 'capture' -and $Uri -like '*.conf') {
+        [IO.File]::WriteAllText($OutFile, 'GC_MissionHeader { World "{CCCCCCCCCCCCCCCC}Worlds/Test.ent" m_sCapturedWorldGuid "CCCCCCCCCCCCCCCC" m_aCapturedAddonIds { "3333333333333333" } m_bExternalCatalog 1 }')
+        return
+    }
     if ($mode -eq 'runtime' -and $Uri -like '*.conf') {
         [IO.File]::WriteAllText($OutFile, 'GC_MissionHeader { World "{CCCCCCCCCCCCCCCC}Worlds/Test.ent" m_aRuntimeAddonIds { "3333333333333333" } m_GC_GeneratedMetadata GC_GeneratedMissionMetadata { m_aReferencedAddonIds { "UnusedGuns" } } }')
         return
@@ -65,11 +69,12 @@ if ($review.unexpected.Count -or !$review.addons.ContainsKey($coreId)) { throw '
 $mode = 'stale'
 $review = Get-WorkshopReview $roots $true
 if (!$review.unexpected.ContainsKey("$units/$unused") -or $review.addons.ContainsKey($unused)) { throw 'Stale optional dependency accepted' }
-foreach ($mode in @('runtime','legacy','unavailable','bad')) {
+foreach ($mode in @('runtime','capture','legacy','unavailable','bad')) {
     $failure = $null
     try { $result = Get-GitHubMission $requested } catch { $failure = $_ }
     switch ($mode) {
         'runtime' { if ($failure -or ($result.requiredAddonIds -join ',') -ne '2222222222222222,3333333333333333') { throw "Shared mission lookup failed: $failure" } }
+        'capture' { if ($failure -or $result.coverage -ne 'authored_container_graph_partial' -or ($result.requiredAddonIds -join ',') -ne '2222222222222222,3333333333333333') { throw "Captured addon set or coverage changed: $failure" } }
         'legacy' { if ($failure -or $result.githubOwner -ne '2222222222222222') { throw "Legacy lookup failed: $failure" } }
         'unavailable' { if ("$failure" -notlike '*HTTP error*') { throw 'Unexpected fallback on server error' } }
         'bad' { if ($result -or $failure) { throw 'Accepted invalid registered scenario' } }

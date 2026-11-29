@@ -6,7 +6,7 @@ import unittest
 from argparse import Namespace
 from pathlib import Path
 
-from build_mission_package import build, save_runtime_roots
+from build_mission_package import build, captured_addons, save_runtime_roots
 
 
 def addon(path, key, resources, dependencies=()):
@@ -36,6 +36,49 @@ def addon(path, key, resources, dependencies=()):
 
 
 class WorldDependencyTests(unittest.TestCase):
+    def test_renamed_stock_override_requires_matching_authored_meta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            source, stock, workshop = path/"missions", path/"stock", path/"workshop"
+            header_id, world_id, radio, gear, gear_id, owner = [f"{i:016X}" for i in range(1, 7)]
+            addon(source, owner, {"Mission.conf":header_id, "World.ent":world_id, "Moved.et":radio})
+            addon(stock/"Reforger", "58D0FB3206B6F859", {"Stock.et":radio})
+            addon(workshop/"Gear", gear_id, {"Gear.et":gear})
+            mission = source/"Mission.conf"
+            mission.write_text(f'GC_MissionHeader {{ World "{{{world_id}}}World.ent" }}')
+            (source/"Mission.conf.meta").write_text(f'MetaFileClass {{ Name "{{{header_id}}}Mission.conf" }}')
+            (source/"World.ent").write_text(f'World {{ Item "{{{radio}}}Stale.et" }}')
+            (source/"Moved.et").write_text(f'Item {{ Inventory "{{{gear}}}Gear.et" }}')
+            args = Namespace(mission=mission, assets=[], require=[], workshop=workshop, stock=stock, id=None, name=None)
+            with self.assertRaisesRegex(ValueError, "Ambiguous resource path"):
+                build(args, None)
+            (source/"Moved.et.meta").write_text(f'MetaFileClass {{ Name "{{{radio}}}Stock.et" }}')
+            self.assertEqual(set(build(args, None)), {owner, gear_id})
+
+    def test_capture_migration_and_promotion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            header = Path(tmp) / "Mission.conf"
+            owner = ("1111111111111111", "MissionsDev")
+            addon = "2222222222222222"
+            header.write_text(f'''GC_MissionHeader {{
+ World "{{AAAAAAAAAAAAAAAA}}world.ent"
+ m_GC_GeneratedMetadata GC_GeneratedMissionMetadata {{
+  m_iSchemaVersion 2
+  m_sWorld "{{AAAAAAAAAAAAAAAA}}world.ent"
+  m_sResourceCoverage "authored_container_graph_partial"
+  m_aLoadedAddons {{ GC_MissionMetadataAddon {{ m_sId "Gear" m_sGuid "{addon}" }} }}
+  m_aReferencedAddonIds {{ "Gear" }}
+ }}
+}}''')
+            captured = captured_addons(header, owner)
+            self.assertEqual(captured, {owner[0], addon})
+            save_runtime_roots(header, header.read_bytes(), captured, compact=True, captured=True)
+            self.assertNotIn("m_aRuntimeAddonIds", header.read_text())
+            self.assertEqual(captured_addons(header, owner), captured)
+            save_runtime_roots(header, header.read_bytes(), [owner[0]], compact=True)
+            self.assertNotIn("m_aCapturedAddonIds", header.read_text())
+            self.assertIn("m_aRuntimeAddonIds", header.read_text())
+
     def test_compaction_preserves_catalogue_and_header_boundaries(self):
         with tempfile.TemporaryDirectory() as tmp:
             header = Path(tmp) / "Mission.conf"

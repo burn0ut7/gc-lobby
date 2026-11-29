@@ -16,6 +16,13 @@ class GC_MissionHeader : SCR_MissionHeader
 	[Attribute("", UIWidgets.Auto, "Workshop GUIDs used by this scenario, including script-selected content.")]
 	ref array<string> m_aRuntimeAddonIds;
 
+	//! Historical editor selection for explicit legacy launches.
+	[Attribute("", UIWidgets.Hidden)]
+	ref array<string> m_aCapturedAddonIds;
+
+	[Attribute("", UIWidgets.Hidden)]
+	string m_sCapturedWorldGuid;
+
 	[Attribute("", UIWidgets.Hidden)]
 	ref GC_GeneratedMissionMetadata m_GC_GeneratedMetadata;
 
@@ -35,6 +42,13 @@ class GC_ScenarioFrameworkMissionHeader : SCR_MissionHeaderScenarioFramework
 	//! Reviewed runtime roots for this world. Older headers use captured addon evidence.
 	[Attribute("", UIWidgets.Auto, "Workshop GUIDs used by this scenario, including script-selected content.")]
 	ref array<string> m_aRuntimeAddonIds;
+
+	//! Historical editor selection for explicit legacy launches.
+	[Attribute("", UIWidgets.Hidden)]
+	ref array<string> m_aCapturedAddonIds;
+
+	[Attribute("", UIWidgets.Hidden)]
+	string m_sCapturedWorldGuid;
 
 	[Attribute("", UIWidgets.Hidden)]
 	ref GC_GeneratedMissionMetadata m_GC_GeneratedMetadata;

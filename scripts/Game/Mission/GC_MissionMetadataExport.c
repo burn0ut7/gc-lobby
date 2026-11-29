@@ -322,10 +322,16 @@ class GC_MissionMetadataExport
 			int start, end, startMinute, endMinute;
 			if (!m_TimeHandler.Get("m_iRangeHoursStart", start) || !m_TimeHandler.Get("m_iRangeHoursEnd", end)
 				|| !m_TimeHandler.Get("m_iRangeMinutesStart", startMinute) || !m_TimeHandler.Get("m_iRangeMinutesEnd", endMinute)
-				|| start < 0 || end > 23 || start > end || startMinute > endMinute)
+				|| start < 0 || start > 23 || end < 0 || end > 23)
 				return;
 			// The handler passes negative hours/minutes for wrapped ranges. Their
-			// normalization is native, so omit those instead of guessing.
+			// normalization is native. Preserve the authored random start even
+			// when an exact range of hours cannot be listed.
+			if (start > end || startMinute > endMinute)
+			{
+				m_bRandomStart = true;
+				return;
+			}
 			int endExclusive = Math.Max(start + 1, end);
 			for (hour = start; hour < endExclusive; hour++)
 				m_aStartHours.Insert(hour);

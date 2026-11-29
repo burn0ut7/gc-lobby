@@ -337,9 +337,14 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $ownerId = Get-AddonGuid $ownerProject.Text('GUID')
     $ownerName = $ownerProject.Text('ID')
     $runtime = $body.Strings('m_aRuntimeAddonIds')
+    $capture = $body.Strings('m_aCapturedAddonIds')
     if ($runtime.Count) {
         $coverage = 'reviewed mission runtime requirements'
         $required += $runtime
+    } elseif ($capture.Count) {
+        if ($body.Text('m_sCapturedWorldGuid') -ne $worldResource.id) { throw 'Captured addon list belongs to a different world' }
+        $coverage = 'authored_container_graph_partial'
+        $required += $capture
     } else {
         $generated = $body.Object('m_GC_GeneratedMetadata','GC_GeneratedMissionMetadata')
         if (!$generated -or $generated.Text('m_iSchemaVersion') -notin @('1','2') -or $generated.Text('m_sWorld') -ne $world) {

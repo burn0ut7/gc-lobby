@@ -269,6 +269,7 @@ def build(args, out, *, catalogue=None, track=None):
         if span:
             for item in tokens(header[span[0] + 1 : span[1] - 1]):
                 require(guid(unquote(item).split("=")[0]), prop)
+    declared = read_project(owner)[2] if out is None else set()
     used_types = set()
     visited = set()
     while queue:
@@ -280,9 +281,28 @@ def build(args, out, *, catalogue=None, track=None):
             paths = {name for index in indices.values() for name in index.paths(key)}
             paths.update(name for _, _, index in packages.values() for name in index.paths(key))
             if paths and not any(name.casefold() == path.casefold() for name in paths):
-                if len({name.casefold() for name in paths}) != 1:
-                    raise ValueError(f"Ambiguous resource path for {{{key}}}{path} from {origin}")
-                path = next(iter(paths))
+                if len({name.casefold() for name in paths}) == 1:
+                    path = next(iter(paths))
+                else:
+                    # Some installed GC Units overrides moved in source while their .meta
+                    # still names the stock resource. Traverse the actual authored override
+                    # only when that project is already required and the GUID has no other
+                    # possible non-stock provider.
+                    authored = [(project, name) for project, db in indices.items() for name in db.paths(key)]
+                    stock_paths = {name.casefold() for k, (_, _, db) in packages.items()
+                                   if k in STOCK for name in db.paths(key)}
+                    other = any(db.paths(key) for k, (_, _, db) in packages.items() if k not in STOCK)
+                    if len(authored) != 1 or not stock_paths or other or project_ids[authored[0][0]] not in reasons:
+                        raise ValueError(f"Ambiguous resource path for {{{key}}}{path} from {origin}")
+                    project, override = authored[0]
+                    meta = (project / (override + ".meta")).resolve()
+                    meta.relative_to(project)
+                    if track:
+                        track(meta)
+                    identity = QUALIFIED.fullmatch(field(root(meta)[1], "Name")) if meta.is_file() else None
+                    if not identity or identity[1].upper() != key or identity[2].casefold() not in stock_paths:
+                        raise ValueError(f"Ambiguous resource path for {{{key}}}{path} from {origin}")
+                    path = override
                 if any(part in ("", ".", "..") for part in path.split("/")) or ":" in path or "\\" in path:
                     raise ValueError(f"Unsafe indexed resource path: {path}")
         sources_here = []
@@ -306,6 +326,12 @@ def build(args, out, *, catalogue=None, track=None):
                 for k in providers
                 if not any(other in closure(k) for other in providers if other != k)
             ]
+            if out is None and len(candidates) > 1:
+                # The owner explicitly depends on one release of this same GC library.
+                pinned = [k for k in candidates if k in declared]
+                if len(pinned) == 1 and all(packages[k][0].casefold().removesuffix("dev") ==
+                                            packages[pinned[0]][0].casefold().removesuffix("dev") for k in candidates):
+                    candidates = pinned
             if len(candidates) != 1:
                 raise ValueError(
                     f"Unresolved/ambiguous owner of {{{key}}}{path} from {origin}: {candidates}"
@@ -487,7 +513,41 @@ def catalog_summary(snapshot, newline, roots, world):
     return ("GC_MissionHeader {" + newline + " " + snapshot + newline + "}" + newline).encode("utf-8")
 
 
-def save_runtime_roots(mission, original, roots, compact=False):
+def captured_addons(header, owner):
+    """Reproduce the legacy launcher's name-to-GUID mapping without certifying it."""
+    _, fields = root(header)
+    if field(fields, "m_aRuntimeAddonIds", True):
+        raise ValueError("Cannot replace an existing reviewed list with captured evidence")
+    captured = field(fields, "m_aCapturedAddonIds", True)
+    if captured:
+        return {guid(unquote(v)) for v in captured}
+    saved = field(fields, "m_GC_GeneratedMetadata", True)
+    if (field(saved, "m_sResourceCoverage") != "authored_container_graph_partial"
+            or field(saved, "m_sWorld") != field(fields, "World")):
+        raise ValueError("No matching schema-2 editor capture")
+    rows = field(saved, "m_aLoadedAddons", True)
+    names = {}
+    pos = 0
+    while pos < len(rows):
+        if rows[pos] != "GC_MissionMetadataAddon":
+            raise ValueError("Unknown captured addon row")
+        row, pos = block(rows, rows.index("{", pos))
+        name = field(row, "m_sId").casefold()
+        key = guid(field(row, "m_sGuid"))
+        if not name or name in names or key in names.values():
+            raise ValueError("Ambiguous captured addon identity")
+        names[name] = key
+    ids = {owner[0]}
+    for value in field(saved, "m_aReferencedAddonIds", True):
+        name = unquote(value).casefold()
+        if name not in names:
+            raise ValueError("Unknown captured addon: " + name)
+        if name != owner[1].casefold():
+            ids.add(names[name])
+    return ids - STOCK
+
+
+def save_runtime_roots(mission, original, roots, compact=False, captured=False):
     """Atomically replace the header after preserving its external catalogue."""
     source = original.decode("utf-8")
     kind = source.lstrip("\ufeff \r\n\t").split(None, 1)[0]
@@ -529,13 +589,38 @@ def save_runtime_roots(mission, original, roots, compact=False):
             if (heading != ["GC_MissionHeader"] or not summary
                     or field(summary, "m_sWorld") != field(root(mission)[1], "World")):
                 raise ValueError(f"Invalid catalogue summary for this world: {sidecar}")
+    captured_world = native_scalar_span(source, "m_sCapturedWorldGuid")
+    if captured:
+        world = QUALIFIED.fullmatch(field(root(mission)[1], "World"))
+        if not world:
+            raise ValueError("Invalid capture world identity")
+        if captured_world:
+            previous_guid = unquote(tokens(source[captured_world[0]:captured_world[1]])[1])
+            if previous_guid.upper() != world[1].upper():
+                raise ValueError("Captured addon list belongs to a different world")
+        else:
+            opening = source.index("{") + 1
+            source = source[:opening] + newline + f' m_sCapturedWorldGuid "{world[1].upper()}"' + source[opening:]
+    elif captured_world:
+        start, end = captured_world
+        if source[start-1:start] == " " and source.startswith(newline, end):
+            start -= 1
+            end += len(newline)
+        source = source[:start] + source[end:]
     values = "{" + newline + "".join(f'  "{key}"{newline}' for key in sorted(roots)) + " }"
-    span = native_field_span(source, "m_aRuntimeAddonIds")
+    target = "m_aCapturedAddonIds" if captured else "m_aRuntimeAddonIds"
+    if not captured:
+        previous = native_field_span(source, "m_aCapturedAddonIds", declaration=True)
+        if previous:
+            if native_field_span(source, target):
+                raise ValueError("Mission has competing captured and reviewed addon lists")
+            source = source[:previous[0]] + target + source[previous[0]+len("m_aCapturedAddonIds"):]
+    span = native_field_span(source, target)
     if span:
         updated = source[:span[0]] + values + source[span[1]:]
     else:
         opening = source.index("{") + 1
-        updated = source[:opening] + newline + " m_aRuntimeAddonIds " + values + source[opening:]
+        updated = source[:opening] + newline + " " + target + " " + values + source[opening:]
     if updated.encode("utf-8") == original:
         return
     with tempfile.NamedTemporaryFile(dir=mission.parent, delete=False) as handle:

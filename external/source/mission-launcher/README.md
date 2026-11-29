@@ -54,7 +54,7 @@ and scenario identity independently of the catalogue. GC Website 2 reads the
 catalogue from the same Git revision. Workbench refreshes that file for migrated
 headers. Rerun the bulk updater when the world's requirements change. To inspect
 resource provenance, use the single-mission `--runtime-roots` report.
-Unresolved missions keep their current files.
+Unresolved missions keep their current files by default. Add `--compact-captures` to migrate their existing editor selection into `m_aCapturedAddonIds` while keeping the unresolved reason in the report. The public launcher still requires explicit `-UseLegacySnapshot` for those missions. A later successful refresh replaces that capture with reviewed runtime roots.
 
 **Single-mission authoring.** From the GC Lobby checkout, refresh the selected GC header after
 saving its world or changing a referenced loadout. Pass the installed retail
