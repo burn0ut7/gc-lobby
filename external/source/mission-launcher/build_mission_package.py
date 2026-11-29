@@ -10,7 +10,7 @@ from collections import deque
 from functools import cache
 from pathlib import Path
 
-from mission_launch import TOKEN, field, guid, root, tokens, unquote
+from mission_launch import TEXT, TOKEN, field, guid, root, tokens, unquote
 
 STOCK = {"5614BBCCBB55ED1C", "58D0FB3206B6F859", "6566A2D70498DA6B"}
 NATIVE = {".conf", ".ent", ".et", ".layer", ".emat", ".gamemat", ".layout"}
@@ -77,6 +77,7 @@ class Index:
         ):
             raise ValueError(f"Unsupported resource database: {path}")
         self.folded = self.data.lower()
+        self.guid_paths = {}
 
     def record(self, path):
         name = path.encode() + b"\0"
@@ -96,14 +97,31 @@ class Index:
             return self.data[idx - 4 : end + 14 + (8 if kind == 6 else 0)]
 
     def owns(self, key, path):
-        record = self.record(path)
-        kind_offset = 4 + len(path.encode()) + 1
-        return (
-            record is not None
-            and record[kind_offset] == 6
-            and record[kind_offset + 6 : kind_offset + 14]
-            == bytes.fromhex(key)[::-1]
-        )
+        return path.casefold() in (name.casefold() for name in self.paths(key))
+
+    def paths(self, key):
+        """Native resource records carry a length-prefixed path before the GUID."""
+        if key in self.guid_paths:
+            return self.guid_paths[key]
+        guid_bytes = bytes.fromhex(key)[::-1]
+        start = 0
+        names = []
+        while (offset := self.data.find(guid_bytes, start)) >= 0:
+            start = offset + 1
+            end = offset - 7
+            if end < 4 or self.data[end] != 0 or not self.data[end + 1] & 2:
+                continue
+            # The high byte of the little-endian path length terminates before
+            # the path's first character. Validate length before using the name.
+            first = self.data.rfind(b"\0", max(0, end - 4096), end) + 1
+            if first < 4 or struct.unpack_from("<I", self.data, first - 4)[0] != end - first + 1:
+                continue
+            try:
+                names.append(self.data[first:end].decode("utf-8"))
+            except UnicodeDecodeError:
+                continue
+        self.guid_paths[key] = names
+        return names
 
 
 def build(args, out):
@@ -116,6 +134,7 @@ def build(args, out):
     sources = list(dict.fromkeys(sources))
     project_ids = {p: read_project(p)[0] for p in sources}
     source_ids = set(project_ids.values())
+    release_names = {read_project(p)[1].casefold().removesuffix("dev") for p in sources}
     packages = {}
     for folder in (*args.stock.iterdir(), *args.workshop.iterdir()):
         db = folder / "resourceDatabase.rdb"
@@ -125,6 +144,8 @@ def build(args, out):
         if key == args.id and name != args.name:
             raise ValueError(f"Requested GUID belongs to {name}")
         if key in source_ids or key == args.id:
+            continue
+        if out is None and name.casefold() in release_names:
             continue
         if key in packages:
             raise ValueError(f"Duplicate installed package {key}: {folder}")
@@ -219,6 +240,15 @@ def build(args, out):
         if (key, path) in visited:
             continue
         visited.add((key, path))
+        if out is None:
+            paths = {name for index in indices.values() for name in index.paths(key)}
+            paths.update(name for _, _, index in packages.values() for name in index.paths(key))
+            if paths and not any(name.casefold() == path.casefold() for name in paths):
+                if len({name.casefold() for name in paths}) != 1:
+                    raise ValueError(f"Ambiguous resource path for {{{key}}}{path} from {origin}")
+                path = next(iter(paths))
+                if any(part in ("", ".", "..") for part in path.split("/")) or ":" in path or "\\" in path:
+                    raise ValueError(f"Unsafe indexed resource path: {path}")
         sources_here = [
             p for p in sources if (p / path).is_file() and indices[p].owns(key, path)
         ]
@@ -226,6 +256,9 @@ def build(args, out):
         # A GC variant can also be present in a legacy published mission bundle.
         # The explicitly supplied source owns staged content; stock wins for stock assets.
         stock = [k for k in providers if k in STOCK]
+        # Rally can override a resource already supplied by the base game.
+        if out is None and "58D0FB3206B6F859" in stock:
+            stock = ["58D0FB3206B6F859"]
         if stock or not sources_here:
             candidates = stock or [
                 k
@@ -259,7 +292,9 @@ def build(args, out):
         for file in inputs:
             rel = file.as_posix()
             (source / file).resolve(strict=True).relative_to(source)
-            if file.suffix.lower() not in NATIVE:
+            if out is None and file.suffix.lower() in {".edds", ".png", ".tga", ".jpg", ".wav", ".ogg"}:
+                continue
+            if file.suffix.lower() not in (TEXT if out is None else NATIVE):
                 raise ValueError(
                     f"Opaque authored asset needs its owning package: {rel}"
                 )
@@ -271,11 +306,16 @@ def build(args, out):
                 span = native_field_span(text, "m_GC_GeneratedMetadata")
                 if span:
                     text = text[: span[0]] + "{}" + text[span[1] :]
-            for token in tokens(text):
+            serialized = tokens(text)
+            for index, token in enumerate(serialized):
                 if not token.startswith('"'):
                     used_types.add(token)
                     continue
                 value = unquote(token)
+                if out is None and index and serialized[index - 1] == "TargetStorage":
+                    # Inventory slot routes name equipped containers by filename.
+                    # Their actual providers come from the equipped items.
+                    continue
                 match = QUALIFIED.fullmatch(value)
                 if match:
                     hint = match[2].replace("\\", "/")

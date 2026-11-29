@@ -99,6 +99,13 @@ class WorldDependencyTests(unittest.TestCase):
             save_runtime_roots(header, saved, build(args, None))
             self.assertEqual(header.read_bytes(), saved)
             self.assertIn(b'"OldBundle"', saved)
+            # Shared libraries resolve a renamed resource by GUID. A storage
+            # route names a slot and may contain several prefab filenames.
+            (source / "Wrapper.et").write_text(
+                f'Entity : "{{{asset}}}Old/Birch.et" {{ TargetStorage "Vest/Pouch.et" }}'
+            )
+            self.assertEqual(set(build(args, None)), {original, addon_id})
+            (source / "Wrapper.et").write_text(f'Entity : "{{{asset}}}Birch.et" {{}}')
             addon(workshop / "Unrelated", "AAAAAAAAAAAAAAAA", {"Birch.et": asset})
             with self.assertRaisesRegex(ValueError, "ambiguous owner"):
                 stage("ambiguous")

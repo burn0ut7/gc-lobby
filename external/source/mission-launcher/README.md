@@ -47,6 +47,8 @@ Both Race Day headers were exercised through the batch file with an empty
 Units, Core, Lobby and Motorbike. Only Ruha mounted the WCS helicopter stack.
 In a disposable Ruha world, adding the Big Chungus AK47 prefab, refreshing
 the same header and relaunching added exactly `62A711001B8FDEEA` to the receipt.
+Last Bastion used its stock FIA and USSR groups and mounted 28 non-stock
+addons. GC Units and both Race Day terrains were absent from its receipt.
 These are startup checks. Shared faction and editor catalogues still log
 missing optional resources when their providers are absent.
 

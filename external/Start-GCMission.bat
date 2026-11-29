@@ -729,9 +729,10 @@ try {
                 }
                 $selected = Get-Dependencies $installed $roots
                 if ($metadata.githubOwner -or ($metadata.ownerId -and $coverage -eq 'reviewed mission runtime requirements')) {
-                    $owner = $selected[$metadata.ownerId]
+                    $ownerKey = if ($metadata.githubOwner) { $metadata.githubOwner } else { $metadata.ownerId }
+                    $owner = $selected[$ownerKey]
                     if (!$owner) { throw 'Workshop did not install the requested mission owner.' }
-                    if ($metadata.githubOwner -and (Compare-Object @($metadata.githubOwnerDependencies) @($owner.dependencies | Sort-Object -Unique))) {
+                    if ($metadata.PSObject.Properties['githubOwnerDependencies'] -and (Compare-Object @($metadata.githubOwnerDependencies) @($owner.dependencies | Sort-Object -Unique))) {
                         throw 'Workshop mission project dependencies differ from GC Missions Dev. Publish the updated shared addon.'
                     }
                     $published = Read-PackedMission (Get-Item -LiteralPath $owner.directory) $resource
