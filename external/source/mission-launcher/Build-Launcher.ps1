@@ -13,6 +13,7 @@ setlocal DisableDelayedExpansion
 rem Let Windows PowerShell discover its own modules when called from PowerShell 7.
 set "PSModulePath="
 if "%~1"=="" (
+  echo Run Start-GCMission.bat RaceDayKunar.conf -Config "server.json"
   echo Drop a GC mission header or its .launch.json on this file.
   echo Or run Start-GCMission.bat "{GUID}Missions/Author/Mission.conf" [-AddonDirectory "addons folder"] [-ServerDirectory "server folder"] [-Config "server.json"] [-PlanOnly]
   exit /b 2

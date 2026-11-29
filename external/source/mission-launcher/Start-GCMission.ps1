@@ -11,6 +11,7 @@ param(
     [string]$ProfileDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [string]$AddonDownloadDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [switch]$PlanOnly,
+    [switch]$UseLegacySnapshot,
     [switch]$Local,
     [string]$LocalBaseProject,
     [switch]$StopAfterReceipt,
@@ -50,6 +51,13 @@ function Get-Resource([string]$value, [string]$extension) {
 
 function Set-Field($object, $name, $value) {
     $object | Add-Member -MemberType NoteProperty -Name $name -Value $value -Force
+}
+
+function Get-SourceTextHash($path) {
+    $text = [IO.File]::ReadAllText($path).Replace("`r`n", "`n")
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace('-','') }
+    finally { $sha.Dispose() }
 }
 
 function Read-MissionHeader([string]$path) {
@@ -159,6 +167,16 @@ function Get-GitHubMission($requested) {
     $revision = (Invoke-RestMethod -Uri 'https://api.github.com/repos/Global-Conflicts-ArmA/gc-reforger-missions/git/ref/heads/dev' -TimeoutSec 30).object.sha
     if ($revision -notmatch '^[0-9a-f]{40}$') { throw 'Cannot resolve the GC Missions Dev revision.' }
     $base = "https://raw.githubusercontent.com/Global-Conflicts-ArmA/gc-reforger-missions/$revision"
+    if (!$requested.id) {
+        $tree = Invoke-RestMethod -Uri "https://api.github.com/repos/Global-Conflicts-ArmA/gc-reforger-missions/git/trees/${revision}?recursive=1" -TimeoutSec 30
+        if ($tree.truncated) { throw 'GitHub returned an incomplete mission catalogue.' }
+        $paths = @(foreach ($item in $tree.tree) {
+            if ($item.type -ne 'blob' -or $item.path -notlike 'Missions/*.conf') { continue }
+            if ($item.path -eq $requested.path -or [IO.Path]::GetFileName($item.path) -eq $requested.path) { $item.path }
+        })
+        if ($paths.Count -ne 1) { throw "Expected one GC Missions header for '$($requested.path)'. Matches: $($paths -join ', '). Use Missions/Author/Name.conf." }
+        $requested.path = $paths[0]
+    }
     $path = ($requested.path.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
     $temp = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))).FullName
     try {
@@ -172,7 +190,8 @@ function Get-GitHubMission($requested) {
             throw
         }
         $scenario = [GcNativeBlock]::Read($metaFile,'MetaFileClass').Text('Name')
-        if ($scenario -ne "{$($requested.id)}$($requested.path)") {
+        $identity = Get-Resource $scenario '.conf'
+        if ($identity.path -ne $requested.path -or ($requested.id -and $identity.id -ne $requested.id)) {
             return
         }
         Invoke-WebRequest "$base/$path" -UseBasicParsing -OutFile $headerFile -TimeoutSec 30
@@ -181,6 +200,7 @@ function Get-GitHubMission($requested) {
         $data = Get-HeaderMetadata ([GcNativeBlock]::ReadMissionHeader($headerFile)) $scenario (Get-Item -LiteralPath $projectFile) (Get-FileHash -LiteralPath $headerFile).Hash
         $data.PSObject.Properties.Remove('ownerProject')
         Set-Field $data githubOwner $ownerId
+        Set-Field $data githubHeaderTextHash (Get-SourceTextHash $headerFile)
         $owner = [GcNativeBlock]::Read($projectFile,'GameProject')
         Set-Field $data githubOwnerDependencies @($owner.Strings('Dependencies') | Sort-Object -Unique)
         Write-Host "Using GC Missions Dev header at $revision (Workshop addon $ownerId)."
@@ -193,15 +213,60 @@ function Get-GitHubMission($requested) {
 }
 
 $metadata = $null
+if ($Local -and $Project -and !(Test-Path -LiteralPath $Mission -PathType Leaf) -and
+    !$Mission.StartsWith('{') -and [IO.Path]::GetExtension($Mission) -eq '.conf') {
+    $remote = Get-GitHubMission ([pscustomobject]@{id=$null;path=$Mission.Replace('\','/')})
+    if (!$remote) { throw "No GC Missions Dev header matches $Mission." }
+    $expected = Get-Resource $remote.scenario '.conf'
+    $matching = @(foreach ($projectPath in $Project) {
+        $file = Get-Item -LiteralPath $projectPath
+        if ([GcNativeBlock]::Read($file.FullName,'GameProject').Text('GUID') -ne $remote.ownerId) { continue }
+        $localPath = Join-Path $file.DirectoryName $expected.path
+        $candidate = Read-MissionHeader $localPath
+        if ($candidate.scenario -ne $remote.scenario -or (Get-SourceTextHash $localPath) -ne $remote.githubHeaderTextHash) {
+            throw 'The local test project header differs from the selected GitHub revision.'
+        }
+        $candidate
+    })
+    if ($matching.Count -ne 1) { throw 'Local testing requires one matching GC Missions Dev source project.' }
+    $metadata = $matching[0]
+}
+if (!$Local -and !$ExportMetadata -and !$AddonDirectory -and !$Mission.StartsWith('{') -and [IO.Path]::GetExtension($Mission) -eq '.conf') {
+    $path = $Mission.Replace('\','/')
+    $lookup = $null
+    if ($path -like 'Missions/*' -or $path -eq [IO.Path]::GetFileName($path)) {
+        $lookup = [pscustomobject]@{id=$null; path=$path}
+    } elseif (Test-Path -LiteralPath $Mission -PathType Leaf) {
+        $header = Get-Item -LiteralPath $Mission
+        if ([IO.File]::Exists("$($header.FullName).meta")) {
+            $folder = $header.Directory
+            while ($folder -and !(Get-ChildItem -LiteralPath $folder.FullName -Filter '*.gproj' -File)) { $folder = $folder.Parent }
+            if ($null -eq $folder -or (Read-MissionHeader $header.FullName).ownerId -eq '62D55563549DA97C') {
+                $name = [GcNativeBlock]::Read("$($header.FullName).meta",'MetaFileClass').Text('Name')
+                $lookup = Get-Resource $name '.conf'
+            }
+        } else {
+            $lookup = [pscustomobject]@{id=$null; path=$header.Name}
+        }
+    }
+    if ($lookup) {
+        $metadata = Get-GitHubMission $lookup
+        if (!$metadata) { throw "GC Missions could not verify the requested header '$Mission'." }
+        if ($header -and [GcNativeBlock]::ReadMissionHeader($header.FullName).Text('World') -ne $metadata.world) {
+            throw 'The selected file and GitHub mission refer to different worlds.'
+        }
+    }
+}
 if ($Mission.StartsWith('{')) {
     $requested = Get-Resource $Mission '.conf'
     if (!$Local -and !$ExportMetadata -and !$AddonDirectory -and $requested.path -like 'Missions/*') {
         $metadata = Get-GitHubMission $requested
+        if (!$metadata) { throw "GC Missions could not verify the requested header '$Mission'. For an installed-only mission, specify -AddonDirectory." }
     }
 }
 if ($Mission.StartsWith('{') -and !$metadata) {
     $roots = $AddonDirectory
-    if (!$roots) { $roots = @('C:\Users\Administrator\Documents\My Games\ArmaReforger\addons') }
+    if (!$roots) { $roots = @((Join-Path $AddonDownloadDirectory 'addons')) }
     if (!$Local -and !$ExportMetadata) {
         $roots = @($roots | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
     }
@@ -266,6 +331,10 @@ $world = $metadata.world
 $worldResource = Get-Resource $world '.ent'
 $knownWorldFile = $metadata.worldFile
 $coverage = $metadata.coverage
+if (!$Local -and $metadata.ownerId -eq '62D55563549DA97C' -and
+    $coverage -ne 'reviewed mission runtime requirements' -and !$UseLegacySnapshot) {
+    throw 'This GC Missions header has no reviewed runtime list. Use -UseLegacySnapshot only to request the older, potentially larger editor selection.'
+}
 $versionPins = Get-AddonVersionPins $metadata.requiredAddonVersions
 $required = @(@($metadata.requiredAddonIds) + @($versionPins.Keys) |
     ForEach-Object { Get-AddonGuid $_ })
@@ -380,6 +449,83 @@ function Assert-AddonVersion($addon, [string]$id, [string]$version) {
     }
 }
 
+function Read-WorkshopPage($id, [string]$suffix) {
+    $page = Invoke-WebRequest "https://reforger.armaplatform.com/workshop/$id$suffix" -UseBasicParsing -TimeoutSec 30
+    $data = [regex]::Match($page.Content, '<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', 'Singleline')
+    if (!$data.Success) { throw "Cannot verify the Workshop dependency list for $id." }
+    $props = ($data.Groups[1].Value | ConvertFrom-Json).props.pageProps
+    if ($props.asset.id -ne $id) { throw "Unexpected Workshop page for $id." }
+    return $props
+}
+
+function Get-WorkshopRelease($id, $pin) {
+    $asset = (Read-WorkshopPage $id '').asset
+    $version = $asset.currentVersionNumber
+    $release = @($asset.versions | Where-Object { $_.version -ceq $version -and $_.published })
+    if ($asset.id -ne $id -or $release.Count -ne 1 -or $asset.dependencies -isnot [array] -or
+        $release[0].dependenciesCount -ne $asset.dependencies.Count) { throw "Incomplete Workshop release metadata for $id." }
+    $deps = @{}
+    foreach ($row in $asset.dependencies) {
+        $dep = Get-AddonGuid $row.asset.id
+        if ($deps.ContainsKey($dep) -or !$row.asset.name) { throw "Invalid Workshop dependencies for $id." }
+        $deps[$dep] = $row.asset.name
+    }
+    if ($pin -and $pin -cne $version) {
+        $page = 1
+        do {
+            $history = Read-WorkshopPage $id "/changelog?page=$page"
+            if ($history.page -ne $page -or $history.perPage -lt 1) { throw "Invalid Workshop version history for $id." }
+            $row = @($history.changelogs.rows | Where-Object { $_.assetId -eq $id -and $_.version -ceq $pin -and $_.published })
+            if ($row.Count -eq 1) { break }
+            $page++
+        } while (($page - 1) * $history.perPage -lt $history.changelogs.count)
+        if ($row.Count -ne 1 -or $row[0].dependencyTree.dependenciesFull -isnot [array]) { throw "Cannot verify Workshop release $id=$pin." }
+        $pinned = @{}
+        foreach ($record in $row[0].dependencyTree.dependenciesFull) {
+            $dep = Get-AddonGuid $record.id
+            $pinned[$dep] = if ($deps[$dep]) { $deps[$dep] } else { $dep }
+        }
+        $deps = $pinned
+        $version = $pin
+    }
+    [pscustomobject]@{id=$id; name=$asset.name; version=$version; deps=$deps}
+}
+
+function Get-WorkshopReview($entries, $requiredByDefault) {
+    $libraries = @('62D55563549DA97C','6156F2F771D5D73E')
+    $core = @('623555110E2B2CA1','6A115D5DFF7ED870')
+    $allowed = @{}
+    $wanted = @{}
+    $unexpected = @{}
+    $releases = @{}
+    foreach ($id in @($core + @($entries.Keys) | Sort-Object -Unique)) {
+        try { $r = Get-WorkshopRelease $id $entries[$id].version }
+        catch {
+            $entry = $entries[$id]
+            $optional = $entry -and ($entry.required -eq $false -or ($null -eq $entry.required -and $requiredByDefault -eq $false))
+            if (!$optional -or $id -in ($libraries + $core)) { throw }
+            Write-Warning "Optional baseline addon $id could not be reviewed. Reforger will apply its configured optional status."
+            $r = [pscustomobject]@{id=$id; name=$entry.name; version=$entry.version; deps=@{}}
+        }
+        $releases[$id] = $r
+        if ($id -in $core) {
+            $allowed[$id] = $r.name
+            foreach ($dep in $r.deps.Keys) { $allowed[$dep] = $r.deps[$dep] }
+        }
+    }
+    foreach ($id in $entries.Keys) {
+        $r = $releases[$id]
+        $wanted[$id] = $r.name
+        foreach ($dep in $r.deps.Keys) {
+            if ($dep -in $stock) { continue }
+            if ($id -in $libraries -and !$allowed.ContainsKey($dep)) {
+                $unexpected["$id/$dep"] = "$($r.name) $($r.version) requires $($r.deps[$dep]) ($dep)"
+            } else { $wanted[$dep] = $r.deps[$dep] }
+        }
+    }
+    [pscustomobject]@{addons=$wanted; unexpected=$unexpected; releases=$releases}
+}
+
 if ($entries.Contains('6B8E05204D634FA9')) { throw 'GC Workshop is an authoring collection' }
 $selected = $null
 if ($Local) {
@@ -390,6 +536,19 @@ if ($Local) {
 }
 $plan = [pscustomobject]@{scenario=$scenario; world=$world; worldFile=$knownWorldFile; coverage=$coverage; mods=@($entries.Values); baseline=$baseline}
 if ($Local) { Set-Field $plan localAddonIds @($selected.Keys | Sort-Object) }
+if (!$Local -and $coverage -eq 'reviewed mission runtime requirements' -and $metadata.ownerId -eq '62D55563549DA97C') {
+    $review = Get-WorkshopReview $entries $template.game.modsRequiredByDefault
+    Write-Host "Proposed Workshop set for $scenario ($($review.addons.Count) addons including native dependencies)"
+    foreach ($id in @($review.addons.Keys | Sort-Object)) { Write-Host "$id  $($review.addons[$id])" }
+    if ($review.unexpected.Count) {
+        foreach ($issue in @($review.unexpected.Values | Sort-Object)) { Write-Host $issue }
+        throw 'Published shared libraries still require extra addons. Stopped before server startup or Workshop downloads.'
+    }
+    # Launch the same shared library releases inspected in this invocation.
+    foreach ($id in @('62D55563549DA97C','6156F2F771D5D73E')) {
+        if ($entries.Contains($id)) { Set-Field $entries[$id] version $review.releases[$id].version }
+    }
+}
 if ($PlanOnly) {
     Write-Host "Scenario $scenario ($coverage)"
     if ($Local) {
@@ -519,6 +678,8 @@ try {
         }
         Start-Sleep -Milliseconds 500
     }
+    Write-Host "Verified mounted addons for $scenario"
+    foreach ($id in @($selected.Keys | Sort-Object)) { Write-Host "$id  $($selected[$id].name)" }
     Write-Output "Ready: $scenario ($($selected.Count) addons), PID $($child.Id)"
     if (!$StopAfterReceipt) {
         while (!$child.WaitForExit(500)) { }

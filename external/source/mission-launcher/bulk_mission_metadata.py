@@ -1,0 +1,140 @@
+"""Refresh shared GC mission runtime requirements from saved files, without starting Reforger."""
+
+import argparse
+import hashlib
+import json
+import os
+import tempfile
+import time
+from functools import cache
+from pathlib import Path
+
+from build_mission_package import build, load_catalogue, save_runtime_roots
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def signature(path, layers=False):
+    if layers:
+        return digest(json.dumps(sorted(p.relative_to(path).as_posix() for p in path.rglob("*.layer"))).encode())
+    return digest(path.read_bytes()) if path.is_file() else "missing"
+
+
+def environment(sources, stock, workshop):
+    # Changes in project identity, resource ownership, or class declarations
+    # can change a previously ambiguous or missing provider for any mission.
+    files = set(Path(__file__).with_name(name) for name in
+                ("bulk_mission_metadata.py", "build_mission_package.py", "mission_launch.py"))
+    folders = list(sources)
+    for root in (stock, workshop):
+        folders.extend(p for p in root.iterdir() if (p / "resourceDatabase.rdb").is_file())
+    for folder in folders:
+        files.update(folder.glob("*.gproj"))
+        files.add(folder / "resourceDatabase.rdb")
+    for source in sources:
+        files.update(source.glob("[sS]cripts/**/*.c"))
+    return digest(json.dumps([(str(p), signature(p)) for p in sorted(files)]).encode())
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+        temp = Path(handle.name)
+    try:
+        temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def run(repo, assets, stock, workshop, directory, selected=(), write=False):
+    start = time.monotonic()
+    sources = [repo, *assets]
+    identity = json.dumps(list(map(str, [*sources, stock, workshop])))
+    directory = directory / digest(identity.encode())[:20]
+    statefile = directory / "cache.json"
+    reportfile = directory / "report.json"
+    revision = environment(sources, stock, workshop)
+    state = json.loads(statefile.read_text(encoding="utf-8")) if statefile.exists() else {}
+    rows = state.get("missions", {}) if state.get("environment") == revision else {}
+    header_dir = repo / "Missions"
+    headers = sorted(p for p in header_dir.rglob("*.conf") if p != header_dir / "0_LobbyHeader_Base.conf")
+    named = {p.relative_to(repo).as_posix(): p for p in headers}
+    if not named:
+        raise ValueError(f"No GC mission headers found under {header_dir}")
+    if set(selected) - named.keys():
+        raise ValueError(f"Unknown mission paths: {sorted(set(selected) - named.keys())}")
+    rows = {name: value for name, value in rows.items() if name in named}
+    current = cache(signature)
+    catalogue = None
+    results = {}
+    scanned = reused = changed = 0
+    for name in sorted(set(selected) or named):
+        header = named[name]
+        row = rows.get(name)
+        if (row and (not write or row.get("applied") or "unresolved" in row["result"])
+                and all(current(Path(p), layers) == sha for p, layers, sha in row["inputs"])):
+            reused += 1
+        else:
+            if catalogue is None:
+                catalogue = load_catalogue(sources, stock, workshop)
+            scanned += 1
+            tracked = {}
+
+            def track(path, layers=False):
+                tracked[path, layers] = current(path, layers)
+
+            track(header)
+            options = argparse.Namespace(mission=header, assets=assets, stock=stock, workshop=workshop,
+                                         require=[], id=None, name=None)
+            original = header.read_bytes() if write else None
+            try:
+                roots = build(options, None, catalogue=catalogue, track=track)
+                if write:
+                    if any(signature(p, layers) != sha for (p, layers), sha in tracked.items()):
+                        raise OSError(f"Inputs changed while scanning {name}; retry after saving.")
+                    save_runtime_roots(header, original, roots)
+                    if header.read_bytes() != original:
+                        changed += 1
+                        tracked[header, False] = signature(header)
+                result = {"roots": sorted(roots)}
+            except (ValueError, FileNotFoundError) as error:
+                result = {"unresolved": str(error)}
+            row = {"result": result, "applied": write and "roots" in result,
+                   "inputs": [(str(p), layers, sha) for (p, layers), sha in tracked.items()]}
+            rows[name] = row
+        results[name] = row["result"]
+    report = {"scanned": scanned, "reused": reused, "changed": changed,
+              "resolved": sum("roots" in row for row in results.values()),
+              "unresolved": sum("unresolved" in row for row in results.values()), "missions": results}
+    write_json(statefile, {"environment": revision, "missions": rows})
+    write_json(reportfile, report)
+    print(f"{len(results)} missions, {scanned} scanned, {reused} reused, {report['resolved']} resolved, "
+          f"{report['unresolved']} unresolved, {changed} headers written in {time.monotonic()-start:.1f}s\n{reportfile}")
+    return report
+
+
+def main():
+    addons = Path(__file__).resolve().parents[4]
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--repo", type=Path, default=addons / "gc-reforger-missions")
+    cli.add_argument("--assets", action="append", type=Path, help="Shared asset source (default: sibling GC Units)")
+    cli.add_argument("--stock", type=Path, default=Path("C:/Program Files (x86)/Steam/steamapps/common/Arma Reforger Server/addons"))
+    cli.add_argument("--workshop", type=Path, default=Path.home() / "Documents/My Games/ArmaReforger/addons")
+    cli.add_argument("--cache-dir", type=Path, default=Path(os.getenv("LOCALAPPDATA", tempfile.gettempdir())) / "GC/mission-metadata")
+    cli.add_argument("--mission", action="append", default=[], help="Limit refresh to this repo-relative header (repeatable)")
+    cli.add_argument("--write", action="store_true", help="Rescan and update resolved headers; default writes only the local report and cache")
+    args = cli.parse_args()
+    repo = args.repo.resolve(strict=True)
+    assets = [p.resolve(strict=True) for p in (args.assets or [repo.parent / "gc-reforger-units"])]
+    try:
+        run(repo, assets, args.stock.resolve(strict=True), args.workshop.resolve(strict=True),
+            args.cache_dir.resolve(), args.mission, args.write)
+    except (ValueError, OSError) as error:
+        cli.exit(1, f"Refresh failed: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

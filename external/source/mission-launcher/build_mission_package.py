@@ -124,7 +124,39 @@ class Index:
         return names
 
 
-def build(args, out):
+def load_catalogue(sources, stock, workshop, package_id=None, package_name=None, runtime=True):
+    project_ids = {p: read_project(p)[0] for p in sources}
+    source_ids = set(project_ids.values())
+    release_names = {read_project(p)[1].casefold().removesuffix("dev") for p in sources}
+    packages = {}
+    for folder in (*stock.iterdir(), *workshop.iterdir()):
+        db = folder / "resourceDatabase.rdb"
+        if not db.is_file() or not list(folder.glob("*.gproj")):
+            continue
+        key, name, deps = read_project(folder)
+        if key == package_id and name != package_name:
+            raise ValueError(f"Requested GUID belongs to {name}")
+        if key in source_ids or key == package_id:
+            continue
+        if runtime and name.casefold() in release_names:
+            continue
+        if key in packages:
+            raise ValueError(f"Duplicate installed package {key}: {folder}")
+        packages[key] = (name, deps, Index(db))
+    if not runtime and (package_id in source_ids or package_id in STOCK):
+        raise ValueError("Choose a distinct addon GUID for this mission package")
+
+    # This local test index contains only the staged files. Import the sources in
+    # Workbench to generate platform data before publishing a standalone addon.
+    indices = {p: Index(p / "resourceDatabase.rdb") for p in sources}
+    if any(index.data[12] != 7 for index in indices.values()):
+        raise ValueError(
+            "Refresh authored resource databases to RDBC v7 before staging"
+        )
+    return project_ids, packages, indices
+
+
+def build(args, out, *, catalogue=None, track=None):
     mission = args.mission.resolve(strict=True)
     owner = next((p for p in mission.parents if list(p.glob("*.gproj"))), None)
     if owner is None:
@@ -132,26 +164,10 @@ def build(args, out):
     sources = [owner]
     sources.extend(p.resolve(strict=True) for p in args.assets)
     sources = list(dict.fromkeys(sources))
-    project_ids = {p: read_project(p)[0] for p in sources}
+    if catalogue is None:
+        catalogue = load_catalogue(sources, args.stock, args.workshop, args.id, args.name, out is None)
+    project_ids, packages, indices = catalogue
     source_ids = set(project_ids.values())
-    release_names = {read_project(p)[1].casefold().removesuffix("dev") for p in sources}
-    packages = {}
-    for folder in (*args.stock.iterdir(), *args.workshop.iterdir()):
-        db = folder / "resourceDatabase.rdb"
-        if not db.is_file() or not list(folder.glob("*.gproj")):
-            continue
-        key, name, deps = read_project(folder)
-        if key == args.id and name != args.name:
-            raise ValueError(f"Requested GUID belongs to {name}")
-        if key in source_ids or key == args.id:
-            continue
-        if out is None and name.casefold() in release_names:
-            continue
-        if key in packages:
-            raise ValueError(f"Duplicate installed package {key}: {folder}")
-        packages[key] = (name, deps, Index(db))
-    if out is not None and (args.id in source_ids or args.id in STOCK):
-        raise ValueError("Choose a distinct addon GUID for this mission package")
 
     @cache
     def closure(key):
@@ -168,13 +184,6 @@ def build(args, out):
             pending.extend(packages[item][1])
         return result
 
-    # This local test index contains only the staged files. Import the sources in
-    # Workbench to generate platform data before publishing a standalone addon.
-    indices = {p: Index(p / "resourceDatabase.rdb") for p in sources}
-    if any(index.data[12] != 7 for index in indices.values()):
-        raise ValueError(
-            "Refresh authored resource databases to RDBC v7 before staging"
-        )
     records, copied, reasons, overrides = {}, {}, {}, {}
     staged_from = {}
 
@@ -204,6 +213,9 @@ def build(args, out):
         reasons.setdefault(key, set()).add(reason)
 
     header_path = mission.relative_to(sources[0]).as_posix()
+    if track:
+        track(mission)
+        track(Path(str(mission) + ".meta"))
     header_resource = QUALIFIED.fullmatch(
         field(root(Path(str(mission) + ".meta"))[1], "Name")
     )
@@ -249,9 +261,14 @@ def build(args, out):
                 path = next(iter(paths))
                 if any(part in ("", ".", "..") for part in path.split("/")) or ":" in path or "\\" in path:
                     raise ValueError(f"Unsafe indexed resource path: {path}")
-        sources_here = [
-            p for p in sources if (p / path).is_file() and indices[p].owns(key, path)
-        ]
+        sources_here = []
+        for project in sources:
+            if indices[project].owns(key, path):
+                asset = project / path
+                if track:
+                    track(asset)
+                if asset.is_file():
+                    sources_here.append(project)
         providers = [k for k, (_, _, db) in packages.items() if db.owns(key, path)]
         # A GC variant can also be present in a legacy published mission bundle.
         # The explicitly supplied source owns staged content; stock wins for stock assets.
@@ -285,11 +302,15 @@ def build(args, out):
             layers = (
                 (source / path).with_suffix("").with_name(Path(path).stem + "_Layers")
             )
+            if track:
+                track(layers, layers=True)
             if layers.exists():
                 inputs.extend(
                     p.relative_to(source) for p in sorted(layers.rglob("*.layer"))
                 )
         for file in inputs:
+            if track:
+                track(source / file)
             rel = file.as_posix()
             (source / file).resolve(strict=True).relative_to(source)
             if out is None and file.suffix.lower() in {".edds", ".png", ".tga", ".jpg", ".wav", ".ogg"}:

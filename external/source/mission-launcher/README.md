@@ -1,9 +1,9 @@
 # Launch a GC mission on Windows
 
-Run [Start-GCMission.bat](../../Start-GCMission.bat) with the GUID-qualified mission header ID. The batch file includes the launcher and native reader and uses Windows PowerShell 5.1.
+Run [Start-GCMission.bat](../../Start-GCMission.bat) with a unique GC mission filename, a repository path such as `Missions/Perfk/RaceDayKunar.conf`, or the GUID-qualified mission header ID. Duplicate filenames require a repository path. The batch file includes the launcher and native reader and uses Windows PowerShell 5.1.
 
 ```cmd
-Start-GCMission.bat "{9D79168D35FD07B1}Missions/Perfk/RaceDayRuha.conf"
+Start-GCMission.bat RaceDayKunar.conf -Config "C:\Reforger\server.json"
 ```
 
 For a Workshop launch with a GC `Missions/...` ID, the launcher fetches the native header, its resource metadata and the owning project file from one commit of the public `Global-Conflicts-ArmA/gc-reforger-missions` repository on `dev`. It verifies the scenario GUID and prints the commit. This works before any addons are installed. Reforger downloads the selected Workshop content on launch. Before reporting ready, the launcher checks the downloaded mission header's world, required addon IDs and version pins against the plan. A newly pushed mission needs a published Workshop build containing its playable content.
@@ -16,7 +16,38 @@ providers for authoring. Keep it and optional equipment out of the server
 baseline. GC Core currently includes the ACE Dev suite and CSI. Set any further
 always-on systems, including suppression or mortars, in `game.mods`.
 
-**Authoring.** From the GC Lobby checkout, refresh the selected GC header after
+For reviewed GC Missions headers, the launcher reads the published Workshop
+dependency lists before starting the server. It prints the proposed set and
+identifies extra dependencies declared by the published shared libraries.
+A mismatch stops the launch before downloads. A matching shared release is
+pinned for that run, and server readiness prints the verified mounted IDs.
+GitHub supplies the mission selection and requirements. The playable build
+comes from Workshop. With unreviewed GC headers, `-UseLegacySnapshot` requests
+the older editor-based selection explicitly.
+
+**Bulk authoring.** On the authoring machine, run the following from the GC Lobby
+checkout after saving changes or updating the addon cache. The default run is
+read-only with respect to the addons. It prints the path to a JSON report with
+candidate addon GUIDs or the first unresolved reference for each mission.
+
+```powershell
+python external/source/mission-launcher/bulk_mission_metadata.py
+```
+
+The first pass shares the native resource databases across the catalogue. Later
+passes hash the saved inputs, including nested prefabs and the membership of
+each world's layer folders. Editing a shared loadout invalidates its consumers.
+Changing resource databases, project declarations, source scripts or the scanner
+invalidates the catalogue cache. The generated report and cache live under
+`%LOCALAPPDATA%\GC\mission-metadata`. Alternate paths are listed in `--help`.
+
+To apply a reviewed selection, add `--write --mission Missions/Til/TrenchAssault.conf`.
+Repeat `--mission` for multiple headers. `--write` without a selection applies
+all resolved lists. Unresolved missions retain their saved headers and have a
+reason in the report. Only the native `m_aRuntimeAddonIds` field is updated.
+Workbench captures and dedicated-server readiness tests remain separate.
+
+**Single-mission authoring.** From the GC Lobby checkout, refresh the selected GC header after
 saving its world or changing a referenced loadout. Pass the installed retail
 Workshop cache and stock server data. This writes the launch field into the
 existing header and prints the resource path behind each root.
@@ -35,8 +66,7 @@ world with the selected set. Dynamic script spawns, intended stock overrides,
 and classes supplied by third parties can need extra providers. Record those
 in the catalogue's `m_aRequiredAddonIds` so refreshes preserve them. A scan
 that cannot identify an asset stops before updating the header. Older GC
-headers continue using their saved editor evidence, which can select extra
-mods. Refresh them as they are validated. Publish updated builds of the
+headers can use their saved editor evidence with the legacy switch. Refresh them as they are validated. Publish updated builds of the
 existing GC Lobby, Units and Missions Dev addons together and refresh GC
 Workshop for authors. A Git push updates launch metadata independently of
 Workshop publication.
@@ -52,7 +82,7 @@ addons. GC Units and both Race Day terrains were absent from its receipt.
 These are startup checks. Shared faction and editor catalogues still log
 missing optional resources when their providers are absent.
 
-Use `-AddonDirectory "D:\Reforger\addons"` to choose installed headers explicitly, including offline operation. Local tests, exports and IDs absent from the repository also use installed headers. The default installed lookup folder is `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons`. Loose headers and Workshop packages containing GC headers are supported. A full header path also works.
+Use `-AddonDirectory "D:\Reforger\addons"` to choose installed headers explicitly, including offline operation. Normal launches by filename, repository path or GUID-qualified Missions path require GitHub verification on each invocation. A stale file in the working directory or download cache cannot replace a missing GitHub match. Local tests and exports can use installed headers. The default installed lookup folder is `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons`. Loose headers and Workshop packages containing GC headers are supported. A full header path also works.
 
 The default server directory is `C:\steamCMD\steamapps\common\Arma Reforger Server`. The launcher uses `ArmaReforgerServer.exe` from that directory and `configs\new-modpack.json` beneath it. Use `-ServerDirectory "D:\Reforger Server"` to select another installation with the same layout, or `-Config "D:\configs\event.json"` to override the server JSON. Add `-PlanOnly` to preview the scenario and mod list.
 
