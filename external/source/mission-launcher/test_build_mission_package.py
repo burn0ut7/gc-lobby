@@ -6,7 +6,7 @@ import unittest
 from argparse import Namespace
 from pathlib import Path
 
-from build_mission_package import build
+from build_mission_package import build, save_runtime_roots
 
 
 def addon(path, key, resources, dependencies=()):
@@ -86,11 +86,19 @@ class WorldDependencyTests(unittest.TestCase):
                 return build(args, out)
 
             self.assertEqual(stage("clean")["closure"], {})
+            self.assertEqual(set(build(args, None)), {original})
             layer.write_text(f'Layer {{ Entity : "{{{wrapper}}}Wrapper.et" {{}} }}')
             plan = stage("placed")
             self.assertEqual(set(plan["direct"]), {addon_id})
             self.assertEqual(set(plan["closure"]), {addon_id, parent})
             self.assertIn("Wrapper.et", plan["resources"])
+            shared = build(args, None)
+            self.assertEqual(set(shared), {original, addon_id})
+            save_runtime_roots(header, header.read_bytes(), shared)
+            saved = header.read_bytes()
+            save_runtime_roots(header, saved, build(args, None))
+            self.assertEqual(header.read_bytes(), saved)
+            self.assertIn(b'"OldBundle"', saved)
             addon(workshop / "Unrelated", "AAAAAAAAAAAAAAAA", {"Birch.et": asset})
             with self.assertRaisesRegex(ValueError, "ambiguous owner"):
                 stage("ambiguous")

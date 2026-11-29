@@ -8,7 +8,47 @@ Start-GCMission.bat "{9D79168D35FD07B1}Missions/Perfk/RaceDayRuha.conf"
 
 For a Workshop launch with a GC `Missions/...` ID, the launcher fetches the native header, its resource metadata and the owning project file from one commit of the public `Global-Conflicts-ArmA/gc-reforger-missions` repository on `dev`. It verifies the scenario GUID and prints the commit. This works before any addons are installed. Reforger downloads the selected Workshop content on launch. Before reporting ready, the launcher checks the downloaded mission header's world, required addon IDs and version pins against the plan. A newly pushed mission needs a published Workshop build containing its playable content.
 
-For world-driven Workshop dependencies, build and publish a standalone addon for the scenario. The launcher uses its registered native files when available. [Build and verify a mission package](mission-packaging.md).
+GC Missions supplies the shared world and header. The `m_aRuntimeAddonIds`
+field selects the providers used by that scenario. The launcher adds the server
+baseline, header owner, catalogue requirements and version pins. Reforger then
+mounts the native dependencies of those roots. GC Workshop holds the optional
+providers for authoring. Keep it and optional equipment out of the server
+baseline. GC Core currently includes the ACE Dev suite and CSI. Set any further
+always-on systems, including suppression or mortars, in `game.mods`.
+
+**Authoring.** From the GC Lobby checkout, refresh the selected GC header after
+saving its world or changing a referenced loadout. Pass the installed retail
+Workshop cache and stock server data. This writes the launch field into the
+existing header and prints the resource path behind each root.
+
+```powershell
+python external/source/mission-launcher/build_mission_package.py `
+  ../gc-reforger-missions/Missions/Perfk/RaceDayRuha.conf `
+  --assets ../gc-reforger-units `
+  --stock 'C:/Program Files (x86)/Steam/steamapps/common/Arma Reforger Server/addons' `
+  --workshop "$env:USERPROFILE/Documents/My Games/ArmaReforger/addons" `
+  --save-runtime-roots
+```
+
+Use `--runtime-roots` for a read-only preview. Review the diff and test the
+world with the selected set. Dynamic script spawns, intended stock overrides,
+and classes supplied by third parties can need extra providers. Record those
+in the catalogue's `m_aRequiredAddonIds` so refreshes preserve them. A scan
+that cannot identify an asset stops before updating the header. Older GC
+headers continue using their saved editor evidence, which can select extra
+mods. Refresh them as they are validated. Publish updated builds of the
+existing GC Lobby, Units and Missions Dev addons together and refresh GC
+Workshop for authors. A Git push updates launch metadata independently of
+Workshop publication.
+
+Both Race Day headers were exercised through the batch file with an empty
+`game.mods` baseline and the shared Dev projects. The Kunar receipt contained
+32 non-stock addons and the Ruha receipt contained 34. Both included Missions,
+Units, Core, Lobby and Motorbike. Only Ruha mounted the WCS helicopter stack.
+In a disposable Ruha world, adding the Big Chungus AK47 prefab, refreshing
+the same header and relaunching added exactly `62A711001B8FDEEA` to the receipt.
+These are startup checks. Shared faction and editor catalogues still log
+missing optional resources when their providers are absent.
 
 Use `-AddonDirectory "D:\Reforger\addons"` to choose installed headers explicitly, including offline operation. Local tests, exports and IDs absent from the repository also use installed headers. The default installed lookup folder is `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons`. Loose headers and Workshop packages containing GC headers are supported. A full header path also works.
 
@@ -28,7 +68,7 @@ metadata export for this prototype.
 
 **What happens on launch.** The script reads the base config afresh. It keeps
 baseline mod entries, including version pins, and adds the mission owner,
-author-declared requirements and captured references by GUID. An optional
+author-declared requirements and the selected runtime roots by GUID. An optional
 baseline entry becomes required for that launch if the mission names it.
 Unpinned versions follow Workshop resolution. Reforger receives `-config` with
 one replaceable runtime config in the existing server profile root, `C:\Users\Administrator\Documents\My Games\ArmaReforger`. Workshop uses the existing server cache at `C:\Users\Administrator\Documents\My Games\ArmaReforger\addons`. For a different cache, pass its **parent** to `-AddonDownloadDirectory`. Reforger can download missing required packages and updates there. To share startup diagnostics, send the latest engine console log and the launcher's `gc-launch.log`.

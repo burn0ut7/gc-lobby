@@ -12,6 +12,10 @@ class GC_MissionHeader : SCR_MissionHeader
 	[Attribute("", UIWidgets.Hidden)]
 	ref array<string> m_aRequiredAddonVersions;
 
+	//! Reviewed runtime roots for this world. Older headers use captured addon evidence.
+	[Attribute("", UIWidgets.Auto, "Workshop GUIDs used by this scenario, including script-selected content.")]
+	ref array<string> m_aRuntimeAddonIds;
+
 	[Attribute("", UIWidgets.Hidden)]
 	ref GC_GeneratedMissionMetadata m_GC_GeneratedMetadata;
 }
@@ -25,6 +29,10 @@ class GC_ScenarioFrameworkMissionHeader : SCR_MissionHeaderScenarioFramework
 	[Attribute("", UIWidgets.Hidden)]
 	ref array<string> m_aRequiredAddonVersions;
 
+	//! Reviewed runtime roots for this world. Older headers use captured addon evidence.
+	[Attribute("", UIWidgets.Auto, "Workshop GUIDs used by this scenario, including script-selected content.")]
+	ref array<string> m_aRuntimeAddonIds;
+
 	[Attribute("", UIWidgets.Hidden)]
 	ref GC_GeneratedMissionMetadata m_GC_GeneratedMetadata;
 }
@@ -35,7 +43,7 @@ class GC_GeneratedMissionMetadata
 	[Attribute("1")]
 	int m_iSchemaVersion;
 	[Attribute()]
-	ResourceName m_sWorld;
+	string m_sWorld;
 	[Attribute()]
 	string m_sCaptureScope;
 	[Attribute()]
@@ -77,7 +85,7 @@ class GC_GeneratedMissionMetadata
 class GC_MissionMetadataResource
 {
 	[Attribute()]
-	ResourceName m_sResource;
+	string m_sResource;
 	[Attribute()]
 	string m_sOrigin;
 	[Attribute()]
@@ -117,7 +125,7 @@ class GC_MissionMetadataAddon
 class GC_MissionMetadataPrefab
 {
 	[Attribute()]
-	ResourceName m_sPrefab;
+	string m_sPrefab;
 	[Attribute()]
 	string m_sClass;
 	[Attribute()]
@@ -143,7 +151,7 @@ class GC_MissionMetadataSlot
 	[Attribute()]
 	string m_sFaction;
 	[Attribute()]
-	ResourceName m_sPrefab;
+	string m_sPrefab;
 	[Attribute()]
 	string m_sName;
 	[Attribute()]

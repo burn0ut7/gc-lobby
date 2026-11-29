@@ -114,7 +114,8 @@ def build(args, out):
     sources = [owner]
     sources.extend(p.resolve(strict=True) for p in args.assets)
     sources = list(dict.fromkeys(sources))
-    source_ids = {read_project(p)[0] for p in sources}
+    project_ids = {p: read_project(p)[0] for p in sources}
+    source_ids = set(project_ids.values())
     packages = {}
     for folder in (*args.stock.iterdir(), *args.workshop.iterdir()):
         db = folder / "resourceDatabase.rdb"
@@ -128,7 +129,7 @@ def build(args, out):
         if key in packages:
             raise ValueError(f"Duplicate installed package {key}: {folder}")
         packages[key] = (name, deps, Index(db))
-    if args.id in source_ids or args.id in STOCK:
+    if out is not None and (args.id in source_ids or args.id in STOCK):
         raise ValueError("Choose a distinct addon GUID for this mission package")
 
     @cache
@@ -139,6 +140,8 @@ def build(args, out):
             if item in result:
                 continue
             result.add(item)
+            if out is None and item in source_ids:
+                continue
             if item not in packages:
                 raise ValueError(f"Missing installed dependency {item} of {key}")
             pending.extend(packages[item][1])
@@ -242,6 +245,8 @@ def build(args, out):
         if len(sources_here) != 1:
             raise ValueError(f"Ambiguous authored source {path}")
         source = sources_here[0]
+        if out is None:
+            require(project_ids[source], f"{origin} -> {path}")
         inputs = [Path(path)]
         if Path(path).suffix.lower() == ".ent":
             layers = (
@@ -253,11 +258,13 @@ def build(args, out):
                 )
         for file in inputs:
             rel = file.as_posix()
+            (source / file).resolve(strict=True).relative_to(source)
             if file.suffix.lower() not in NATIVE:
                 raise ValueError(
                     f"Opaque authored asset needs its owning package: {rel}"
                 )
-            stage(source, rel)
+            if out is not None:
+                stage(source, rel)
             copied[rel] = origin
             text = (source / file).read_text(encoding="utf-8-sig")
             if rel == header_path:
@@ -287,14 +294,23 @@ def build(args, out):
     # Assets which reference project-owned script classes require a separate packaging decision.
     for source in sources:
         for script in source.glob("[sS]cripts/**/*.c"):
-            for typ in re.findall(
-                r"(?m)^\s*(?:modded\s+)?class\s+([A-Za-z_]\w*)",
+            for modded, typ in re.findall(
+                r"(?m)^\s*(modded\s+)?class\s+([A-Za-z_]\w*)",
                 script.read_text(encoding="utf-8-sig", errors="replace"),
             ):
                 if typ in used_types:
+                    if out is None:
+                        if not modded:
+                            require(project_ids[source], f"script class {typ}")
+                        continue
                     raise ValueError(
                         f"The mission uses {typ} from {script}; package its script module first"
                     )
+
+    if out is None:
+        # The shared projects keep their native identities. Only the selected
+        # world's content providers become additional server roots.
+        return {key: sorted(origins) for key, origins in sorted(reasons.items()) if key not in STOCK}
 
     owner = args.id
     required = sorted(reasons)
@@ -338,6 +354,33 @@ def build(args, out):
     }
 
 
+def save_runtime_roots(mission, original, roots):
+    """Replace just the launch list, preserving the editor's metadata and encoding."""
+    source = original.decode("utf-8")
+    kind = source.lstrip("\ufeff \r\n\t").split(None, 1)[0]
+    if kind not in {"GC_MissionHeader", "GC_ScenarioFrameworkMissionHeader"}:
+        raise ValueError(f"Expected a GC mission header: {mission}")
+    newline = "\r\n" if "\r\n" in source else "\n"
+    values = "{" + newline + "".join(f'  "{key}"{newline}' for key in sorted(roots)) + " }"
+    span = native_field_span(source, "m_aRuntimeAddonIds")
+    if span:
+        updated = source[:span[0]] + values + source[span[1]:]
+    else:
+        opening = source.index("{") + 1
+        updated = source[:opening] + newline + " m_aRuntimeAddonIds " + values + source[opening:]
+    if updated == source:
+        return
+    with tempfile.NamedTemporaryFile(dir=mission.parent, delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        temporary.write_bytes(updated.encode("utf-8"))
+        if original != mission.read_bytes():
+            raise ValueError(f"Header changed during scan: {mission}")
+        temporary.replace(mission)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mission", type=Path)
@@ -350,8 +393,8 @@ def main():
     )
     parser.add_argument("--workshop", required=True, type=Path)
     parser.add_argument("--stock", required=True, type=Path)
-    parser.add_argument("--id", required=True, type=guid)
-    parser.add_argument("--name", required=True)
+    parser.add_argument("--id", type=guid)
+    parser.add_argument("--name")
     parser.add_argument(
         "--require",
         action="append",
@@ -359,9 +402,24 @@ def main():
         type=guid,
         help="Runtime or intentional override addon",
     )
-    parser.add_argument("--out", required=True, type=Path)
+    outputs = parser.add_mutually_exclusive_group(required=True)
+    outputs.add_argument("--out", type=Path)
+    outputs.add_argument("--runtime-roots", action="store_true",
+                         help="Report shared addon GUIDs and their saved-resource evidence")
+    outputs.add_argument("--save-runtime-roots", action="store_true",
+                         help="Refresh m_aRuntimeAddonIds in the saved GC mission header")
     args = parser.parse_args()
-    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", args.name) or args.out.exists():
+    if args.runtime_roots or args.save_runtime_roots:
+        try:
+            original = args.mission.read_bytes()
+            roots = build(args, None)
+            if args.save_runtime_roots:
+                save_runtime_roots(args.mission, original, roots)
+            print(json.dumps(roots, indent=2))
+        except (OSError, ValueError) as error:
+            parser.exit(1, f"Cannot resolve mission requirements: {error}\n")
+        return
+    if not args.id or not args.name or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", args.name) or args.out.exists():
         parser.error("Use a project identifier and a new output directory")
     with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
         result = Path(tmp) / "result"

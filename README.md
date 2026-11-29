@@ -142,9 +142,10 @@ a build, install or runtime dependency.
 Keep external Windows packages out of the published Workshop package.
 
 Companion sources live in `external/development/lobby2` in this repository.
-The [mission dependency prototype](external/source/mission-launcher/README.md)
-experiments with recursive mission-resource metadata and isolated Windows server
-launches. It blocks incomplete scans and is not a production restart worker.
+[Start-GCMission.bat](external/Start-GCMission.bat) starts a shared GC Missions
+scenario with the server baseline and that world's addon requirements. See the
+[launcher and authoring commands](external/source/mission-launcher/README.md)
+for Race Day and the saved-resource dependency scan.
 The separate GC Workshop collection lives under
 [its own repository](https://github.com/burn0ut7/gc-reforger-workshop) on `dev`,
 installed beside Lobby as `gc-reforger-workshop` by GC Tools. It has

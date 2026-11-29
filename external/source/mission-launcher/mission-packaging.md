@@ -1,6 +1,6 @@
-# Build a Workshop addon for one GC mission
+# Historical standalone mission experiment
 
-The dedicated server mounts an addon's declared dependencies as a group. Publishing several missions in a project that declares every terrain and equipment pack makes every scenario inherit those dependencies. Build a separate project per mission to make its saved world determine the package list. Keep the original header and world resource GUIDs so operators can continue using the same launch command.
+GC uses shared Missions and Units addons. For the current workflow see the [mission launcher](README.md). The following experiment measured native package dependencies during development.
 
 ## Build from the saved mission
 
@@ -25,10 +25,6 @@ Review the plan for runtime-only behavior. A scripted spawn, a third-party scrip
 ## Verify and publish
 
 1. Use the launcher's `-Local` mode with the generated `addon/Missions/...conf`, the retail cache as `-AddonDirectory`, a dedicated test profile, and `-StopAfterReceipt`. To measure the mission alone, set `game.mods` to `[]` in the test server JSON. The launcher preserves the production server's explicit baseline mods.
-2. Compare the receipt's scenario, world and addon IDs with the plan. Test joining from a client and exercising mission-specific gameplay, including script-selected content. Build and publish the generated project as a separate Workshop addon. Build it in isolation from the original mission and units collections because the extracted resources retain their GUIDs.
-3. After the Workshop version is available, register its three native metadata files on the missions repository's `dev` branch under `PublishedMissionPackages/<SCENARIO_GUID>/addon/`: `addon.gproj`, the header at its original `Missions/...conf` path and its adjacent `.conf.meta`. Keep this registration directory outside the original collection's Workshop build. Update the three files together with each published release. The launcher reads them from one commit. Missions without a registration continue using the original project.
-4. Launch with the existing GUID-qualified header command. Keep the legacy mission collection and any large collection that pulls it in out of this server's baseline. Loading both versions exposes duplicate resource GUIDs.
-
 ## Dedicated server experiment
 
 The clean Race Day Ruha world reached the game server's readiness receipt with seven non-stock addons: the standalone mission, GC Lobby Dev, Ruha, Motorbike, WCS AH-6M, WCS Armaments and AKI Core. The helicopter layers reference the WCS Little Birds. Adding one Big Chungus Rifles AK47 prefab to a disposable copy of the players layer made the same scenario and world load eight. The sole additional ID was `62A711001B8FDEEA`. Both runs used the same retail cache and empty server baseline. A separate Race Day Kunar build reached readiness with five non-stock addons: the mission, Kunar Province, Arma Terrain Core, Motorbike and GC Lobby Dev. These checks cover server startup. Client joins and race completion require playtesting.

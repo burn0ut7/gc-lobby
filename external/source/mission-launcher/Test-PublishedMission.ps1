@@ -9,14 +9,13 @@ Add-Type -Path "$PSScriptRoot/GcNativeBlock.cs"
 $requested = Get-Resource '{AAAAAAAAAAAAAAAA}Missions/Test.conf' '.conf'
 function Invoke-RestMethod { @{object=@{sha=('a' * 40)}} }
 function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $OutFile, $TimeoutSec) {
-    $package = $Uri.Contains('/PublishedMissionPackages/AAAAAAAAAAAAAAAA/addon/')
-    if ($package -and $mode -in @('legacy','unavailable')) {
-        $errorRecord = [Exception]::new('HTTP error')
-        $status = if ($mode -eq 'legacy') { 404 } else { 503 }
-        $errorRecord | Add-Member Response ([pscustomobject]@{StatusCode=$status})
-        throw $errorRecord
+    if ($Uri -like '*/PublishedMissionPackages/*') { throw 'Expected the shared mission repository' }
+    if ($mode -eq 'unavailable') { throw 'HTTP error' }
+    $owner = '2222222222222222'
+    if ($mode -eq 'runtime' -and $Uri -like '*.conf') {
+        [IO.File]::WriteAllText($OutFile, 'GC_MissionHeader { World "{CCCCCCCCCCCCCCCC}Worlds/Test.ent" m_aRuntimeAddonIds { "3333333333333333" } m_GC_GeneratedMetadata GC_GeneratedMissionMetadata { m_aReferencedAddonIds { "UnusedGuns" } } }')
+        return
     }
-    $owner = if ($package) { '1111111111111111' } else { '2222222222222222' }
     $content = switch -Wildcard ($Uri) {
         '*/addon.gproj' { "GameProject { ID ""Test"" GUID ""$owner"" }" }
         '*.meta' {
@@ -28,13 +27,13 @@ function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $OutFile, $TimeoutSec
     }
     [IO.File]::WriteAllText($OutFile,$content)
 }
-foreach ($mode in @('standalone','legacy','unavailable','bad')) {
+foreach ($mode in @('runtime','legacy','unavailable','bad')) {
     $failure = $null
     try { $result = Get-GitHubMission $requested } catch { $failure = $_ }
     switch ($mode) {
-        'standalone' { if ($failure -or $result.githubOwner -ne '1111111111111111') { throw "Standalone lookup failed: $failure" } }
+        'runtime' { if ($failure -or ($result.requiredAddonIds -join ',') -ne '2222222222222222,3333333333333333') { throw "Shared mission lookup failed: $failure" } }
         'legacy' { if ($failure -or $result.githubOwner -ne '2222222222222222') { throw "Legacy lookup failed: $failure" } }
         'unavailable' { if ("$failure" -notlike '*HTTP error*') { throw 'Unexpected fallback on server error' } }
-        'bad' { if ("$failure" -notlike '*disagrees*') { throw 'Accepted invalid registered scenario' } }
+        'bad' { if ($result -or $failure) { throw 'Accepted invalid registered scenario' } }
     }
 }

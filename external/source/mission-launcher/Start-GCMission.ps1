@@ -73,40 +73,46 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $world = $body.Text('World')
     $worldResource = Get-Resource $world '.ent'
     $catalog = $body.Object('m_GC_Catalog','GC_CatalogMissionMetadata')
-    $generated = $body.Object('m_GC_GeneratedMetadata','GC_GeneratedMissionMetadata')
-    if (!$generated -or $generated.Text('m_iSchemaVersion') -notin @('1','2') -or $generated.Text('m_sWorld') -ne $world) {
-        throw 'Refresh metadata for this world with GC > Create Mission Data > Refresh metadata only'
-    }
-    $coverage = 'placed-prefab references only (schema 1)'
-    if ($generated.Text('m_iSchemaVersion') -eq '2') {
-        $coverage = $generated.Text('m_sResourceCoverage')
-        if ($coverage -ne 'authored_container_graph_partial') { throw 'Unsupported saved resource coverage' }
-    } else { Write-Warning "Legacy mission metadata: $coverage. Refresh for nested resource coverage." }
     $pins = Get-AddonVersionPins ($body.Strings('m_aRequiredAddonVersions'))
     $required = @($pins.Keys)
     if ($catalog) {
         if ($catalog.Text('m_sMissionType') -in @('Broken','BROKEN')) { throw 'Mission is marked broken' }
         $required += $catalog.Strings('m_aRequiredAddonIds')
     }
-    $table = $generated.Object('m_aLoadedAddons','')
-    $references = $generated.Object('m_aReferencedAddonIds','')
-    if (!$table -or !$references) { throw 'Incomplete saved addon evidence' }
-    $names = @{}
-    $identities = @{}
-    foreach ($row in $table.Rows('GC_MissionMetadataAddon')) {
-        $name = $row.Text('m_sId')
-        $id = Get-AddonGuid $row.Text('m_sGuid')
-        if (!$name -or $names.ContainsKey($name) -or $identities.ContainsKey($id)) { throw "Ambiguous captured addon $name/$id" }
-        $names[$name] = $id
-        $identities[$id] = $name
-    }
     $ownerProject = [GcNativeBlock]::Read($missionProject.FullName,'GameProject')
     $ownerId = Get-AddonGuid $ownerProject.Text('GUID')
     $ownerName = $ownerProject.Text('ID')
-    foreach ($name in $generated.Strings('m_aReferencedAddonIds')) {
-        if (!$names.ContainsKey($name)) { throw "No captured GUID for referenced addon $name" }
-        # The owner is already required by its current project GUID. Saved scans can predate a project migration.
-        if ($name -ne $ownerName) { $required += $names[$name] }
+    $runtime = $body.Strings('m_aRuntimeAddonIds')
+    if ($runtime.Count) {
+        $coverage = 'reviewed mission runtime requirements'
+        $required += $runtime
+    } else {
+        $generated = $body.Object('m_GC_GeneratedMetadata','GC_GeneratedMissionMetadata')
+        if (!$generated -or $generated.Text('m_iSchemaVersion') -notin @('1','2') -or $generated.Text('m_sWorld') -ne $world) {
+            throw 'Refresh metadata for this world with GC > Create Mission Data > Refresh metadata only'
+        }
+        $coverage = 'placed-prefab references only (schema 1)'
+        if ($generated.Text('m_iSchemaVersion') -eq '2') {
+            $coverage = $generated.Text('m_sResourceCoverage')
+            if ($coverage -ne 'authored_container_graph_partial') { throw 'Unsupported saved resource coverage' }
+        } else { Write-Warning "Legacy mission metadata: $coverage. Refresh for nested resource coverage." }
+        $table = $generated.Object('m_aLoadedAddons','')
+        $references = $generated.Object('m_aReferencedAddonIds','')
+        if (!$table -or !$references) { throw 'Incomplete saved addon evidence' }
+        $names = @{}
+        $identities = @{}
+        foreach ($row in $table.Rows('GC_MissionMetadataAddon')) {
+            $name = $row.Text('m_sId')
+            $id = Get-AddonGuid $row.Text('m_sGuid')
+            if (!$name -or $names.ContainsKey($name) -or $identities.ContainsKey($id)) { throw "Ambiguous captured addon $name/$id" }
+            $names[$name] = $id
+            $identities[$id] = $name
+        }
+        foreach ($name in $generated.Strings('m_aReferencedAddonIds')) {
+            if (!$names.ContainsKey($name)) { throw "No captured GUID for referenced addon $name" }
+            # The owner is already required by its current project GUID. Saved scans can predate a project migration.
+            if ($name -ne $ownerName) { $required += $names[$name] }
+        }
     }
 
     $required = @(@($ownerId) + $required | ForEach-Object { Get-AddonGuid $_ } | Where-Object { $_ -notin $stock } | Sort-Object -Unique)
@@ -119,7 +125,7 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $metadata = [pscustomobject]@{
         format='gc-mission-launch-v1'; scenario=$scenario; world=$world; worldFile=$knownWorldFile
         coverage=$coverage; requiredAddonIds=$required; headerSha256=$hash
-        ownerProject=$missionProject.FullName
+        ownerProject=$missionProject.FullName; ownerId=$ownerId
     }
     if ($pins.Count) {
         $versions = @($pins.Keys | Sort-Object | ForEach-Object { "$_=$($pins[$_])" })
@@ -159,32 +165,24 @@ function Get-GitHubMission($requested) {
         $metaFile = Join-Path $temp 'header.meta'
         $headerFile = Join-Path $temp 'header.conf'
         $projectFile = Join-Path $temp 'addon.gproj'
-        $packageRoot = "$base/PublishedMissionPackages/$($requested.id)/addon"
-        $standalone = $false
-        try {
-            Invoke-WebRequest "$packageRoot/addon.gproj" -UseBasicParsing -OutFile $projectFile -TimeoutSec 30
-            $base = $packageRoot
-            $standalone = $true
-        } catch {
-            if (!$_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 404) { throw }
-        }
         try {
             Invoke-WebRequest "$base/$path.meta" -UseBasicParsing -OutFile $metaFile -TimeoutSec 30
         } catch {
-            if (!$standalone -and $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return }
+            if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return }
             throw
         }
         $scenario = [GcNativeBlock]::Read($metaFile,'MetaFileClass').Text('Name')
         if ($scenario -ne "{$($requested.id)}$($requested.path)") {
-            if ($standalone) { throw 'Published package scenario metadata disagrees with the requested mission.' }
             return
         }
         Invoke-WebRequest "$base/$path" -UseBasicParsing -OutFile $headerFile -TimeoutSec 30
-        if (!$standalone) { Invoke-WebRequest "$base/addon.gproj" -UseBasicParsing -OutFile $projectFile -TimeoutSec 30 }
+        Invoke-WebRequest "$base/addon.gproj" -UseBasicParsing -OutFile $projectFile -TimeoutSec 30
         $ownerId = Get-AddonGuid ([GcNativeBlock]::Read($projectFile,'GameProject').Text('GUID'))
         $data = Get-HeaderMetadata ([GcNativeBlock]::ReadMissionHeader($headerFile)) $scenario (Get-Item -LiteralPath $projectFile) (Get-FileHash -LiteralPath $headerFile).Hash
         $data.PSObject.Properties.Remove('ownerProject')
         Set-Field $data githubOwner $ownerId
+        $owner = [GcNativeBlock]::Read($projectFile,'GameProject')
+        Set-Field $data githubOwnerDependencies @($owner.Strings('Dependencies') | Sort-Object -Unique)
         Write-Host "Using GC Missions Dev header at $revision (Workshop addon $ownerId)."
         return $data
     } catch {
@@ -356,6 +354,13 @@ function Get-Dependencies($index, $roots) {
         if ($id -in $stock -or $closure.ContainsKey($id)) { continue }
         if (!$index.ContainsKey($id)) { throw "Cannot verify dependency $id. Its addon.gproj is missing." }
         $addon = $index[$id]
+        if ($coverage -eq 'reviewed mission runtime requirements' -and $id -in @('6156F2F771D5D73E','62D55563549DA97C')) {
+            $libraryBaseline = $stock + @('623555110E2B2CA1','6A115D5DFF7ED870')
+            $extra = @($addon.dependencies | Where-Object { $_ -notin $libraryBaseline })
+            if ($extra.Count) {
+                throw "$($addon.name) still declares collection dependencies ($($extra -join ', ')). Install its updated shared-library build."
+            }
+        }
         if ($namesSeen.ContainsKey($addon.name) -or $addon.name -match '^GlobalConflicts(Workshop|Workbench)(Dev)?$') {
             throw "Ambiguous addon name or authoring collection: $($addon.name)"
         }
@@ -385,7 +390,16 @@ if ($Local) {
 }
 $plan = [pscustomobject]@{scenario=$scenario; world=$world; worldFile=$knownWorldFile; coverage=$coverage; mods=@($entries.Values); baseline=$baseline}
 if ($Local) { Set-Field $plan localAddonIds @($selected.Keys | Sort-Object) }
-if ($PlanOnly) { return $plan }
+if ($PlanOnly) {
+    Write-Host "Scenario $scenario ($coverage)"
+    if ($Local) {
+        foreach ($id in $plan.localAddonIds) { Write-Host "$id  $($selected[$id].name)" }
+    } else {
+        Write-Host 'Workshop roots (native dependencies are resolved during startup)'
+        foreach ($entry in $plan.mods) { Write-Host "$($entry.modId)  $($entry.name)" }
+    }
+    return $plan
+}
 
 if (!$ServerExe) { $ServerExe = Join-Path $ServerDirectory 'ArmaReforgerServer.exe' }
 $exe = (Get-Item -LiteralPath $ServerExe).FullName
@@ -469,14 +483,17 @@ try {
                     if ($entries[$id].required -isnot [bool] -or $entries[$id].required -or $id -in $actual) { $id }
                 }
                 $selected = Get-Dependencies $installed $roots
-                if ($metadata.githubOwner) {
-                    $owner = $selected[$metadata.githubOwner]
+                if ($metadata.githubOwner -or ($metadata.ownerId -and $coverage -eq 'reviewed mission runtime requirements')) {
+                    $owner = $selected[$metadata.ownerId]
                     if (!$owner) { throw 'Workshop did not install the requested mission owner.' }
+                    if ($metadata.githubOwner -and (Compare-Object @($metadata.githubOwnerDependencies) @($owner.dependencies | Sort-Object -Unique))) {
+                        throw 'Workshop mission project dependencies differ from GC Missions Dev. Publish the updated shared addon.'
+                    }
                     $published = Read-PackedMission (Get-Item -LiteralPath $owner.directory) $resource
                     if (!$published -or $published.world -ne $world -or
                         (Compare-Object @($metadata.requiredAddonIds) @($published.requiredAddonIds)) -or
                         (($metadata.requiredAddonVersions -join ',') -ne ($published.requiredAddonVersions -join ','))) {
-                        throw 'Published Workshop mission requirements differ from the GC Missions Dev header.'
+                        throw 'Published Workshop mission requirements differ from the selected header.'
                     }
                 }
                 foreach ($id in $entries.Keys) {
