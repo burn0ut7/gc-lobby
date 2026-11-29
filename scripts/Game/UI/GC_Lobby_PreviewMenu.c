@@ -131,6 +131,7 @@ class GC_Lobby_PreviewMenu : ChimeraMenuBase
 		m_PlayerListTabs = null;
 		m_MenuChat = null;
 		m_InputManager = null;
+		super.OnMenuClose();
     }
 
 	protected void OnPauseMenuRequested()
