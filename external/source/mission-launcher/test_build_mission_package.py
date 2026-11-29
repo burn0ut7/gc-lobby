@@ -36,6 +36,40 @@ def addon(path, key, resources, dependencies=()):
 
 
 class WorldDependencyTests(unittest.TestCase):
+    def test_compaction_preserves_catalogue_and_header_boundaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            header = Path(tmp) / "Mission.conf"
+            sidecar = Path(str(header) + ".catalog")
+            world = "{1111111111111111}Test.ent"
+            addon_id = "2222222222222222"
+            original = (f'\ufeffGC_MissionHeader {{\r\n World "{world}"\r\n'
+                        ' m_sDescription "keep m_aPrefabs { here }"\r\n'
+                        ' m_GC_GeneratedMetadata GC_GeneratedMissionMetadata {\r\n'
+                        f'  m_sWorld "{world}"\r\n  m_aPlayerSlots {{}}\r\n'
+                        '  m_aPrefabs { A { value "unused" } }\r\n'
+                        '  m_aResourceReferences { R { m_sOrigin "unused" } }\r\n'
+                        ' }\r\n m_iPlayerCount 24\r\n}').encode()
+            header.write_bytes(original)
+            sidecar.write_bytes(b"other data")
+            with self.assertRaisesRegex(ValueError, "Conflicting"):
+                save_runtime_roots(header, original, [addon_id], compact=True)
+            self.assertEqual(original, header.read_bytes())
+            sidecar.unlink()
+            save_runtime_roots(header, original, [addon_id], compact=True)
+            saved = header.read_bytes()
+            self.assertIn(b'keep m_aPrefabs { here }', saved)
+            self.assertIn(b'\r\n m_iPlayerCount 24', saved)
+            self.assertNotIn(b'GC_GeneratedMissionMetadata', saved)
+            summary = sidecar.read_bytes()
+            self.assertIn(b'm_aPlayerSlots', summary)
+            self.assertNotIn(b'unused', summary)
+            save_runtime_roots(header, saved, [addon_id], compact=True)
+            self.assertEqual(saved, header.read_bytes())
+            self.assertEqual(summary, sidecar.read_bytes())
+            sidecar.unlink()
+            with self.assertRaisesRegex(ValueError, "Missing catalogue"):
+                save_runtime_roots(header, saved, [addon_id], compact=True)
+
     def test_placed_nested_resource_changes_native_dependencies(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

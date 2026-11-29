@@ -95,7 +95,9 @@ class GC_CreateMissionHeaderPlugin : WorkbenchPlugin
 		}
 		WBProgressDialog progress = new WBProgressDialog("Collecting mission data", editor);
 		GC_MissionMetadataExport exporter = new GC_MissionMetadataExport();
-		bool collected = exporter.Collect(api, subscene, progress);
+		bool externalCatalog;
+		resource.GetResource().ToBaseContainer().Get("m_bExternalCatalog", externalCatalog);
+		bool collected = exporter.Collect(api, subscene, progress, !externalCatalog);
 		progress = null;
 		if (!collected)
 		{
@@ -120,12 +122,14 @@ class GC_CreateMissionHeaderPlugin : WorkbenchPlugin
 				return;
 			}
 		}
-		if (form.m_bMetadataOnly && !metadata.Save(resource, existingHeader, exporter, worldResource, error))
+		if (form.m_bMetadataOnly && !metadata.Save(resource, existingHeader, world.Substring(0, mountEnd + 1), exporter, worldResource, error))
 		{
 			Workbench.Dialog("Create Mission Data", "World saved. " + error);
 			return;
 		}
 		string message = "Mission saved and metadata refreshed for " + exporter.GetEntityCount().ToString() + " entities.";
+		if (externalCatalog)
+			message += "\nCatalogue refreshed. Run the bulk metadata updater after saving changes to mission dependencies.";
 		if (!form.m_bMetadataOnly)
 			message += "\nHeader: " + output;
 		Workbench.Dialog("Mission Data Saved", message);

@@ -157,38 +157,6 @@ class GC_MissionResourceReferences
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Keep the mission header compact: retain addon ownership/unresolved evidence,
-	//! count binary references and successfully expanded vanilla-only containers.
-	void WriteSnapshot(GC_GeneratedMissionMetadata snapshot)
-	{
-		array<string> guids = {};
-		array<string> vanillaIds = {};
-		GameProject.GetLoadedAddons(guids);
-		foreach (string guid : guids)
-			if (GameProject.IsVanillaAddon(guid))
-				vanillaIds.Insert(GameProject.GetAddonID(guid));
-		snapshot.m_aResourceReferences = {};
-		snapshot.m_iUnexpandedResourceCount = 0;
-		snapshot.m_iOmittedVanillaResourceCount = 0;
-		foreach (GC_MissionMetadataResource row : GetReferences())
-		{
-			if (row.m_sStatus == "non_container_not_expanded")
-			{
-				snapshot.m_iUnexpandedResourceCount++;
-				continue;
-			}
-			bool vanillaOnly = row.m_sStatus == "container" && !row.m_aAddonIds.IsEmpty();
-			foreach (string id : row.m_aAddonIds)
-				if (!vanillaIds.Contains(id))
-					vanillaOnly = false;
-			if (vanillaOnly)
-				snapshot.m_iOmittedVanillaResourceCount++;
-			else
-				snapshot.m_aResourceReferences.Insert(row);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected bool WithinBudget(int depth, string origin = "")
 	{
 		if (!m_sError.IsEmpty())

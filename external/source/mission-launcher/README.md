@@ -47,6 +47,15 @@ all resolved lists. Unresolved missions retain their saved headers and have a
 reason in the report. Only the native `m_aRuntimeAddonIds` field is updated.
 Workbench captures and dedicated-server readiness tests remain separate.
 
+Add `--compact` to a reviewed `--write` run to move the website roster,
+factions, start time, asset counts and mod labels into `<header>.conf.catalog`.
+Commit the catalogue file alongside the header. The server fetches the header
+and scenario identity independently of the catalogue. GC Website 2 reads the
+catalogue from the same Git revision. Workbench refreshes that file for migrated
+headers. Rerun the bulk updater when the world's requirements change. To inspect
+resource provenance, use the single-mission `--runtime-roots` report.
+Unresolved missions keep their current files.
+
 **Single-mission authoring.** From the GC Lobby checkout, refresh the selected GC header after
 saving its world or changing a referenced loadout. Pass the installed retail
 Workshop cache and stock server data. This writes the launch field into the

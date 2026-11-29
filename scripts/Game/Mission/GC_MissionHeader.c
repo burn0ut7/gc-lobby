@@ -18,6 +18,9 @@ class GC_MissionHeader : SCR_MissionHeader
 
 	[Attribute("", UIWidgets.Hidden)]
 	ref GC_GeneratedMissionMetadata m_GC_GeneratedMetadata;
+
+	[Attribute("0", UIWidgets.Hidden)]
+	bool m_bExternalCatalog;
 }
 
 //! Opt-in header for missions using native Scenario Framework header overrides.
@@ -35,6 +38,9 @@ class GC_ScenarioFrameworkMissionHeader : SCR_MissionHeaderScenarioFramework
 
 	[Attribute("", UIWidgets.Hidden)]
 	ref GC_GeneratedMissionMetadata m_GC_GeneratedMetadata;
+
+	[Attribute("0", UIWidgets.Hidden)]
+	bool m_bExternalCatalog;
 }
 
 [BaseContainerProps()]

@@ -27,7 +27,8 @@ function Assert-SingleMissionSubmission($root,$base,$tree,$files) {
         $path=$file.Path
         if($path -match '^(.*)_Layers/') {$worlds[$Matches[1]+'.ent']=$true}
         elseif($path -match '^(.*\.ent)(?:\.meta)?$') {$worlds[$Matches[1]]=$true}
-        elseif($path -match '(?i)^Missions/.*\.conf$') {
+        elseif($path -match '(?i)^(Missions/.*\.conf)(?:\.catalog)?$') {
+            $path=$Matches[1]
             $revision=if($file.Status -eq 'D'){$base}else{$tree}
             $content=(Git $root @('show',("${revision}:$path"))) -join "`n"
             if($content -match '(?m)^\s*World\s+"(?:\{[A-Fa-f0-9]+\})?([^"\r\n]+)"') {$worlds[$Matches[1]]=$true}

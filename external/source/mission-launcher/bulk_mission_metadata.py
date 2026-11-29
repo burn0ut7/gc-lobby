@@ -49,7 +49,7 @@ def write_json(path, data):
         temp.unlink(missing_ok=True)
 
 
-def run(repo, assets, stock, workshop, directory, selected=(), write=False):
+def run(repo, assets, stock, workshop, directory, selected=(), write=False, compact=False):
     start = time.monotonic()
     sources = [repo, *assets]
     identity = json.dumps(list(map(str, [*sources, stock, workshop])))
@@ -75,6 +75,7 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False):
         header = named[name]
         row = rows.get(name)
         if (row and (not write or row.get("applied") or "unresolved" in row["result"])
+                and (not compact or row.get("compact"))
                 and all(current(Path(p), layers) == sha for p, layers, sha in row["inputs"])):
             reused += 1
         else:
@@ -87,6 +88,9 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False):
                 tracked[path, layers] = current(path, layers)
 
             track(header)
+            if compact:
+                sidecar = Path(str(header) + ".catalog")
+                track(sidecar)
             options = argparse.Namespace(mission=header, assets=assets, stock=stock, workshop=workshop,
                                          require=[], id=None, name=None)
             original = header.read_bytes() if write else None
@@ -95,14 +99,16 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False):
                 if write:
                     if any(signature(p, layers) != sha for (p, layers), sha in tracked.items()):
                         raise OSError(f"Inputs changed while scanning {name}; retry after saving.")
-                    save_runtime_roots(header, original, roots)
+                    save_runtime_roots(header, original, roots, compact)
+                    if compact:
+                        tracked[sidecar, False] = signature(sidecar)
                     if header.read_bytes() != original:
                         changed += 1
                         tracked[header, False] = signature(header)
                 result = {"roots": sorted(roots)}
             except (ValueError, FileNotFoundError) as error:
                 result = {"unresolved": str(error)}
-            row = {"result": result, "applied": write and "roots" in result,
+            row = {"result": result, "applied": write and "roots" in result, "compact": compact,
                    "inputs": [(str(p), layers, sha) for (p, layers), sha in tracked.items()]}
             rows[name] = row
         results[name] = row["result"]
@@ -126,12 +132,15 @@ def main():
     cli.add_argument("--cache-dir", type=Path, default=Path(os.getenv("LOCALAPPDATA", tempfile.gettempdir())) / "GC/mission-metadata")
     cli.add_argument("--mission", action="append", default=[], help="Limit refresh to this repo-relative header (repeatable)")
     cli.add_argument("--write", action="store_true", help="Rescan and update resolved headers; default writes only the local report and cache")
+    cli.add_argument("--compact", action="store_true", help="With --write, move the website summary out of resolved mission headers")
     args = cli.parse_args()
+    if args.compact and not args.write:
+        cli.error("--compact requires --write")
     repo = args.repo.resolve(strict=True)
     assets = [p.resolve(strict=True) for p in (args.assets or [repo.parent / "gc-reforger-units"])]
     try:
         run(repo, assets, args.stock.resolve(strict=True), args.workshop.resolve(strict=True),
-            args.cache_dir.resolve(), args.mission, args.write)
+            args.cache_dir.resolve(), args.mission, args.write, args.compact)
     except (ValueError, OSError) as error:
         cli.exit(1, f"Refresh failed: {error}\n")
 

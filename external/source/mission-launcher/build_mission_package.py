@@ -10,14 +10,14 @@ from collections import deque
 from functools import cache
 from pathlib import Path
 
-from mission_launch import TEXT, TOKEN, field, guid, root, tokens, unquote
+from mission_launch import TEXT, TOKEN, block, field, guid, root, tokens, unquote
 
 STOCK = {"5614BBCCBB55ED1C", "58D0FB3206B6F859", "6566A2D70498DA6B"}
 NATIVE = {".conf", ".ent", ".et", ".layer", ".emat", ".gamemat", ".layout"}
 QUALIFIED = re.compile(r"^\{([A-Fa-f0-9]{16})\}([^{}\r\n]+\.[\w]+)$")
 
 
-def native_field_span(text, name):
+def native_field_span(text, name, declaration=False):
     """Find a named object's braces without treating quoted GUIDs as braces."""
     # The caller supplies a single native container (including its outer braces).
     depth = 0
@@ -28,7 +28,7 @@ def native_field_span(text, name):
         value = token[0]
         if value == "{":
             if pending and depth == 1:
-                opening = token.start()
+                opening = start if declaration else token.start()
                 pending = False
             depth += 1
         elif value == "}":
@@ -40,6 +40,7 @@ def native_field_span(text, name):
             if pending or found:
                 raise ValueError(f"Duplicate {name}")
             pending = True
+            start = token.start()
     if depth or pending:
         raise ValueError(f"Malformed native container for {name}")
     return found
@@ -52,6 +53,29 @@ def child_field_span(text, parent, child):
         if inner:
             return outer[0] + inner[0], outer[0] + inner[1]
     return None
+
+
+def native_scalar_span(text, name):
+    depth = 0
+    start = None
+    found = None
+    for match in TOKEN.finditer(text):
+        value = match[0]
+        if value.isspace() or value.startswith(("//", "/*")):
+            continue
+        if start is not None:
+            if value in ("{", "}"):
+                raise ValueError(f"Expected scalar {name}")
+            found = start, match.end()
+            start = None
+        elif depth == 1 and value == name:
+            if found:
+                raise ValueError(f"Duplicate {name}")
+            start = match.start()
+        depth += (value == "{") - (value == "}")
+    if start is not None or depth:
+        raise ValueError(f"Malformed native container for {name}")
+    return found
 
 
 def read_project(folder):
@@ -383,13 +407,12 @@ def build(args, out, *, catalogue=None, track=None):
     # The standalone project's native dependency declarations now carry the selected set.
     # Do not let the source collection's old editor snapshot add all its optional addons back.
     span = child_field_span(header, "m_GC_GeneratedMetadata", "m_aReferencedAddonIds")
-    if not span:
-        raise ValueError(
-            "Refresh the GC source header's generated metadata before building"
-        )
-    (out / header_path).write_text(
-        header[: span[0]] + "{}" + header[span[1] :], encoding="utf8"
-    )
+    if span:
+        header = header[:span[0]] + "{}" + header[span[1]:]
+    marker = native_scalar_span(header, "m_bExternalCatalog")
+    if marker and tokens(header[marker[0]:marker[1]])[1] == "1":
+        shutil.copyfile(str(mission) + ".catalog", str(out / header_path) + ".catalog")
+    (out / header_path).write_text(header, encoding="utf8")
     records["addon.gproj"] = indices[sources[0]].record("addon.gproj")
     if records["addon.gproj"] is None:
         raise ValueError("Missing addon.gproj record in the authored resource database")
@@ -415,13 +438,97 @@ def build(args, out, *, catalogue=None, track=None):
     }
 
 
-def save_runtime_roots(mission, original, roots):
-    """Replace just the launch list, preserving the editor's metadata and encoding."""
+def catalog_summary(snapshot, newline, roots, world):
+    """Keep the native fields consumed by the catalogue and legacy readers."""
+    def omit(text, span):
+        start, end = span
+        line = text.rfind("\n", 0, start) + 1
+        next_line = text.find("\n", end)
+        if next_line >= 0 and not text[line:start].strip() and not text[end:next_line].strip():
+            return text[:line] + text[next_line+1:]
+        return text[:start] + text[end:]
+
+    values = tokens(snapshot)
+    fields, _ = block(values, values.index("{"))
+    if field(fields, "m_sWorld") != world:
+        raise ValueError("Catalogue snapshot and mission world disagree; refresh the snapshot")
+    schema = native_scalar_span(snapshot, "m_iSchemaVersion")
+    if schema and tokens(snapshot[schema[0]:schema[1]])[1] not in ("1", "2"):
+        raise ValueError("Unknown embedded catalogue schema")
+    if schema:
+        snapshot = snapshot[:schema[0]] + "m_iSchemaVersion 3" + snapshot[schema[1]:]
+    else:
+        opening = snapshot.index("{") + 1
+        snapshot = snapshot[:opening] + newline + "  m_iSchemaVersion 3" + snapshot[opening:]
+    for name in ("m_aResourceReferences", "m_aPrefabs", "m_aReferencedAddonIds", "m_aLimitations"):
+        span = native_field_span(snapshot, name, declaration=True)
+        if span:
+            snapshot = omit(snapshot, span)
+    for name in ("m_sResourceCoverage", "m_iUnexpandedResourceCount", "m_iOmittedVanillaResourceCount"):
+        span = native_scalar_span(snapshot, name)
+        if span:
+            snapshot = omit(snapshot, span)
+    span = native_field_span(snapshot, "m_aLoadedAddons")
+    if span:
+        source = snapshot[span[0]+1:span[1]-1]
+        items = [m for m in TOKEN.finditer(source) if not m[0].isspace() and not m[0].startswith(("//", "/*"))]
+        values = [m[0] for m in items]
+        rows = []
+        pos = 0
+        while pos < len(values):
+            if values[pos] != "GC_MissionMetadataAddon":
+                raise ValueError("Unknown catalogue addon record")
+            opening = values.index("{", pos)
+            row, end = block(values, opening)
+            if field(row, "m_sGuid").upper() in roots:
+                rows.append("   " + source[items[pos].start():items[end-1].end()])
+            pos = end
+        snapshot = snapshot[:span[0]] + newline.join(["{", *rows, "  }"]) + snapshot[span[1]:]
+    return ("GC_MissionHeader {" + newline + " " + snapshot + newline + "}" + newline).encode("utf-8")
+
+
+def save_runtime_roots(mission, original, roots, compact=False):
+    """Atomically replace the header after preserving its external catalogue."""
     source = original.decode("utf-8")
     kind = source.lstrip("\ufeff \r\n\t").split(None, 1)[0]
     if kind not in {"GC_MissionHeader", "GC_ScenarioFrameworkMissionHeader"}:
         raise ValueError(f"Expected a GC mission header: {mission}")
     newline = "\r\n" if "\r\n" in source else "\n"
+    if compact:
+        marker = native_scalar_span(source, "m_bExternalCatalog")
+        external = marker and tokens(source[marker[0]:marker[1]])[1] == "1"
+        span = native_field_span(source, "m_GC_GeneratedMetadata", declaration=True)
+        sidecar = Path(str(mission) + ".catalog")
+        if span:
+            if external:
+                raise ValueError("Header declares both embedded and external catalogue data")
+            if marker:
+                source = source[:marker[0]] + source[marker[1]:]
+                span = native_field_span(source, "m_GC_GeneratedMetadata", declaration=True)
+            header_tokens = tokens(source)
+            fields, _ = block(header_tokens, header_tokens.index("{"))
+            summary = catalog_summary(source[span[0]:span[1]], newline, roots, field(fields, "World"))
+            # A retry after interruption may find the identical completed sidecar.
+            if sidecar.exists() and sidecar.read_bytes() != summary:
+                raise ValueError(f"Conflicting catalogue summary: {sidecar}")
+            if not sidecar.exists():
+                with tempfile.NamedTemporaryFile(dir=mission.parent, delete=False) as handle:
+                    path = Path(handle.name)
+                try:
+                    path.write_bytes(summary)
+                    # Hard link creation cannot overwrite another writer's file.
+                    sidecar.hardlink_to(path)
+                finally:
+                    path.unlink(missing_ok=True)
+            source = source[:span[0]] + "m_bExternalCatalog 1" + source[span[1]:]
+        elif external:
+            if not sidecar.is_file():
+                raise ValueError(f"Missing catalogue summary: {sidecar}")
+            heading, catalog = root(sidecar)
+            summary = field(catalog, "m_GC_GeneratedMetadata", True)
+            if (heading != ["GC_MissionHeader"] or not summary
+                    or field(summary, "m_sWorld") != field(root(mission)[1], "World")):
+                raise ValueError(f"Invalid catalogue summary for this world: {sidecar}")
     values = "{" + newline + "".join(f'  "{key}"{newline}' for key in sorted(roots)) + " }"
     span = native_field_span(source, "m_aRuntimeAddonIds")
     if span:
@@ -429,7 +536,7 @@ def save_runtime_roots(mission, original, roots):
     else:
         opening = source.index("{") + 1
         updated = source[:opening] + newline + " m_aRuntimeAddonIds " + values + source[opening:]
-    if updated == source:
+    if updated.encode("utf-8") == original:
         return
     with tempfile.NamedTemporaryFile(dir=mission.parent, delete=False) as handle:
         temporary = Path(handle.name)

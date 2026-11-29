@@ -65,7 +65,7 @@ class GC_MissionMetadataConfig
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Apply(BaseContainer header, GC_MissionMetadataExport exporter, ResourceName world, out string error)
+	bool Apply(BaseContainer header, GC_MissionMetadataExport exporter, ResourceName world, out string error, array<string> runtimeRoots = null)
 	{
 		typename type;
 		if (header)
@@ -75,7 +75,7 @@ class GC_MissionMetadataConfig
 			error = "This mission needs a GC mission header to store generated metadata.";
 			return false;
 		}
-		GC_GeneratedMissionMetadata snapshot = exporter.CreateSnapshot(world);
+		GC_GeneratedMissionMetadata snapshot = exporter.CreateSnapshot(world, runtimeRoots);
 		if (!snapshot)
 		{
 			error = "Metadata collection did not complete.";
@@ -91,11 +91,34 @@ class GC_MissionMetadataConfig
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool Save(Resource resource, ResourceName name, GC_MissionMetadataExport exporter, ResourceName world, out string error)
+	bool Save(Resource resource, ResourceName name, string mount, GC_MissionMetadataExport exporter, ResourceName world, out string error)
 	{
 		if (!resource || !resource.IsValid())
 			return false;
 		BaseContainer header = resource.GetResource().ToBaseContainer();
+		// A migrated header keeps its website summary beside the registered resource.
+		string absolute;
+		bool externalCatalog;
+		header.Get("m_bExternalCatalog", externalCatalog);
+		if (externalCatalog)
+		{
+			if (!Workbench.GetAbsolutePath(mount + name.GetPath(), absolute))
+			{
+				error = "Could not locate the catalogue header.";
+				return false;
+			}
+			array<string> runtimeRoots = {};
+			header.Get("m_aRuntimeAddonIds", runtimeRoots);
+			Resource summary = BaseContainerTools.CreateContainer("GC_MissionHeader");
+			if (!summary || !summary.IsValid() || !Apply(summary.GetResource().ToBaseContainer(), exporter, world, error, runtimeRoots))
+				return false;
+			if (!BaseContainerTools.SaveContainer(summary.GetResource().ToBaseContainer(), "", absolute + ".catalog"))
+			{
+				error = "Could not save the mission catalogue summary.";
+				return false;
+			}
+			return true;
+		}
 		if (!Apply(header, exporter, world, error))
 			return false;
 		if (!BaseContainerTools.SaveContainer(header, name))
