@@ -152,6 +152,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	protected bool m_bBriefingSpawnQueued;
 	protected bool m_bCatchUpQueued;
 	protected bool m_bStartGamePending;
+	protected static const int READY_COUNTDOWN_SECONDS = 10;
+	protected float m_fReadyDeadline;
 	protected bool m_bStartRequiresReadiness;
 	protected int m_iStartRequester;
 	protected UUID m_sStartRequesterIdentity;
@@ -450,6 +452,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	{
 		if (state != SCR_EGameModeState.BRIEFING)
 		{
+			if (Replication.IsServer())
+				CancelReadyCountdown();
 			m_bStartGamePending = false;
 			m_bBriefingSpawnQueued = false;
 			m_aPendingBriefingSpawns.Clear();
@@ -629,6 +633,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
 		if (m_bStartGamePending)
 			return false;
+		CancelReadyCountdown();
 		m_bStartGamePending = true;
 		m_iStartRequester = requesterId;
 		m_sStartRequesterIdentity = string.Empty;
@@ -1902,6 +1907,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return false;
 		writer.WriteInt(m_ClockPhase);
 		writer.Write(m_PhaseStartedAt, 64);
+		writer.WriteFloat(m_fReadyDeadline);
 		PrintFormat("GC | JIP save complete: groups=%1 slots=%2", groups.Count(), slots.Count());
         return true;
     }
@@ -2006,7 +2012,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		m_OnFactionReadinessChanged.Invoke(m_iFactionReadinessRevision);
 		if (!GetLotteryRuntime().Load(reader))
 			return false;
-		if (!reader.ReadInt(m_ClockPhase) || !reader.Read(m_PhaseStartedAt, 64))
+		if (!reader.ReadInt(m_ClockPhase) || !reader.Read(m_PhaseStartedAt, 64) || !reader.ReadFloat(m_fReadyDeadline))
 			return false;
 
 
@@ -5062,6 +5068,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		m_bShutdown = true;
+		GetGame().GetCallqueue().Remove(FinishReadyCountdown);
 		m_bStartGamePending = false;
 		GC_LobbyManager.Cast(this).GC_CancelRespawnWaves();
 		GC_LobbyManager.Cast(this).GC_CancelAuthoredRespawns();
@@ -5259,10 +5266,52 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			|| GetLobbyPhase() != SCR_EGameModeState.BRIEFING)
 			return;
 
-		if (!AreBriefingCommandersReady())
+		if (m_bStartGamePending || m_fReadyDeadline > 0 || !AreBriefingCommandersReady())
 			return;
-		Print("GC | Readiness | all commanding officers ready; starting session");
-		StartLobbyGame(0, true);
+
+		m_fReadyDeadline = GetPhaseElapsedTime() + READY_COUNTDOWN_SECONDS;
+		Rpc(RpcDo_ReadyDeadline, m_fReadyDeadline);
+		GetGame().GetCallqueue().CallLater(FinishReadyCountdown, READY_COUNTDOWN_SECONDS * 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GetReadyCountdownSeconds()
+	{
+		if (m_fReadyDeadline <= 0 || GetLobbyPhase() != SCR_EGameModeState.BRIEFING)
+			return 0;
+		float elapsed = GetPhaseElapsedTime();
+		if (elapsed < 0)
+			return 0;
+		return Math.Max(0, Math.Ceil(m_fReadyDeadline - elapsed));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
+	protected void RpcDo_ReadyDeadline(float deadline)
+	{
+		if (!Replication.IsServer() && GetManager() == this)
+			m_fReadyDeadline = deadline;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CancelReadyCountdown()
+	{
+		if (m_fReadyDeadline <= 0)
+			return;
+		GetGame().GetCallqueue().Remove(FinishReadyCountdown);
+		m_fReadyDeadline = 0;
+		Rpc(RpcDo_ReadyDeadline, 0.0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FinishReadyCountdown()
+	{
+		if (!Replication.IsServer() || GetManager() != this || m_fReadyDeadline <= 0)
+			return;
+		bool ready = GetLobbyPhase() == SCR_EGameModeState.BRIEFING && AreBriefingCommandersReady();
+		if (ready && m_fReadyDeadline > 0)
+			StartLobbyGame(0, true);
+		CancelReadyCountdown();
 	}
 
 	protected bool AreBriefingCommandersReady()
@@ -5309,6 +5358,15 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	protected void PublishFactionReadiness(string factionKey, int slotId, int playerId, string identity)
 	{
+		if (slotId < 0)
+		{
+			CancelReadyCountdown();
+			if (m_bStartGamePending && m_bStartRequiresReadiness)
+			{
+				m_bStartGamePending = false;
+				GetGame().GetCallqueue().Remove(CompleteLobbyGameStart);
+			}
+		}
 		m_iFactionReadinessRevision++;
 		ApplyFactionReadiness(factionKey, slotId, playerId, identity);
 		Rpc(RpcDo_FactionReadiness, m_iFactionReadinessRevision, factionKey, slotId, playerId, identity);

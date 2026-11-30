@@ -37,6 +37,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	protected ref map<IEntity, vector> m_mSafePositions = new map<IEntity, vector>();
 	protected Widget m_wCountdown;
 	protected TextWidget m_wCountdownTime;
+	protected bool m_bShowingReadyCountdown;
 	protected int m_iDisplayedSeconds = -1;
 	protected bool m_bCountdownCreationFailed;
 	protected static const ResourceName COUNTDOWN_LAYOUT = "{79C8E2442DF142AB}UI/layouts/Mission/Lobby_StagingCountdown.layout";
@@ -297,8 +298,16 @@ class GC_LobbyFreezeComponent : ScriptComponent
 		PlayerController player = GetGame().GetPlayerController();
 		GC_LobbyPlayerController lobbyPlayer = GC_LobbyPlayerController.Cast(player);
 		int remaining;
-		if (RplSession.Mode() != RplMode.Dedicated && player && (!lobbyPlayer || !lobbyPlayer.GC_SetupActive()))
-			remaining = GetPresentedSeconds(player.GetPlayerId());
+		bool readyCountdown;
+		if (RplSession.Mode() != RplMode.Dedicated && player)
+		{
+			GC_LobbyManager manager = GC_LobbyManager.GetManager();
+			if (manager)
+				remaining = manager.GetReadyCountdownSeconds();
+			readyCountdown = remaining > 0;
+			if (!readyCountdown && (!lobbyPlayer || !lobbyPlayer.GC_SetupActive()))
+				remaining = GetPresentedSeconds(player.GetPlayerId());
+		}
 		if (remaining <= 0)
 		{
 			CloseCountdownPresentation();
@@ -318,6 +327,21 @@ class GC_LobbyFreezeComponent : ScriptComponent
 				Print("GC | Staging countdown layout unavailable", LogLevel.ERROR);
 				return;
 			}
+		}
+		if (readyCountdown != m_bShowingReadyCountdown)
+		{
+			m_bShowingReadyCountdown = readyCountdown;
+			TextWidget title = TextWidget.Cast(m_wCountdown.FindAnyWidget("StagingCountdownTitle"));
+			if (readyCountdown)
+			{
+				title.SetText("MATCH STARTS IN");
+				AudioHandle cue = AudioSystem.PlaySound("{6A0046BEED24CC70}Sounds/UI/Samples/Menu/UI_Task_Accept.wav");
+				SCR_SoundManagerModule soundManager = SCR_SoundManagerModule.GetInstance(GetGame().GetWorld());
+				if (soundManager && cue != AudioHandle.Invalid)
+					soundManager.SetVolume(cue, 0.35);
+			}
+			else
+				title.SetText("STAGING");
 		}
 		if (m_iDisplayedSeconds == remaining)
 			return;
@@ -411,6 +435,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 			m_wCountdown.RemoveFromHierarchy();
 		m_wCountdown = null;
 		m_wCountdownTime = null;
+		m_bShowingReadyCountdown = false;
 		m_iDisplayedSeconds = -1;
 	}
 
