@@ -7,13 +7,6 @@ GC_LobbyPlayerController : "{225E51284CC95CFA}Prefabs/Characters/Core/DefaultPla
   }
   GC_LobbyHUDManagerComponent "{2FDC275D9EBCDB8B}" {
    InfoDisplays {
-    SCR_AvailableActionsDisplay "{5566D19527ECD63C}" {
-     m_aActions {
-      SCR_AvailableActionContext "{69BCF9973AD0AFF0}" {
-       m_bEnabled 0
-      }
-     }
-    }
     SCR_InfoDisplay "{6A115D5DFF7ED901}" {
      m_LayoutPath "{8EF935F196AADE33}UI/layouts/Common/PopupUI.layout"
      m_eLayer OVERLAY
