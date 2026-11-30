@@ -107,7 +107,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	protected ref GC_AdminBanService m_AdminBanService;
 	//! 0 follows the phase, 1 locks faction switching, 2 permits switching.
 	protected int m_iFactionLockOverride;
-	protected bool m_bEnforceFactionBalance;
+	protected bool m_bEnforceFactionBalance = true;
 	protected int m_iFactionRulesRevision;
 	//! Mission-local permission exceptions, never faction ownership.
 	protected ref array<string> m_aFactionUnlockedIdentities = {};
