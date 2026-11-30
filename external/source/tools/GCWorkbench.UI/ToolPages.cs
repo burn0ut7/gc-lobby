@@ -48,10 +48,10 @@ internal static class ToolPages
 
     internal static IEnumerable<(string Name, DialogSpec Spec)> All()
     {
-        yield return ("submission", Submission());
         yield return ("updates", Updates());
         yield return ("github", GitHub());
         yield return ("dependencies", Dependencies());
+        yield return ("submission", Submission());
     }
 
     internal static string Action(string title) => title switch

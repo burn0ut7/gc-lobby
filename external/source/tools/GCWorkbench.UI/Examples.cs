@@ -38,8 +38,8 @@ internal static class Examples
 
     internal static IEnumerable<(string Name, DialogSpec Spec)> All()
     {
-        yield return ("dependencies", Dependencies());
         yield return ("updates", Updates());
+        yield return ("dependencies", Dependencies());
         yield return ("submission", Submission());
     }
 }
