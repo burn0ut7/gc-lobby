@@ -6,26 +6,28 @@ modded class GC_LobbyPlayerController
 	protected ref GC_CountdownAudio m_GC_AnnouncementAudio = new GC_CountdownAudio();
 	protected Widget m_GC_AnnouncementHud;
 	protected float m_fGC_AnnouncementDeadline;
-	protected float m_fGC_AnnouncementUpdated;
+	protected string m_sGC_AnnouncementTitle;
+	protected string m_sGC_DisplayedTitle;
+	protected int m_iGC_SoundedEnding = -1;
 	protected bool m_bGC_AnnouncementSent;
 	protected float m_fGC_AnnouncementSentDeadline;
 	protected string m_sGC_AnnouncementSentTitle;
 	protected int m_iGC_AnnouncementDisplayed = -1;
 
 	//------------------------------------------------------------------------------------------------
-	void GC_RequestMissionEnding(int revision, int result, string faction, string message, int seconds, bool immediate, int requestId)
+	void GC_RequestMissionEnding(int revision, int result, string faction, string message, int seconds, int requestId)
 	{
 		if (GetGame().GetPlayerController() != this || !GC_LobbyGameMode.GetGameMode())
 			return;
 		if (Replication.IsServer())
-			GC_RpcAskMissionEnding(revision, result, faction, message, seconds, immediate, requestId);
+			GC_RpcAskMissionEnding(revision, result, faction, message, seconds, requestId);
 		else
-			Rpc(GC_RpcAskMissionEnding, revision, result, faction, message, seconds, immediate, requestId);
+			Rpc(GC_RpcAskMissionEnding, revision, result, faction, message, seconds, requestId);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void GC_RpcAskMissionEnding(int revision, int result, string faction, string message, int seconds, bool immediate, int requestId)
+	protected void GC_RpcAskMissionEnding(int revision, int result, string faction, string message, int seconds, int requestId)
 	{
 		if (!Replication.IsServer())
 			return;
@@ -33,7 +35,7 @@ modded class GC_LobbyPlayerController
 		string outcome, snapshot;
 		if (mode && mode.GetBoundaryAdmin())
 		{
-			outcome = mode.GetBoundaryAdmin().ExecuteEnding(GetPlayerId(), revision, result, faction, message, seconds, immediate);
+			outcome = mode.GetBoundaryAdmin().ExecuteEnding(GetPlayerId(), revision, result, faction, message, seconds);
 			snapshot = mode.GetBoundaryAdmin().Snapshot(GetPlayerId());
 		}
 		else
@@ -128,8 +130,9 @@ modded class GC_LobbyPlayerController
 	{
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		float now = GetGame().GetWorld().GetWorldTime();
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		return mode && mode.GetState() == SCR_EGameModeState.GAME
-			&& now < m_fGC_AnnouncementDeadline;
+			&& (now < m_fGC_AnnouncementDeadline || (manager && manager.GetEndingRemaining() > 0));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -140,10 +143,20 @@ modded class GC_LobbyPlayerController
 			return;
 		ChimeraWorld world = GetGame().GetWorld();
 		seconds = Math.Max(0, seconds - Math.Max(0, world.GetServerTimestamp().DiffSeconds(sentAt)));
-		m_iGC_AnnouncementDisplayed = -1;
-		m_fGC_AnnouncementUpdated = GetGame().GetWorld().GetWorldTime();
-		m_fGC_AnnouncementDeadline = m_fGC_AnnouncementUpdated + seconds * 1000;
-		if (!GC_AnnouncementActive())
+		m_sGC_AnnouncementTitle = title;
+		m_fGC_AnnouncementDeadline = world.GetWorldTime() + seconds * 1000;
+		GC_RefreshAnnouncement();
+	}
+
+	void GC_EnsureEndingHud(GC_LobbyManager manager)
+	{
+		if (!m_GC_AnnouncementHud && manager && manager.GetEndingRemaining() > 0)
+			GC_RefreshAnnouncement();
+	}
+
+	protected void GC_RefreshAnnouncement()
+	{
+		if (GetGame().GetPlayerController() != this || !GC_AnnouncementActive())
 		{
 			GC_CloseAnnouncement();
 			return;
@@ -154,23 +167,34 @@ modded class GC_LobbyPlayerController
 			if (!m_GC_AnnouncementHud)
 				return;
 			m_GC_AnnouncementHud.SetName("LobbyAnnouncementCountdown");
-			GC_AdminMessagePopupComponent.PlayNotificationSound();
+			GC_LobbyManager activeManager = GC_LobbyManager.GetManager();
+			if (!activeManager || activeManager.GetEndingRemaining() <= 0)
+				GC_AdminMessagePopupComponent.PlayNotificationSound();
 			GetGame().GetCallqueue().CallLater(GC_RefreshAnnouncement, 100, true);
 		}
-		TextWidget heading = TextWidget.Cast(m_GC_AnnouncementHud.FindAnyWidget("StagingCountdownTitle"));
-		heading.SetText(title);
-		GC_RefreshAnnouncement();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void GC_RefreshAnnouncement()
-	{
-		if (!GC_AnnouncementActive() || !m_GC_AnnouncementHud)
-		{
-			GC_CloseAnnouncement();
-			return;
-		}
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		float ending;
+		if (manager)
+			ending = manager.GetEndingRemaining();
+		string title = m_sGC_AnnouncementTitle;
 		float secondsLeft = (m_fGC_AnnouncementDeadline - GetGame().GetWorld().GetWorldTime()) * 0.001;
+		if (ending > 0)
+		{
+			title = manager.GetEndingTitle();
+			secondsLeft = ending;
+			if (m_iGC_SoundedEnding != manager.GetEndingGeneration())
+			{
+				m_GC_AnnouncementAudio.Reset();
+				m_iGC_SoundedEnding = manager.GetEndingGeneration();
+				GC_AdminMessagePopupComponent.PlayNotificationSound("{5414605BC8633ADA}Sounds/UI/Samples/Campaign/UI_Campaign_Deposit_Intel.wav", 0.30);
+			}
+		}
+		if (m_sGC_DisplayedTitle != title)
+		{
+			TextWidget heading = TextWidget.Cast(m_GC_AnnouncementHud.FindAnyWidget("StagingCountdownTitle"));
+			heading.SetText(title);
+			m_sGC_DisplayedTitle = title;
+		}
 		m_GC_AnnouncementAudio.Update(m_GC_AnnouncementHud, secondsLeft);
 		int remaining = Math.Ceil(secondsLeft);
 		if (remaining != m_iGC_AnnouncementDisplayed)
@@ -204,12 +228,15 @@ modded class GC_LobbyPlayerController
 		if (m_GC_AnnouncementHud)
 			m_GC_AnnouncementHud.RemoveFromHierarchy();
 		m_GC_AnnouncementHud = null;
+		m_iGC_AnnouncementDisplayed = -1;
+		m_sGC_DisplayedTitle = string.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void ShutdownLobbyPresentation()
 	{
 		GC_CloseAnnouncement();
+		m_iGC_SoundedEnding = -1;
 		m_bGC_BoundaryMap = false;
 		m_fGC_AnnouncementDeadline = 0;
 		super.ShutdownLobbyPresentation();

@@ -6,6 +6,7 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 	protected GC_AdminSearchFilter m_Faction;
 	protected int m_iRevision;
 	protected int m_iPending = -1;
+	protected int m_iPoll = -1;
 	protected bool m_bActive;
 	protected bool m_bEnding;
 	protected bool m_bReceived;
@@ -20,9 +21,9 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 		EditBoxWidget.Cast(m_Result.GetRootWidget().FindAnyWidget("FilterInput")).SetPlaceholderText("Choose result");
 		EditBoxWidget.Cast(m_Faction.GetRootWidget().FindAnyWidget("FilterInput")).SetPlaceholderText("Choose faction");
 		m_Result.SetChoices({"Choose result", "Mission complete", "Faction victory", "Faction defeat", "Faction draw", "Mission failed"}, {"", "0", "1", "2", "3", "4"}, {"", "", "", "", "", ""});
-		Bind("EndStart", "Start / replace timer");
+		Bind("EndStart", "Start countdown");
 		Bind("EndCancel", "Cancel ending");
-		Bind("EndNow", "End match now");
+		Bind("EndNow", "Finish countdown now");
 		EditBoxWidget.Cast(w.FindAnyWidget("EndSeconds")).SetText("120");
 		if (m_Controller)
 			m_Controller.m_GC_OnBoundaryResult.Insert(OnResult);
@@ -80,11 +81,11 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected void Poll()
 	{
-		if (!m_bActive || !HasAccess() || m_iPending >= 0)
+		if (!m_bActive || !HasAccess() || m_iPending >= 0 || m_iPoll >= 0)
 			return;
-		m_iPending = m_Controller.ReserveAdminPlayerToolRequest();
+		m_iPoll = m_Controller.ReserveAdminPlayerToolRequest();
 		array<string> factions = {};
-		m_Controller.GC_RequestBoundary("status", "", "", 0, factions, m_iPending);
+		m_Controller.GC_RequestBoundary("status", "", "", 0, factions, m_iPoll);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -96,9 +97,12 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnResult(int requestId, string outcome, string snapshot)
 	{
-		if (requestId != m_iPending)
+		if (requestId == m_iPoll)
+			m_iPoll = -1;
+		else if (requestId == m_iPending)
+			m_iPending = -1;
+		else
 			return;
-		m_iPending = -1;
 		if (!outcome.IsEmpty())
 			Status(outcome);
 		JsonLoadContext json = new JsonLoadContext(false);
@@ -115,8 +119,13 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 			timer = "Mission ends in " + Math.Ceil(remaining).ToString() + " seconds";
 		TextWidget.Cast(m_wRoot.FindAnyWidget("EndCountdown")).SetText(timer);
 		bool enabled = HasAccess() && m_bReceived && GC_LobbyGameMode.GetGameMode().GetState() == SCR_EGameModeState.GAME;
-		SCR_ButtonTextComponent.GetButtonText("EndStart", m_wRoot).SetEnabled(enabled);
-		SCR_ButtonTextComponent.GetButtonText("EndNow", m_wRoot).SetEnabled(enabled);
+		SCR_ButtonTextComponent start = SCR_ButtonTextComponent.GetButtonText("EndStart", m_wRoot);
+		if (m_bEnding)
+			start.SetText("Replace countdown");
+		else
+			start.SetText("Start countdown");
+		start.SetEnabled(enabled);
+		SCR_ButtonTextComponent.GetButtonText("EndNow", m_wRoot).SetEnabled(enabled && m_bEnding);
 		SCR_ButtonTextComponent.GetButtonText("EndCancel", m_wRoot).SetEnabled(enabled && m_bEnding);
 	}
 
@@ -125,12 +134,16 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 	{
 		if (!HasAccess() || !m_bReceived || m_iPending >= 0)
 			return;
+		m_iPoll = -1;
 		string name = button.GetRootWidget().GetName();
-		if (name == "EndCancel")
+		if (name == "EndCancel" || name == "EndNow")
 		{
 			m_iPending = m_Controller.ReserveAdminPlayerToolRequest();
 			array<string> factions = {};
-			m_Controller.GC_RequestBoundary("ending-cancel", m_iRevision.ToString(), "", 0, factions, m_iPending);
+			string action = "ending-cancel";
+			if (name == "EndNow")
+				action = "ending-force";
+			m_Controller.GC_RequestBoundary(action, m_iRevision.ToString(), "", 0, factions, m_iPending);
 			return;
 		}
 		string result = m_Result.GetFilterValue();
@@ -147,9 +160,7 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 		}
 		string seconds = EditBoxWidget.Cast(m_wRoot.FindAnyWidget("EndSeconds")).GetText();
 		int duration = seconds.ToInt();
-		if (name == "EndNow")
-			duration = 120;
-		else if (seconds != duration.ToString() || duration < 1 || duration > 3600)
+		if (seconds != duration.ToString() || duration < 1 || duration > 3600)
 		{
 			Status("Enter whole seconds from 1 to 3600.");
 			return;
@@ -157,7 +168,7 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 		string message = MultilineEditBoxWidget.Cast(m_wRoot.FindAnyWidget("EndMessage")).GetText();
 		m_iPending = m_Controller.ReserveAdminPlayerToolRequest();
 		Status("Waiting for server...");
-		m_Controller.GC_RequestMissionEnding(m_iRevision, result.ToInt(), faction, message, duration, name == "EndNow", m_iPending);
+		m_Controller.GC_RequestMissionEnding(m_iRevision, result.ToInt(), faction, message, duration, m_iPending);
 	}
 
 	//------------------------------------------------------------------------------------------------

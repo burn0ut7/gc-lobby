@@ -154,6 +154,9 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	protected bool m_bStartGamePending;
 	protected static const int READY_COUNTDOWN_SECONDS = 10;
 	protected float m_fReadyDeadline;
+	protected WorldTimestamp m_EndingDeadline;
+	protected string m_sEndingTitle;
+	protected int m_iEndingGeneration;
 	protected bool m_bStartRequiresReadiness;
 	protected int m_iStartRequester;
 	protected UUID m_sStartRequesterIdentity;
@@ -1908,6 +1911,9 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		writer.WriteInt(m_ClockPhase);
 		writer.Write(m_PhaseStartedAt, 64);
 		writer.WriteFloat(m_fReadyDeadline);
+		writer.Write(m_EndingDeadline, 64);
+		writer.WriteString(m_sEndingTitle);
+		writer.WriteInt(m_iEndingGeneration);
 		PrintFormat("GC | JIP save complete: groups=%1 slots=%2", groups.Count(), slots.Count());
         return true;
     }
@@ -2012,7 +2018,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		m_OnFactionReadinessChanged.Invoke(m_iFactionReadinessRevision);
 		if (!GetLotteryRuntime().Load(reader))
 			return false;
-		if (!reader.ReadInt(m_ClockPhase) || !reader.Read(m_PhaseStartedAt, 64) || !reader.ReadFloat(m_fReadyDeadline))
+		if (!reader.ReadInt(m_ClockPhase) || !reader.Read(m_PhaseStartedAt, 64) || !reader.ReadFloat(m_fReadyDeadline)
+			|| !reader.Read(m_EndingDeadline, 64) || !reader.ReadString(m_sEndingTitle) || !reader.ReadInt(m_iEndingGeneration))
 			return false;
 
 
@@ -5311,6 +5318,41 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		m_fReadyDeadline = GetPhaseElapsedTime() + READY_COUNTDOWN_SECONDS;
 		Rpc(RpcDo_ReadyDeadline, m_fReadyDeadline);
 		GetGame().GetCallqueue().CallLater(FinishReadyCountdown, READY_COUNTDOWN_SECONDS * 1000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! All players, including spectators and late joiners, use the synchronized server timestamp.
+	void PublishEndingCountdown(string title, float seconds, int generation)
+	{
+		if (!Replication.IsServer() || GetManager() != this)
+			return;
+		ChimeraWorld world = GetGame().GetWorld();
+		m_EndingDeadline = world.GetServerTimestamp().PlusSeconds(seconds);
+		m_sEndingTitle = title;
+		m_iEndingGeneration = generation;
+		Rpc(RpcDo_EndingCountdown, title, m_EndingDeadline, generation);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
+	protected void RpcDo_EndingCountdown(string title, WorldTimestamp deadline, int generation)
+	{
+		if (Replication.IsServer() || m_bShutdown)
+			return;
+		m_sEndingTitle = title;
+		m_EndingDeadline = deadline;
+		m_iEndingGeneration = generation;
+	}
+
+	string GetEndingTitle() { return m_sEndingTitle; }
+	int GetEndingGeneration() { return m_iEndingGeneration; }
+
+	float GetEndingRemaining()
+	{
+		if (m_sEndingTitle.IsEmpty() || GetLobbyPhase() != SCR_EGameModeState.GAME)
+			return 0;
+		ChimeraWorld world = GetGame().GetWorld();
+		return Math.Max(0, m_EndingDeadline.DiffSeconds(world.GetServerTimestamp()));
 	}
 
 	//------------------------------------------------------------------------------------------------

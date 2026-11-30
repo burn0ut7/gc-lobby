@@ -46,25 +46,24 @@ class GC_BoundaryAdmin
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool StartMissionEnding(SCR_GameModeEndData data, string message, bool finishImmediately = false)
+	bool StartMissionEnding(SCR_GameModeEndData data, string message, bool finishImmediately = false, int seconds = 120)
 	{
 		if (!Replication.IsServer() || !m_Mode || GC_LobbyGameMode.GetGameMode() != m_Mode
-			|| m_Mode.GetState() != SCR_EGameModeState.GAME || m_PendingEndData)
+			|| m_Mode.GetState() != SCR_EGameModeState.GAME || m_PendingEndData || !GC_LobbyManager.GetManager())
 			return false;
 		m_PendingEndData = data;
 		if (!m_PendingEndData)
 			m_PendingEndData = SCR_GameModeEndData.CreateSimple();
 		m_sPendingEndMessage = message;
 		m_iEndingRevision++;
-		m_sAnnouncement = "Mission ending in";
+		m_sAnnouncement = GC_MissionResult.Title(m_PendingEndData);
 		m_aAnnouncementFactions.Clear();
-		m_fAnnouncementDeadline = GetGame().GetWorld().GetWorldTime() * 0.001;
-		// Immediate rule results finish on the next countdown tick, outside the rule engine stack.
+		m_fAnnouncementDeadline = 0;
+		if (finishImmediately)
+			seconds = 0;
+		GC_LobbyManager.GetManager().PublishEndingCountdown(m_sAnnouncement, seconds, m_iEndingRevision);
 		if (!finishImmediately)
-		{
-			m_fAnnouncementDeadline += 120;
 			UpdateAnnouncement();
-		}
 		return true;
 	}
 
@@ -91,7 +90,12 @@ class GC_BoundaryAdmin
 	protected void ClearAnnouncement()
 	{
 		if (m_PendingEndData)
+		{
 			m_iEndingRevision++;
+			GC_LobbyManager manager = GC_LobbyManager.GetManager();
+			if (manager)
+				manager.PublishEndingCountdown("", 0, m_iEndingRevision);
+		}
 		m_fAnnouncementDeadline = 0;
 		m_sAnnouncement = string.Empty;
 		m_aAnnouncementFactions.Clear();
@@ -180,7 +184,7 @@ class GC_BoundaryAdmin
 		bool showMap = controller && controller.GC_ShowBoundaryMap();
 		json.WriteValue("showMap", showMap);
 		json.WriteValue("announcement", m_sAnnouncement);
-		json.WriteValue("remaining", Math.Max(0, m_fAnnouncementDeadline - GetGame().GetWorld().GetWorldTime() * 0.001));
+		json.WriteValue("remaining", GetRemaining());
 		json.WriteValue("factions", FactionText(m_aAnnouncementFactions));
 		bool ending = m_PendingEndData != null;
 		json.WriteValue("ending", ending);
@@ -190,12 +194,10 @@ class GC_BoundaryAdmin
 
 	//------------------------------------------------------------------------------------------------
 	//! The only admin mutation entry point. Authority rechecks the authenticated requester.
-	string ExecuteEnding(int playerId, int revision, int result, string faction, string message, int seconds, bool immediate)
+	string ExecuteEnding(int playerId, int revision, int result, string faction, string message, int seconds)
 	{
 		string outcome;
 		message.TrimInPlace();
-		if (immediate)
-			seconds = 120;
 		if (!HasAccess(playerId))
 			outcome = "Rejected: administrator access required.";
 		else if (m_Mode.GetState() != SCR_EGameModeState.GAME || revision != m_iEndingRevision)
@@ -214,19 +216,8 @@ class GC_BoundaryAdmin
 			else
 			{
 				ClearAnnouncement();
-				if (StartMissionEnding(data, message))
-				{
-					m_fAnnouncementDeadline = GetGame().GetWorld().GetWorldTime() * 0.001 + seconds;
-					UpdateAnnouncement();
+				if (StartMissionEnding(data, message, false, seconds))
 					outcome = "Mission ending scheduled: " + GC_MissionResult.Title(data);
-					if (immediate)
-					{
-						if (ForceMissionEnd())
-						outcome = "Mission ended: " + GC_MissionResult.Title(data);
-						else
-							outcome = "Mission could not end; the countdown was cancelled.";
-					}
-				}
 				else
 					outcome = "Mission ending is unavailable.";
 			}
@@ -290,15 +281,15 @@ class GC_BoundaryAdmin
 				result = "Use 1-3600 seconds to set or extend the ending timer.";
 			else
 			{
-				float now = GetGame().GetWorld().GetWorldTime() * 0.001;
-				float remaining = Math.Max(0, m_fAnnouncementDeadline - now);
+				float remaining = GetRemaining();
 				if (action == "ending-extend" && remaining + seconds > 3600)
 					result = "Not applied: the ending timer cannot exceed 60 minutes.";
 				else
 				{
-					m_fAnnouncementDeadline = now + seconds;
+					float duration = seconds;
 					if (action == "ending-extend")
-						m_fAnnouncementDeadline += remaining;
+						duration += remaining;
+					GC_LobbyManager.GetManager().PublishEndingCountdown(m_sAnnouncement, duration, m_iEndingRevision);
 					UpdateAnnouncement();
 					result = "Mission ending timer updated.";
 				}
@@ -369,11 +360,24 @@ class GC_BoundaryAdmin
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected float GetRemaining()
+	{
+		if (m_PendingEndData)
+		{
+			GC_LobbyManager manager = GC_LobbyManager.GetManager();
+			if (manager)
+				return manager.GetEndingRemaining();
+			return 0;
+		}
+		return Math.Max(0, m_fAnnouncementDeadline - GetGame().GetWorld().GetWorldTime() * 0.001);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void UpdateAnnouncement()
 	{
 		if (!Replication.IsServer() || !m_Mode || GC_LobbyGameMode.GetGameMode() != m_Mode)
 			return;
-		float seconds = Math.Max(0, m_fAnnouncementDeadline - GetGame().GetWorld().GetWorldTime() * 0.001);
+		float seconds = GetRemaining();
 		if (m_PendingEndData && m_Mode.GetState() == SCR_EGameModeState.GAME && seconds <= 0)
 		{
 			ForceMissionEnd();
@@ -385,6 +389,9 @@ class GC_BoundaryAdmin
 		{
 			ClearAnnouncement();
 		}
+		// Ending state is replicated to the entire session. Only ordinary announcements use audience routing.
+		if (m_PendingEndData)
+			seconds = 0;
 		array<int> players = {};
 		GetGame().GetPlayerManager().GetPlayers(players);
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();

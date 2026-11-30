@@ -155,14 +155,14 @@ class GC_AdminMessagePopupComponent : SCR_ScriptedWidgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static AudioHandle PlayNotificationSound(ResourceName sample = "{65D24AA0B5B47F92}Sounds/UI/Samples/Menu/UI_HUD_Notification.wav")
+	static AudioHandle PlayNotificationSound(ResourceName sample = "{65D24AA0B5B47F92}Sounds/UI/Samples/Menu/UI_HUD_Notification.wav", float volume = 0.35)
 	{
 		AudioHandle sound = AudioSystem.PlaySound(sample);
 		if (sound != AudioHandle.Invalid)
 		{
 			SCR_SoundManagerModule soundManager = SCR_SoundManagerModule.GetInstance(GetGame().GetWorld());
 			if (soundManager)
-				soundManager.SetVolume(sound, 0.35);
+				soundManager.SetVolume(sound, volume);
 		}
 		return sound;
 	}
