@@ -22,6 +22,8 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 	protected string m_sAnnouncement;
 	protected string m_sAnnouncementFactions;
 	protected float m_fAnnouncementRemaining;
+	protected ref GC_CountdownAudio m_NoticeAudio = new GC_CountdownAudio();
+	protected ref map<string, ref GC_CountdownAudio> m_ZoneAudio = new map<string, ref GC_CountdownAudio>();
 	protected bool m_bMissionEnding;
 	protected int m_iEndingRevision;
 
@@ -77,7 +79,11 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 		m_bActive = active;
 		m_wRoot.SetVisible(active);
 		if (!active)
+		{
+			m_NoticeAudio.Reset();
+			m_ZoneAudio.Clear();
 			m_Type.CloseList();
+		}
 		if (opening)
 			Poll();
 	}
@@ -352,7 +358,15 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 			string current;
 			if (m_fAnnouncementRemaining > 0)
 				current = m_sAnnouncement + " — " + Math.Ceil(m_fAnnouncementRemaining).ToString() + "s\nFactions: " + m_sAnnouncementFactions;
-			TextWidget.Cast(m_wRoot.FindAnyWidget("NoticeCurrent")).SetText(current);
+			TextWidget notice = TextWidget.Cast(m_wRoot.FindAnyWidget("NoticeCurrent"));
+			notice.SetText(current);
+			m_ZoneAudio.Clear();
+			if (m_Controller && m_Controller.GC_AnnouncementActive())
+				m_NoticeAudio.Reset();
+			else if (m_fAnnouncementRemaining > 0)
+				m_NoticeAudio.Update(notice, m_fAnnouncementRemaining);
+			else
+				m_NoticeAudio.Close(notice);
 			string start = "Start timer";
 			if (m_fAnnouncementRemaining > 0)
 				start = "Replace timer";
@@ -366,6 +380,7 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 			SCR_ButtonTextComponent.GetButtonText("NoticeStop", m_wRoot).SetText(stop);
 			return;
 		}
+		m_NoticeAudio.Reset();
 		array<string> currentKeys = {};
 		string query = m_Search.GetText();
 		query.TrimInPlace();
@@ -405,7 +420,25 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 			TextWidget heading = TextWidget.Cast(row.FindAnyWidget("Cell1"));
 			heading.SetText(zone.Name);
 			TextWidget.Cast(row.FindAnyWidget("Cell2")).SetText(kind);
-			TextWidget.Cast(row.FindAnyWidget("Cell3")).SetText(state);
+			TextWidget clock = TextWidget.Cast(row.FindAnyWidget("Cell3"));
+			clock.SetText(state);
+			GC_CountdownAudio audio = m_ZoneAudio.Get(zone.Key);
+			bool visibleClock = zone.Kind == "Setup" && m_bActive && IsZoneClockVisible(clock);
+			if (visibleClock && zone.State == "Active")
+			{
+				if (!audio)
+				{
+					audio = new GC_CountdownAudio();
+					m_ZoneAudio.Set(zone.Key, audio);
+				}
+				audio.Update(clock, zone.Remaining);
+			}
+			else if (audio)
+			{
+				if (visibleClock)
+					audio.Close(clock);
+				m_ZoneAudio.Remove(zone.Key);
+			}
 			TextWidget.Cast(row.FindAnyWidget("Cell4")).SetText(zone.Factions);
 			TextWidget.Cast(row.FindAnyWidget("Cell5")).SetText(zone.Behavior);
 			SCR_ButtonTextComponent action = SCR_ButtonTextComponent.GetButtonText("ZoneAction", row);
@@ -444,9 +477,25 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 			}
 		}
 		foreach (string key : removed)
+		{
 			m_mRows.Remove(key);
+			m_ZoneAudio.Remove(key);
+		}
 		m_wRoot.FindAnyWidget("BoundaryEmpty").SetVisible(currentKeys.IsEmpty());
 		RefreshSelection();
+	}
+
+	protected bool IsZoneClockVisible(Widget clock)
+	{
+		if (!clock.IsVisibleInHierarchy())
+			return false;
+		Widget viewport = m_wRoot.FindAnyWidget("BoundaryScroll");
+		float x, top, width, height, rowX, rowTop, rowWidth, rowHeight;
+		viewport.GetScreenPos(x, top);
+		viewport.GetScreenSize(width, height);
+		clock.GetScreenPos(rowX, rowTop);
+		clock.GetScreenSize(rowWidth, rowHeight);
+		return rowHeight > 0 && rowTop < top + height && rowTop + rowHeight > top;
 	}
 
 	//------------------------------------------------------------------------------------------------

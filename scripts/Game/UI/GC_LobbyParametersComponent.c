@@ -8,6 +8,7 @@ class GC_LobbyParametersComponent : SCR_ScriptedWidgetComponent
 	protected Widget m_wSides;
 	protected ScrollLayoutWidget m_wScroll;
 	protected TextWidget m_wStatus;
+	protected ref GC_CountdownAudio m_LockAudio = new GC_CountdownAudio();
 	protected TextWidget m_wLock;
 	protected TextWidget m_wPermission;
 	protected SCR_ButtonBaseComponent m_ApplyButton;
@@ -229,6 +230,10 @@ class GC_LobbyParametersComponent : SCR_ScriptedWidgetComponent
 		if (m_LobbyManager.GetLobbyPhase() == SCR_EGameModeState.POSTGAME)
 			lockText = "Mission ended";
 		m_wLock.SetText(lockText);
+		if (m_LobbyManager.GetLobbyPhase() == SCR_EGameModeState.BRIEFING)
+			m_LockAudio.Update(m_wLock, remaining);
+		else
+			m_LockAudio.Reset();
 		if (remaining > 0 && remaining <= 30)
 			m_wLock.SetColor(Color.FromRGBA(242, 186, 77, 255));
 		else

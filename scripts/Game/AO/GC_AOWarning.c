@@ -1,6 +1,7 @@
 //! Local presentation only; this clock never causes gameplay death or teleportation.
 class GC_AOWarning
 {
+	protected ref GC_CountdownAudio m_Audio = new GC_CountdownAudio();
 	protected Widget m_Root;
 	protected TextWidget m_Timer;
 	protected Widget m_Card;
@@ -102,12 +103,15 @@ class GC_AOWarning
 			FrameSlot.SetPos(m_Card, 0, top);
 			m_fTop = top;
 		}
-		m_Timer.SetText(FormatTime(Math.Max(0, (m_fDeadline - now) * 0.001)));
+		float secondsLeft = (m_fDeadline - now) * 0.001;
+		m_Audio.Update(m_Timer, secondsLeft);
+		m_Timer.SetText(FormatTime(secondsLeft));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void Close()
 	{
+		m_Audio.Close(m_Timer);
 		GetGame().GetCallqueue().Remove(Refresh);
 		if (m_Root)
 			m_Root.RemoveFromHierarchy();

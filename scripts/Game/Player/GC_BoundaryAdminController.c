@@ -3,6 +3,7 @@ modded class GC_LobbyPlayerController
 {
 	ref ScriptInvoker m_GC_OnBoundaryResult = new ScriptInvoker();
 	protected bool m_bGC_BoundaryMap;
+	protected ref GC_CountdownAudio m_GC_AnnouncementAudio = new GC_CountdownAudio();
 	protected Widget m_GC_AnnouncementHud;
 	protected float m_fGC_AnnouncementDeadline;
 	protected float m_fGC_AnnouncementUpdated;
@@ -169,7 +170,9 @@ modded class GC_LobbyPlayerController
 			GC_CloseAnnouncement();
 			return;
 		}
-		int remaining = Math.Ceil((m_fGC_AnnouncementDeadline - GetGame().GetWorld().GetWorldTime()) * 0.001);
+		float secondsLeft = (m_fGC_AnnouncementDeadline - GetGame().GetWorld().GetWorldTime()) * 0.001;
+		m_GC_AnnouncementAudio.Update(m_GC_AnnouncementHud, secondsLeft);
+		int remaining = Math.Ceil(secondsLeft);
 		if (remaining != m_iGC_AnnouncementDisplayed)
 		{
 			m_iGC_AnnouncementDisplayed = remaining;
@@ -196,6 +199,7 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	protected void GC_CloseAnnouncement()
 	{
+		m_GC_AnnouncementAudio.Close(m_GC_AnnouncementHud);
 		GetGame().GetCallqueue().Remove(GC_RefreshAnnouncement);
 		if (m_GC_AnnouncementHud)
 			m_GC_AnnouncementHud.RemoveFromHierarchy();

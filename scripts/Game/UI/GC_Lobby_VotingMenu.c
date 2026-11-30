@@ -4,6 +4,7 @@ class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 	protected ref GC_LobbyMenuChat m_MenuChat;
 	protected ref array<SCR_ButtonBaseComponent> m_aCards = {};
 	protected ref array<string> m_aRendered = {};
+	protected ref GC_CountdownAudio m_VoteAudio = new GC_CountdownAudio();
 	protected SCR_ButtonTextComponent m_Continue;
 
 	//------------------------------------------------------------------------------------------------
@@ -75,7 +76,12 @@ class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 		string clock = string.Format(WidgetManager.Translate("#GC-Vote_Clock"), minutes, remainder.ToString(2));
 		if (m_Controller.m_bGC_VoteClosed)
 			clock = "#GC-Vote_Closed";
-		TextWidget.Cast(GetRootWidget().FindAnyWidget("VotingClock")).SetText(clock);
+		TextWidget clockWidget = TextWidget.Cast(GetRootWidget().FindAnyWidget("VotingClock"));
+		clockWidget.SetText(clock);
+		if (GetGame().GetMenuManager().GetTopMenu() == this)
+			m_VoteAudio.Update(clockWidget, seconds);
+		else
+			m_VoteAudio.Reset();
 		string status = m_Controller.m_sGC_VoteStatus;
 		if (!m_Controller.m_aGC_VoteCards.IsEmpty() && !m_Controller.m_bGC_VoteClosed)
 			status = string.Empty;

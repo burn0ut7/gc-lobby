@@ -8,6 +8,7 @@ modded class GC_LobbyPlayerController
 	protected float m_fGC_SetupUpdated;
 	protected bool m_bGC_SetupSafeStart;
 	protected bool m_bGC_SetupFrozen;
+	protected ref GC_CountdownAudio m_GC_SetupAudio = new GC_CountdownAudio();
 	protected Widget m_GC_SetupHud;
 	protected TextWidget m_GC_SetupTimer;
 	protected ref GC_AOWarning m_GC_SetupWarning;
@@ -245,7 +246,9 @@ modded class GC_LobbyPlayerController
 			return;
 		}
 		float now = GetGame().GetWorld().GetWorldTime();
-		int remaining = Math.Ceil((m_fGC_SetupDeadline - now) * 0.001);
+		float secondsLeft = (m_fGC_SetupDeadline - now) * 0.001;
+		m_GC_SetupAudio.Update(m_GC_SetupTimer, secondsLeft);
+		int remaining = Math.Ceil(secondsLeft);
 		if (remaining == m_iGC_SetupDisplayed)
 			return;
 		m_iGC_SetupDisplayed = remaining;
@@ -260,6 +263,7 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	protected void GC_CloseSetupHud()
 	{
+		m_GC_SetupAudio.Close(m_GC_SetupTimer);
 		GetGame().GetCallqueue().Remove(GC_RefreshSetupHud);
 		if (m_GC_SetupWarning)
 			m_GC_SetupWarning.Close();

@@ -5316,12 +5316,17 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	int GetReadyCountdownSeconds()
 	{
+		return Math.Ceil(GetReadyCountdownRemaining());
+	}
+
+	float GetReadyCountdownRemaining()
+	{
 		if (m_fReadyDeadline <= 0 || GetLobbyPhase() != SCR_EGameModeState.BRIEFING)
 			return 0;
 		float elapsed = GetPhaseElapsedTime();
 		if (elapsed < 0)
 			return 0;
-		return Math.Max(0, Math.Ceil(m_fReadyDeadline - elapsed));
+		return Math.Max(0, m_fReadyDeadline - elapsed);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -35,6 +35,8 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	protected bool m_bShutdown;
 	protected bool m_bClosedStagingEditors;
 	protected ref map<IEntity, vector> m_mSafePositions = new map<IEntity, vector>();
+	protected ref GC_CountdownAudio m_CountdownAudio = new GC_CountdownAudio();
+	protected int m_iDisplayedFreezeRevision = -1;
 	protected Widget m_wCountdown;
 	protected TextWidget m_wCountdownTime;
 	protected bool m_bShowingReadyCountdown;
@@ -297,19 +299,28 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	{
 		PlayerController player = GetGame().GetPlayerController();
 		GC_LobbyPlayerController lobbyPlayer = GC_LobbyPlayerController.Cast(player);
-		int remaining;
+		float secondsLeft;
 		bool readyCountdown;
 		if (RplSession.Mode() != RplMode.Dedicated && player)
 		{
 			GC_LobbyManager manager = GC_LobbyManager.GetManager();
 			if (manager)
-				remaining = manager.GetReadyCountdownSeconds();
-			readyCountdown = remaining > 0;
+				secondsLeft = manager.GetReadyCountdownRemaining();
+			readyCountdown = secondsLeft > 0;
 			if (!readyCountdown && (!lobbyPlayer || !lobbyPlayer.GC_SetupActive()))
-				remaining = GetPresentedSeconds(player.GetPlayerId());
+				secondsLeft = GetPresentationTime(player.GetPlayerId());
 		}
+		// Replicated freeze seconds can reach zero before a full second has elapsed on this peer.
+		// Manual end and phase transitions both change the authority revision.
+		if (m_iDisplayedFreezeRevision >= 0 && m_iRemainingSeconds == 0 && m_iDisplayedFreezeRevision == m_iRevision)
+			m_CountdownAudio.Update(m_wCountdownTime, 0);
+		m_iDisplayedFreezeRevision = -1;
+		if (player && !readyCountdown && secondsLeft > 0 && AffectsPlayer(player.GetPlayerId()))
+			m_iDisplayedFreezeRevision = m_iRevision;
+		int remaining = Math.Ceil(secondsLeft);
 		if (remaining <= 0)
 		{
+			m_CountdownAudio.Close(m_wCountdownTime);
 			CloseCountdownPresentation();
 			return;
 		}
@@ -346,6 +357,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 			else
 				title.SetText("STAGING");
 		}
+		m_CountdownAudio.Update(m_wCountdownTime, secondsLeft);
 		if (m_iDisplayedSeconds == remaining)
 			return;
 		m_iDisplayedSeconds = remaining;
@@ -387,6 +399,11 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	int GetPresentedSeconds(int playerId)
 	{
+		return Math.Ceil(GetPresentationTime(playerId));
+	}
+
+	protected float GetPresentationTime(int playerId)
+	{
 		if (AffectsPlayer(playerId))
 			return m_iRemainingSeconds;
 		if ((m_iAuthoredCountdownSeconds <= 0 && m_fAuthoredCountdownSeconds <= 0) || GetInstance() != this)
@@ -397,7 +414,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 		float elapsed = manager.GetPhaseElapsedTime();
 		if (elapsed < 0)
 			return 0;
-		return Math.Max(0, Math.Ceil(GetAuthoredDuration() - elapsed));
+		return Math.Max(0, GetAuthoredDuration() - elapsed);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -457,6 +474,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	protected void CloseCountdownPresentation()
 	{
+		m_CountdownAudio.Reset();
 		if (m_wCountdown)
 			m_wCountdown.RemoveFromHierarchy();
 		m_wCountdown = null;
