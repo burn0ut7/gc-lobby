@@ -21,34 +21,34 @@ modded class GC_LobbyPlayerController
 	protected string m_sGC_FactionContext;
 
 	//------------------------------------------------------------------------------------------------
-	void GC_RequestFactionTeleport(string factionKey, int toId, string toIdentity, int requestId)
+	void GC_RequestGroupTeleport(GC_EAdminHealScope scope, int radiusMeters, string factionKey, int toId, string toIdentity, int requestId)
 	{
 		if (GC_LobbyManager.GetManager() && GetGame().GetPlayerController() == this)
-			Rpc(GC_RpcAskFactionTeleport, factionKey, toId, toIdentity, requestId);
+			Rpc(GC_RpcAskGroupTeleport, scope, radiusMeters, factionKey, toId, toIdentity, requestId);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void GC_RpcAskFactionTeleport(string factionKey, int toId, string toIdentity, int requestId)
+	protected void GC_RpcAskGroupTeleport(GC_EAdminHealScope scope, int radiusMeters, string factionKey, int toId, string toIdentity, int requestId)
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		string result = "Admin tools are unavailable in this mode.";
 		if (manager)
-			result = manager.GC_ExecuteFactionTeleport(GetPlayerId(), factionKey, toId, toIdentity, requestId);
+			result = manager.GC_ExecuteGroupTeleport(GetPlayerId(), scope, radiusMeters, factionKey, toId, toIdentity, requestId);
 		else
-			GC_AdminActionLogger.Log(GetPlayerId(), "teleport-faction", factionKey, "rejected-inactive-mode");
+			GC_AdminActionLogger.Log(GetPlayerId(), "teleport-group", factionKey, "rejected-inactive-mode");
 		if (!result.IsEmpty())
 			GC_SendPlayerToolResult(requestId, result);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool GC_HasFactionTeleport()
+	bool GC_HasGroupTeleport()
 	{
 		return m_iGC_FactionRequest >= 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void GC_StartFactionTeleport(int requestId, array<int> players, int skipped, string context)
+	void GC_StartGroupTeleport(int requestId, array<int> players, int skipped, string context)
 	{
 		m_iGC_FactionRequest = requestId;
 		m_aGC_FactionPending.Copy(players);
@@ -56,11 +56,11 @@ modded class GC_LobbyPlayerController
 		m_iGC_FactionSkipped = skipped;
 		m_iGC_FactionUnverified = 0;
 		m_sGC_FactionContext = context;
-		GetGame().GetCallqueue().CallLater(GC_FinishFactionTeleport, 7000);
+		GetGame().GetCallqueue().CallLater(GC_FinishGroupTeleport, 7000);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void GC_RecordFactionTeleport(int requestId, int playerId, bool verified)
+	void GC_RecordGroupTeleport(int requestId, int playerId, bool verified)
 	{
 		if (!Replication.IsServer() || requestId != m_iGC_FactionRequest || !m_aGC_FactionPending.Contains(playerId))
 			return;
@@ -70,18 +70,18 @@ modded class GC_LobbyPlayerController
 		else
 			m_iGC_FactionUnverified++;
 		if (m_aGC_FactionPending.IsEmpty())
-			GC_FinishFactionTeleport();
+			GC_FinishGroupTeleport();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void GC_FinishFactionTeleport()
+	protected void GC_FinishGroupTeleport()
 	{
-		GetGame().GetCallqueue().Remove(GC_FinishFactionTeleport);
+		GetGame().GetCallqueue().Remove(GC_FinishGroupTeleport);
 		if (m_iGC_FactionRequest < 0)
 			return;
 		string result = string.Format("Teleported %1 player(s). Skipped %2. Unverified %3; check their positions before retrying.",
 			m_iGC_FactionVerified, m_iGC_FactionSkipped, m_iGC_FactionUnverified + m_aGC_FactionPending.Count());
-		GC_AdminActionLogger.Log(GetPlayerId(), "teleport-faction-result", m_sGC_FactionContext, result);
+		GC_AdminActionLogger.Log(GetPlayerId(), "teleport-group-result", m_sGC_FactionContext, result);
 		GC_SendPlayerToolResult(m_iGC_FactionRequest, result);
 		m_iGC_FactionRequest = -1;
 		m_aGC_FactionPending.Clear();
@@ -90,9 +90,9 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	override void ShutdownLobbyPresentation()
 	{
-		GetGame().GetCallqueue().Remove(GC_FinishFactionTeleport);
+		GetGame().GetCallqueue().Remove(GC_FinishGroupTeleport);
 		if (m_iGC_FactionRequest >= 0)
-			GC_AdminActionLogger.Log(GetPlayerId(), "teleport-faction-result", m_sGC_FactionContext, "cancelled-controller-shutdown");
+			GC_AdminActionLogger.Log(GetPlayerId(), "teleport-group-result", m_sGC_FactionContext, "cancelled-controller-shutdown");
 		m_iGC_FactionRequest = -1;
 		m_aGC_FactionPending.Clear();
 		GetGame().GetCallqueue().Remove(GC_ObserveAdminTeleport);
@@ -265,7 +265,7 @@ modded class GC_LobbyPlayerController
 		if (requester)
 		{
 			if (m_bGC_TeleportFaction)
-				requester.GC_RecordFactionTeleport(m_iGC_TeleportRequest, GetPlayerId(), verified);
+				requester.GC_RecordGroupTeleport(m_iGC_TeleportRequest, GetPlayerId(), verified);
 			else
 				requester.GC_SendPlayerToolResult(m_iGC_TeleportRequest, outcome);
 		}

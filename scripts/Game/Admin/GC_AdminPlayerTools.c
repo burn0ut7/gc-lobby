@@ -283,27 +283,26 @@ modded class GC_LobbyManager
 
 
 	//------------------------------------------------------------------------------------------------
-	string GC_ExecuteFactionTeleport(int requesterId, string factionKey, int toId, string toIdentity, int requestId)
+	string GC_ExecuteGroupTeleport(int requesterId, GC_EAdminHealScope scope, int radiusMeters, string factionKey, int toId, string toIdentity, int requestId)
 	{
-		string context = string.Format("faction=%1 to=%2 identity=%3 request=%4", factionKey, toId, toIdentity, requestId);
-		if (!AuthorizeAdminAction(requesterId, "teleport-faction", context))
+		string context = string.Format("scope=%1 radius=%2 faction=%3 to=%4 identity=%5 request=%6", scope, radiusMeters, factionKey, toId, toIdentity, requestId);
+		if (!AuthorizeAdminAction(requesterId, "teleport-group", context))
 			return "Admin login required.";
 		string error;
 		array<int> players;
-		array<string> identities;
+		ChimeraCharacter origin;
 		ChimeraCharacter destination = GC_GetAdminToolCharacter(toId);
 		GC_LobbyPlayerController requester = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(requesterId));
-		if (!GC_GetFactionPlayers(factionKey, players, identities))
-			error = "The selected faction is unavailable.";
-		else if (players.IsEmpty())
-			error = "No connected players are in that faction.";
-		else if (!destination || toIdentity.IsEmpty() || GetPlayerVoiceIdentity(toId) != toIdentity)
+		error = GC_ResolveAdminToolTargets(requesterId, scope, null, null, radiusMeters, factionKey, "teleport-group", context, players, origin);
+		if (!error.IsEmpty())
+			return error;
+		if (!destination || toIdentity.IsEmpty() || GetPlayerVoiceIdentity(toId) != toIdentity)
 			error = "The destination player must still have a living spawned character.";
-		else if (!requester || requester.GC_HasFactionTeleport())
-			error = "A faction teleport is already in progress.";
+		else if (!requester || requester.GC_HasGroupTeleport())
+			error = "A group teleport is already in progress.";
 		if (!error.IsEmpty())
 		{
-			GC_AdminActionLogger.Log(requesterId, "teleport-faction", context, error);
+			GC_AdminActionLogger.Log(requesterId, "teleport-group", context, error);
 			return error;
 		}
 
@@ -318,11 +317,13 @@ modded class GC_LobbyManager
 			if (playerId == toId)
 				continue;
 			ChimeraCharacter character = GC_GetAdminToolCharacter(playerId);
+			if (origin && (!character || vector.DistanceSq(origin.GetOrigin(), character.GetOrigin()) > radiusMeters * radiusMeters))
+				continue;
 			GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
 			if (!character || character.GetRootParent() != character || !controller)
 			{
 				skipped++;
-				GC_AdminActionLogger.Log(requesterId, "teleport-faction-player", context + " player=" + playerId, "skipped-unavailable-or-seated");
+				GC_AdminActionLogger.Log(requesterId, "teleport-group-player", context + " player=" + playerId, "skipped-unavailable-or-seated");
 				continue;
 			}
 			bool found;
@@ -346,7 +347,7 @@ modded class GC_LobbyManager
 			if (!found)
 			{
 				skipped++;
-				GC_AdminActionLogger.Log(requesterId, "teleport-faction-player", context + " player=" + playerId, "skipped-no-safe-position");
+				GC_AdminActionLogger.Log(requesterId, "teleport-group-player", context + " player=" + playerId, "skipped-no-safe-position");
 				continue;
 			}
 			GC_AdminFactionLanding landing = new GC_AdminFactionLanding();
@@ -359,21 +360,21 @@ modded class GC_LobbyManager
 		}
 		if (moving.IsEmpty())
 		{
-			GC_AdminActionLogger.Log(requesterId, "teleport-faction", context, "no-eligible-players");
+			GC_AdminActionLogger.Log(requesterId, "teleport-group", context, "no-eligible-players");
 			return "No eligible players to move. The destination player stays in place; dead, seated or blocked players are skipped.";
 		}
-		requester.GC_StartFactionTeleport(requestId, moving, skipped, context);
+		requester.GC_StartGroupTeleport(requestId, moving, skipped, context);
 		foreach (GC_AdminFactionLanding landing : landings)
 		{
 			string targetContext = context + " player=" + landing.m_iPlayerId;
 			if (!landing.m_Controller.GC_BeginAdminTeleport(requesterId, GetPlayerVoiceIdentity(requesterId), requestId,
 				landing.m_Character, landing.m_vPosition, targetContext, true))
 			{
-				GC_AdminActionLogger.Log(requesterId, "teleport-faction-player", targetContext, "rejected-already-pending");
-				requester.GC_RecordFactionTeleport(requestId, landing.m_iPlayerId, false);
+				GC_AdminActionLogger.Log(requesterId, "teleport-group-player", targetContext, "rejected-already-pending");
+				requester.GC_RecordGroupTeleport(requestId, landing.m_iPlayerId, false);
 			}
 		}
-		GC_AdminActionLogger.Log(requesterId, "teleport-faction", context, "dispatched-awaiting-positions");
+		GC_AdminActionLogger.Log(requesterId, "teleport-group", context, "dispatched-awaiting-positions");
 		return string.Empty;
 	}
 

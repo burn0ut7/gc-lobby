@@ -362,9 +362,11 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
    Name "TeleportScope"
    Slot FrameWidgetSlot { Anchor 0.24 0.17 0.94 0.22 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
    {
-    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "TeleportPlayer" Slot FrameWidgetSlot { Anchor 0 0 0.32 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "TeleportFaction" Slot FrameWidgetSlot { Anchor 0.34 0 0.66 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolUnstuck" Slot FrameWidgetSlot { Anchor 0.68 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "TeleportPlayer" Slot FrameWidgetSlot { Anchor 0 0 0.19 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "TeleportNearby" Slot FrameWidgetSlot { Anchor 0.20 0 0.39 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "TeleportFaction" Slot FrameWidgetSlot { Anchor 0.40 0 0.59 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "TeleportAll" Slot FrameWidgetSlot { Anchor 0.60 0 0.79 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolUnstuck" Slot FrameWidgetSlot { Anchor 0.81 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
    }
   }
   TextWidgetClass {

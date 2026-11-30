@@ -33,8 +33,8 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 	protected string m_sTargetFaction;
 	protected int m_iMessagePending = -1;
 	protected ref map<SCR_ButtonBaseComponent, string> m_mFactionButtons = new map<SCR_ButtonBaseComponent, string>();
-	protected bool m_bTeleportFaction;
-	protected bool m_bConfirmFactionTeleport;
+	protected GC_EAdminHealScope m_eTeleportScope;
+	protected bool m_bConfirmGroupTeleport;
 
 	//------------------------------------------------------------------------------------------------
 	static void OpenMessage(int targetId)
@@ -141,13 +141,14 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			m_sTargetFaction = faction.GetFactionKey();
 		m_eScope = GC_EAdminHealScope.SELECTED;
 		m_eMessageAudience = GC_EAdminMessageAudience.SELECTED_PLAYERS;
-		m_bTeleportFaction = factionTarget && faction;
-		if (m_bTeleportFaction)
+		m_eTeleportScope = GC_EAdminHealScope.SELECTED;
+		if (factionTarget && faction)
 		{
+			m_eTeleportScope = GC_EAdminHealScope.FACTION;
 			m_eScope = GC_EAdminHealScope.FACTION;
 			m_eMessageAudience = GC_EAdminMessageAudience.FACTION;
 		}
-		m_bConfirmFactionTeleport = false;
+		m_bConfirmGroupTeleport = false;
 		m_iTool = 0;
 		Refresh();
 	}
@@ -259,6 +260,8 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		Bind("ScopeNearby", "Nearby", "compass");
 		Bind("ScopeFaction", "Faction", "faction");
 		Bind("TeleportPlayer", "Player", "player");
+		Bind("TeleportNearby", "Nearby", "compass");
+		Bind("TeleportAll", "All", "players");
 		Bind("TeleportFaction", "Faction", "faction");
 		m_Apply.m_OnClicked.Insert(OnApply);
 		m_Targets.m_OnChanged.Insert(OnSelection);
@@ -319,7 +322,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			return;
 		}
 		OnRosterOpened(null);
-		m_bConfirmFactionTeleport = false;
+		m_bConfirmGroupTeleport = false;
 		int previousTool = m_iTool;
 		GC_AdminPlayerPicker previousPicker = m_Targets;
 		if (previousTool == 1 || previousTool == 10)
@@ -404,11 +407,19 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 				break;
 			case "TeleportPlayer":
 				m_iTool = 1;
-				m_bTeleportFaction = false;
+				m_eTeleportScope = GC_EAdminHealScope.SELECTED;
+				break;
+			case "TeleportNearby":
+				m_iTool = 1;
+				m_eTeleportScope = GC_EAdminHealScope.NEARBY;
+				break;
+			case "TeleportAll":
+				m_iTool = 1;
+				m_eTeleportScope = GC_EAdminHealScope.EVERYONE;
 				break;
 			case "TeleportFaction":
 				m_iTool = 1;
-				m_bTeleportFaction = true;
+				m_eTeleportScope = GC_EAdminHealScope.FACTION;
 				RebuildFactions();
 				break;
 		}
@@ -433,7 +444,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnSelection()
 	{
-		m_bConfirmFactionTeleport = false;
+		m_bConfirmGroupTeleport = false;
 		if (m_iPending < 0)
 		{
 			m_Status.SetText("");
@@ -447,6 +458,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		if (!HasAccess() || m_iPending >= 0)
 			return;
 		m_iHealRadius = Math.Round(value);
+		m_bConfirmGroupTeleport = false;
 		m_Status.SetText("");
 		Refresh();
 	}
@@ -565,7 +577,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		m_wRoot.FindAnyWidget("ToolApply").SetVisible(!missions && !ending && !gearHome && !moderation && !reservations && !mapPlans && !boundaries && !logs && !serverStatus);
 		m_wRoot.FindAnyWidget("ToolSummary").SetVisible(!moderation && !reservations && !mapPlans && !boundaries && !logs && !serverStatus);
 		m_wRoot.FindAnyWidget("ToolStatus").SetVisible(!missions && !ending && !moderation && !reservations && !mapPlans && !boundaries && !logs && !serverStatus);
-		bool factionTarget = (playerScope && m_eScope == GC_EAdminHealScope.FACTION) || (teleport && m_bTeleportFaction);
+		bool factionTarget = (playerScope && m_eScope == GC_EAdminHealScope.FACTION) || (teleport && m_eTeleportScope == GC_EAdminHealScope.FACTION);
 		bool selectedMessage = warn || (message && m_eMessageAudience == GC_EAdminMessageAudience.SELECTED_PLAYERS);
 		m_wRoot.FindAnyWidget("MessageFields").SetVisible(message || warn);
 		m_wRoot.FindAnyWidget("MessageAudienceGroup").SetVisible(message);
@@ -598,19 +610,34 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		if (teleport)
 		{
 			float destinationTop = 110;
-			if (m_bTeleportFaction)
+			if (m_eTeleportScope == GC_EAdminHealScope.EVERYONE)
+				destinationTop = 0;
+			else if (m_eTeleportScope == GC_EAdminHealScope.FACTION)
 				destinationTop = listHeight + 22;
+			float destinationAnchor;
+			if (m_eTeleportScope == GC_EAdminHealScope.NEARBY)
+			{
+				destinationAnchor = 0.36; // Below the radius slider inside TeleportFields.
+				destinationTop = 8;
+			}
+			array<string> destinationFields = {"ToLabel", "ToPlayer"};
+			foreach (string field : destinationFields)
+			{
+				Widget widget = m_wRoot.FindAnyWidget(field);
+				FrameSlot.SetAnchorMin(widget, 0, destinationAnchor);
+				FrameSlot.SetAnchorMax(widget, 1, destinationAnchor);
+			}
 			FrameSlot.SetOffsets(m_wRoot.FindAnyWidget("ToLabel"), 0, destinationTop, 0, -(destinationTop + 22));
 			FrameSlot.SetOffsets(m_wRoot.FindAnyWidget("ToPlayer"), 0, destinationTop + 28, 0, -(destinationTop + 88));
 		}
 		m_wRoot.FindAnyWidget("TeleportScope").SetVisible(teleport || unstuck);
-		m_wRoot.FindAnyWidget("FromPlayer").SetVisible(unstuck || !m_bTeleportFaction);
-		m_wRoot.FindAnyWidget("FromLabel").SetVisible(unstuck || !m_bTeleportFaction);
+		m_wRoot.FindAnyWidget("FromPlayer").SetVisible(unstuck || m_eTeleportScope == GC_EAdminHealScope.SELECTED);
+		m_wRoot.FindAnyWidget("FromLabel").SetVisible(unstuck || m_eTeleportScope == GC_EAdminHealScope.SELECTED);
 		m_wRoot.FindAnyWidget("ToPlayer").SetVisible(teleport);
 		m_wRoot.FindAnyWidget("ToLabel").SetVisible(teleport);
 		m_wRoot.FindAnyWidget("MessageSelectedBar").SetVisible(message || warn);
 		m_wRoot.FindAnyWidget("HealScope").SetVisible(playerScope);
-		m_wRoot.FindAnyWidget("HealRadius").SetVisible(playerScope && m_eScope == GC_EAdminHealScope.NEARBY);
+		m_wRoot.FindAnyWidget("HealRadius").SetVisible((playerScope && m_eScope == GC_EAdminHealScope.NEARBY) || (teleport && m_eTeleportScope == GC_EAdminHealScope.NEARBY));
 		m_wRoot.FindAnyWidget("HealPlayers").SetVisible(playerScope && m_eScope == GC_EAdminHealScope.SELECTED);
 		m_wRoot.FindAnyWidget("HealSelectionLabel").SetVisible(playerScope && m_eScope == GC_EAdminHealScope.SELECTED);
 		m_wRoot.FindAnyWidget("HealSelectedBar").SetVisible(heal);
@@ -691,15 +718,22 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			array<string> destinationIdentities;
 			bool fromSelected = m_From.GetSelection(players, identities);
 			bool toSelected = m_To.GetSelection(destinations, destinationIdentities);
-			if (m_bTeleportFaction)
+			if (m_eTeleportScope != GC_EAdminHealScope.SELECTED)
 			{
 				description = "Dead and seated players are skipped.";
-				enabled = enabled && !m_sTargetFaction.IsEmpty() && toSelected;
-				summary = string.Format("All connected players in %1 when confirmed.", GetSelectedFactionName());
+				enabled = enabled && toSelected;
+				string audience = "all players";
+				if (m_eTeleportScope == GC_EAdminHealScope.FACTION)
+				{
+					enabled = enabled && !m_sTargetFaction.IsEmpty();
+					audience = GetSelectedFactionName();
+				}
+				else if (m_eTeleportScope == GC_EAdminHealScope.NEARBY)
+					audience = string.Format("players within %1 m of you", m_iHealRadius);
 				if (toSelected)
-					summary = string.Format("Move all current members of %1 to %2.", GetSelectedFactionName(), GetGame().GetPlayerManager().GetPlayerName(destinations[0]));
+					summary = string.Format("Move %1 to %2.", audience, GetGame().GetPlayerManager().GetPlayerName(destinations[0]));
 				action = "Review teleport";
-				if (m_bConfirmFactionTeleport)
+				if (m_bConfirmGroupTeleport)
 					action = "Confirm teleport";
 			}
 			else
@@ -803,7 +837,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolTitle")).SetText(title);
 		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolDescription")).SetText(description);
 		m_wRoot.FindAnyWidget("ToolDescription").SetVisible(!description.IsEmpty());
-		m_wRoot.FindAnyWidget("ToolSummary").SetVisible(individual || (teleport && m_bTeleportFaction)
+		m_wRoot.FindAnyWidget("ToolSummary").SetVisible(individual || (teleport && m_eTeleportScope != GC_EAdminHealScope.SELECTED)
 			|| (playerScope && m_eScope != GC_EAdminHealScope.SELECTED));
 		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolSummary")).SetText(summary);
 		m_Apply.SetText(action);
@@ -846,8 +880,10 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		SCR_ButtonTextComponent.GetButtonText("ScopeEveryone", m_wRoot).SetToggled(m_eScope == GC_EAdminHealScope.EVERYONE, false, false);
 		SCR_ButtonTextComponent.GetButtonText("ScopeNearby", m_wRoot).SetToggled(m_eScope == GC_EAdminHealScope.NEARBY, false, false);
 		SCR_ButtonTextComponent.GetButtonText("ScopeFaction", m_wRoot).SetToggled(m_eScope == GC_EAdminHealScope.FACTION, false, false);
-		SCR_ButtonTextComponent.GetButtonText("TeleportPlayer", m_wRoot).SetToggled(teleport && !m_bTeleportFaction, false, false);
-		SCR_ButtonTextComponent.GetButtonText("TeleportFaction", m_wRoot).SetToggled(teleport && m_bTeleportFaction, false, false);
+		SCR_ButtonTextComponent.GetButtonText("TeleportPlayer", m_wRoot).SetToggled(teleport && m_eTeleportScope == GC_EAdminHealScope.SELECTED, false, false);
+		SCR_ButtonTextComponent.GetButtonText("TeleportNearby", m_wRoot).SetToggled(teleport && m_eTeleportScope == GC_EAdminHealScope.NEARBY, false, false);
+		SCR_ButtonTextComponent.GetButtonText("TeleportAll", m_wRoot).SetToggled(teleport && m_eTeleportScope == GC_EAdminHealScope.EVERYONE, false, false);
+		SCR_ButtonTextComponent.GetButtonText("TeleportFaction", m_wRoot).SetToggled(teleport && m_eTeleportScope == GC_EAdminHealScope.FACTION, false, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -880,12 +916,12 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		{
 			if (!m_To.GetSelection(destinations, destinationIdentities))
 				return;
-			if (!m_bTeleportFaction && !m_From.GetSelection(players, identities))
+			if (m_eTeleportScope == GC_EAdminHealScope.SELECTED && !m_From.GetSelection(players, identities))
 				return;
-			if (m_bTeleportFaction && !m_bConfirmFactionTeleport)
+			if (m_eTeleportScope != GC_EAdminHealScope.SELECTED && !m_bConfirmGroupTeleport)
 			{
-				m_bConfirmFactionTeleport = true;
-				m_Status.SetText("Review the faction and destination, then confirm to move these players.");
+				m_bConfirmGroupTeleport = true;
+				m_Status.SetText("Review the players and destination, then confirm to move these players.");
 				Refresh();
 				return;
 			}
@@ -904,8 +940,8 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			m_Controller.GC_RequestAdminControlFreeze(m_eScope, players, identities, m_iPending, m_iHealRadius, m_sTargetFaction, button.GetRootWidget().GetName() != "ToolUnfreeze");
 		else if (m_iTool == 14)
 			m_Controller.GC_RequestForcedClothing(m_eScope, players, identities, m_iPending, m_iHealRadius, m_sTargetFaction, button.GetRootWidget().GetName() == "ToolAllowClothing");
-		else if (m_iTool == 1 && m_bTeleportFaction)
-			m_Controller.GC_RequestFactionTeleport(m_sTargetFaction, destinations[0], destinationIdentities[0], m_iPending);
+		else if (m_iTool == 1 && m_eTeleportScope != GC_EAdminHealScope.SELECTED)
+			m_Controller.GC_RequestGroupTeleport(m_eTeleportScope, m_iHealRadius, m_sTargetFaction, destinations[0], destinationIdentities[0], m_iPending);
 		else if (m_iTool == 1)
 			m_Controller.GC_RequestAdminTeleport(players[0], identities[0], destinations[0], destinationIdentities[0], m_iPending);
 		else
@@ -918,7 +954,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		if (requestId != m_iPending)
 			return;
 		m_iPending = -1;
-		m_bConfirmFactionTeleport = false;
+		m_bConfirmGroupTeleport = false;
 		m_Status.SetText(outcome);
 		Refresh();
 	}
@@ -968,7 +1004,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnFactionsChanged(Faction faction)
 	{
-		m_bConfirmFactionTeleport = false;
+		m_bConfirmGroupTeleport = false;
 		m_Ending.RefreshFactions();
 		RebuildFactions();
 		Refresh();
@@ -1008,7 +1044,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 	{
 		if (!HasAccess() || m_iMessagePending >= 0 || m_iPending >= 0)
 			return;
-		m_bConfirmFactionTeleport = false;
+		m_bConfirmGroupTeleport = false;
 		if (m_mFactionButtons.Find(button, m_sTargetFaction))
 			Refresh();
 	}
@@ -1025,7 +1061,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnFactionSlotChanged(GC_Slot slot)
 	{
-		m_bConfirmFactionTeleport = false;
+		m_bConfirmGroupTeleport = false;
 		if (m_iPending < 0)
 			Refresh();
 	}
