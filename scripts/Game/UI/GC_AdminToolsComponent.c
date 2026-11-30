@@ -230,7 +230,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		ImageWidget.Cast(w.FindAnyWidget("ToolAllowClothing").FindAnyWidget("Icon")).LoadImageFromSet(0,
 			"{2EFEA2AF1F38E7F0}UI/Textures/Icons/icons_wrapperUI-64.imageset", "server-unlocked");
 		Bind("ToolFreeze", "Freeze", "pause");
-		Bind("ToolUnstuck", "Unstuck", "respawn");
 		Bind("ToolWarn", "Warn", "warning");
 		Bind("MessageNormal", "Message", "comments");
 		Bind("ToolLogs", "Logs", "listView");
@@ -325,7 +324,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		m_bConfirmGroupTeleport = false;
 		int previousTool = m_iTool;
 		GC_AdminPlayerPicker previousPicker = m_Targets;
-		if (previousTool == 1 || previousTool == 10)
+		if (previousTool == 1)
 			previousPicker = m_From;
 		else if (previousTool == 3 || previousTool == 11)
 			previousPicker = m_MessagePlayers;
@@ -342,9 +341,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 				break;
 			case "ToolFreeze":
 				m_iTool = 8;
-				break;
-			case "ToolUnstuck":
-				m_iTool = 10;
 				break;
 			case "ToolWarn":
 				m_iTool = 11;
@@ -426,7 +422,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		if (previousTool != m_iTool)
 		{
 			GC_AdminPlayerPicker nextPicker = m_Targets;
-			if (m_iTool == 1 || m_iTool == 10)
+			if (m_iTool == 1)
 				nextPicker = m_From;
 			else if (m_iTool == 3 || m_iTool == 11)
 				nextPicker = m_MessagePlayers;
@@ -528,10 +524,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		SCR_ButtonTextComponent.GetButtonText("ToolGear", m_wRoot).SetToggled(gear, false, false);
 		SCR_ButtonTextComponent.GetButtonText("ToolForcedClothing", m_wRoot).SetToggled(clothing, false, false);
 		GC_PositionClothingScope(clothing);
-		bool unstuck = m_iTool == 10;
 		bool warn = m_iTool == 11;
-		bool individual = unstuck || warn;
-		SCR_ButtonTextComponent.GetButtonText("ToolUnstuck", m_wRoot).SetToggled(unstuck, false, false);
 		SCR_ButtonTextComponent.GetButtonText("ToolWarn", m_wRoot).SetToggled(warn, false, false);
 		bool serverStatus = m_iTool == 12;
 		m_ServerStatus.SetActive(serverStatus);
@@ -630,9 +623,9 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			FrameSlot.SetOffsets(m_wRoot.FindAnyWidget("ToLabel"), 0, destinationTop, 0, -(destinationTop + 22));
 			FrameSlot.SetOffsets(m_wRoot.FindAnyWidget("ToPlayer"), 0, destinationTop + 28, 0, -(destinationTop + 88));
 		}
-		m_wRoot.FindAnyWidget("TeleportScope").SetVisible(teleport || unstuck);
-		m_wRoot.FindAnyWidget("FromPlayer").SetVisible(unstuck || m_eTeleportScope == GC_EAdminHealScope.SELECTED);
-		m_wRoot.FindAnyWidget("FromLabel").SetVisible(unstuck || m_eTeleportScope == GC_EAdminHealScope.SELECTED);
+		m_wRoot.FindAnyWidget("TeleportScope").SetVisible(teleport);
+		m_wRoot.FindAnyWidget("FromPlayer").SetVisible(m_eTeleportScope == GC_EAdminHealScope.SELECTED);
+		m_wRoot.FindAnyWidget("FromLabel").SetVisible(m_eTeleportScope == GC_EAdminHealScope.SELECTED);
 		m_wRoot.FindAnyWidget("ToPlayer").SetVisible(teleport);
 		m_wRoot.FindAnyWidget("ToLabel").SetVisible(teleport);
 		m_wRoot.FindAnyWidget("MessageSelectedBar").SetVisible(message || warn);
@@ -641,8 +634,8 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		m_wRoot.FindAnyWidget("HealPlayers").SetVisible(playerScope && m_eScope == GC_EAdminHealScope.SELECTED);
 		m_wRoot.FindAnyWidget("HealSelectionLabel").SetVisible(playerScope && m_eScope == GC_EAdminHealScope.SELECTED);
 		m_wRoot.FindAnyWidget("HealSelectedBar").SetVisible(heal);
-		m_wRoot.FindAnyWidget("TeleportSelectedBar").SetVisible(teleport || unstuck);
-		m_wRoot.FindAnyWidget("TeleportFields").SetVisible(teleport || unstuck);
+		m_wRoot.FindAnyWidget("TeleportSelectedBar").SetVisible(teleport);
+		m_wRoot.FindAnyWidget("TeleportFields").SetVisible(teleport);
 		string title = "Make playable";
 		string description = "Create a playable slot from this character. Its group and position are retained; its AI will be disabled.";
 		string action = "Make playable";
@@ -775,26 +768,17 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			}
 			TextWidget.Cast(m_wRoot.FindAnyWidget("MessageLabel")).SetTextFormat("MESSAGE (%1 / 512)", m_MessageText.GetText().Length());
 		}
-		if (individual)
+		if (warn)
 		{
-			title = "Teleport";
-			action = "Unstuck";
-			description = "Move one player to nearby clear ground.";
-			GC_AdminPlayerPicker picker = m_From;
-			if (warn)
-				picker = m_MessagePlayers;
-			enabled = enabled && picker.GetSelection(players, identities) && players.Count() == 1;
-			if (warn)
-			{
-				title = "Message";
-				action = "Send warning";
-				description = "";
-				string reason = m_MessageText.GetText();
-				reason.TrimInPlace();
-				enabled = enabled && !reason.IsEmpty() && reason.Length() <= 256 && !reason.Contains("\n")
-					&& !reason.Contains("\r") && !reason.Contains("<") && !reason.Contains(">");
-				TextWidget.Cast(m_wRoot.FindAnyWidget("MessageLabel")).SetTextFormat("REASON (%1 / 256)", reason.Length());
-			}
+			enabled = enabled && m_MessagePlayers.GetSelection(players, identities) && players.Count() == 1;
+			title = "Message";
+			action = "Send warning";
+			description = "";
+			string reason = m_MessageText.GetText();
+			reason.TrimInPlace();
+			enabled = enabled && !reason.IsEmpty() && reason.Length() <= 256 && !reason.Contains("\n")
+				&& !reason.Contains("\r") && !reason.Contains("<") && !reason.Contains(">");
+			TextWidget.Cast(m_wRoot.FindAnyWidget("MessageLabel")).SetTextFormat("REASON (%1 / 256)", reason.Length());
 			summary = "Select one player.";
 			if (players && players.Count() == 1)
 				summary = string.Empty;
@@ -837,7 +821,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolTitle")).SetText(title);
 		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolDescription")).SetText(description);
 		m_wRoot.FindAnyWidget("ToolDescription").SetVisible(!description.IsEmpty());
-		m_wRoot.FindAnyWidget("ToolSummary").SetVisible(individual || (teleport && m_eTeleportScope != GC_EAdminHealScope.SELECTED)
+		m_wRoot.FindAnyWidget("ToolSummary").SetVisible(warn || (teleport && m_eTeleportScope != GC_EAdminHealScope.SELECTED)
 			|| (playerScope && m_eScope != GC_EAdminHealScope.SELECTED));
 		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolSummary")).SetText(summary);
 		m_Apply.SetText(action);
@@ -850,8 +834,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			actionIcon = "server-locked";
 		else if (teleport)
 			actionIcon = "move";
-		else if (unstuck)
-			actionIcon = "respawn";
 		else if (message)
 			actionIcon = "comments";
 		else if (warn)
@@ -868,7 +850,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			TextWidget.Cast(m_wRoot.FindAnyWidget("ToolAllowClothing").FindAnyWidget("Text")).SetColor(actionText.GetColor());
 		SCR_ButtonTextComponent.GetButtonText("ToolHeal", m_wRoot).SetToggled(heal, false, false);
 		SCR_ButtonTextComponent.GetButtonText("ToolFreeze", m_wRoot).SetToggled(freeze, false, false);
-		SCR_ButtonTextComponent.GetButtonText("ToolTeleport", m_wRoot).SetToggled(teleport || unstuck, false, false);
+		SCR_ButtonTextComponent.GetButtonText("ToolTeleport", m_wRoot).SetToggled(teleport, false, false);
 		SCR_ButtonTextComponent.GetButtonText("ToolMessage", m_wRoot).SetToggled(message || warn, false, false);
 		SCR_ButtonTextComponent.GetButtonText("ToolModeration", m_wRoot).SetToggled(moderation, false, false);
 		SCR_ButtonTextComponent.GetButtonText("MessageSelected", m_wRoot).SetToggled(m_eMessageAudience == GC_EAdminMessageAudience.SELECTED_PLAYERS, false, false);
@@ -893,8 +875,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			return;
 		array<int> players = {};
 		array<string> identities = {};
-		if (m_iTool == 10 && (!m_From.GetSelection(players, identities) || players.Count() != 1))
-			return;
 		if (m_iTool == 11 && (!m_MessagePlayers.GetSelection(players, identities) || players.Count() != 1))
 			return;
 		if (m_iTool == 3)
@@ -932,8 +912,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		Refresh();
 		if (m_iTool == 0)
 			m_Controller.RequestAdminHeal(m_eScope, players, identities, m_iPending, m_iHealRadius, m_sTargetFaction);
-		else if (m_iTool == 10)
-			m_Controller.GC_RequestAdminUnstuck(players[0], identities[0], m_iPending);
 		else if (m_iTool == 11)
 			m_Controller.GC_RequestAdminWarn(players[0], identities[0], m_MessageText.GetText(), m_iPending);
 		else if (m_iTool == 8)
