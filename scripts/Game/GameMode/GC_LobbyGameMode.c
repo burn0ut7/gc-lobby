@@ -18,7 +18,7 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 	[Attribute("1", UIWidgets.CheckBox, "Record playback telemetry, including turret direction. Requires Collection Enabled. Disable to compare playback cost while retaining statistics. Set before starting the world.", category: "GC Lobby Collection")]
 	protected bool m_bPlaybackTelemetryEnabled = true;
 
-	protected bool m_bStartupLogged;
+	protected SCR_EGameModeState m_eLastPresentedPhase = -1;
 	protected bool m_bOwnsLobbySfxMute;
 	protected bool m_bPhaseAudioStopped;
 	protected float m_fPreviousSfxVolume;
@@ -340,11 +340,15 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 		}
 
 		SCR_EGameModeState phase = GetState();
-		if (!m_bStartupLogged)
-		{
-			m_bStartupLogged = true;
+		if (m_eLastPresentedPhase == -1)
 			PrintFormat("GC | Phase | local presentation ready: state=%1", GC_LobbyManager.GetPhaseName(phase));
+		else if ((m_eLastPresentedPhase == SCR_EGameModeState.PREGAME && phase == SCR_EGameModeState.SLOTTING)
+			|| (m_eLastPresentedPhase == SCR_EGameModeState.SLOTTING && phase == SCR_EGameModeState.BRIEFING))
+		{
+			if (!m_bPhaseAudioStopped && GetGameMode() == this && !ArmaReforgerLoadingAnim.IsOpen())
+				SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_HUD_MAP_OPEN);
 		}
+		m_eLastPresentedPhase = phase;
 
 		// Remove any stale local lobby view without disturbing spectator, pause,
 		// Game Master, or another game mode's menus.
