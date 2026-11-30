@@ -70,3 +70,31 @@ Tests: `python -m unittest -v test_server_worker test_server_plan
 test_mission_launch`. Coverage includes stale deployments, exact addon closure,
 receipt identity mismatches, child success/timeout cleanup, lost HTTP responses,
 terminal claim retries and preserving an existing child on planning failure.
+
+## Start-GCMission hosting on Windows
+
+To run the same Start-GCMission launcher used by the standalone batch file, keep the editable launcher scripts together and add `startMission` to the worker's private JSON. The worker still needs `apiUrl`, `credentialEnvironment`, `stateDirectory` and `executable`. In this mode, legacy deployment records, projects and Core policy are unnecessary.
+
+```json
+{
+  "startMission": {
+    "config": "D:/Reforger/configs/server.json",
+    "profileDirectory": "D:/Reforger/profile",
+    "addonDownloadDirectory": "D:/Reforger/cache",
+    "startupTimeoutSeconds": 600,
+    "missions": {
+      "<special mission catalogue UUID>": {
+        "header": "D:/Missions/PropHunt/Missions/PropHunt_Arland.conf",
+        "native": true,
+        "requiredAddonIds": []
+      }
+    }
+  }
+}
+```
+
+GC Missions Dev scenarios resolve through the launcher's GitHub and Workshop flow. Other catalogue sources require an entry keyed by catalogue UUID. Register their repository in the website catalogue to obtain that UUID. A profile can specify a trusted header, alternate server JSON and supplemental required addon GUIDs. With `native: true`, supply a loose SCR_MissionHeader with its .meta, owning project and world .meta. Publish the corresponding owner on Workshop for remote hosting. For installed development sources, `startMission.local` enables the existing local mode and `addonDirectory` supplies candidate projects.
+
+Managed launches use the header, declared requirements and native dependencies. The server template supplies hosting settings and can pin required entries. Unrelated baseline entries are omitted. Before the server changes, the worker validates the plan, scenario and supplied world. The normal GC path waits for the launcher's verified receipt. Native scenarios instead require a fresh engine log for the launch nonce, the selected world, a listening replication server and entry into the online game state.
+
+For an existing server started by this version of Start-GCMission, use the same profile directory. The worker requests shutdown from that exact launcher. For a server supervised by Windows Services, set `startMission.dedicatedService` to its exact service name and grant the worker permission to stop it. The worker then owns replacement launches. Older standalone launchers require a one-time handoff. A stale ownership marker fails the request. Launch plans and logs stay in the worker's private state directory.

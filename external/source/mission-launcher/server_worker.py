@@ -124,6 +124,7 @@ class Worker:
         self.state_path = self.directory / "state.json"
         self.child = None
         self.output = None
+        self.launcher_run = None
         self.state = read(self.state_path) if self.state_path.exists() else {}
         if self.state.get("phase") in {"starting", "serving"}:
             raise ValueError("Previous server ownership is uncertain; reconcile its process and archive state.json before restarting")
@@ -133,6 +134,9 @@ class Worker:
 
     def stop_child(self):
         if self.child is not None:
+            if self.launcher_run and self.child.poll() is None:
+                (self.launcher_run / "stop").touch()
+                self.child.wait(timeout=60)
             if self.child.poll() is None:
                 self.child.terminate()
                 try:
@@ -141,9 +145,80 @@ class Worker:
                     self.child.kill()
                     self.child.wait(timeout=10)
             self.child = None
+            self.launcher_run = None
         if self.output:
             self.output.close()
             self.output = None
+
+    def launch_managed(self, assignment):
+        settings = self.settings["startMission"]
+        manifest = assignment["manifest"]
+        scenario = manifest["scenario"]
+        reference(scenario)
+        profile = settings.get("missions", {}).get(assignment["missionId"], {})
+        if not profile and manifest["source"]["repository"].lower() != "global-conflicts-arma/gc-reforger-missions":
+            raise ValueError("This catalogue source requires a configured mission profile")
+        run = self.directory / str(uuid.uuid4())
+        run.mkdir()
+        required = [guid(x) for x in manifest["requiredAddonIds"] + profile.get("requiredAddonIds", [])]
+        save(run / "assignment.json", {"scenario": scenario, "requiredAddonIds": required,
+                                      "world": manifest.get("metadata", {}).get("world")})
+        timeout = int(settings.get("startupTimeoutSeconds", 600))
+        if not 1 <= timeout <= 86400:
+            raise ValueError("Invalid mission startup timeout")
+        args = ["powershell.exe", "-NoProfile", "-File", str(Path(__file__).with_name("Start-GCMission.ps1")),
+                "-Mission", profile.get("header", scenario), "-Config", profile.get("config", settings["config"]),
+                "-ServerExe", self.settings["executable"], "-ProfileDirectory", settings["profileDirectory"],
+                "-AddonDownloadDirectory", settings["addonDownloadDirectory"], "-WorkerDirectory", str(run),
+                "-StartupTimeoutSeconds", str(timeout)]
+        if settings.get("dedicatedService"):
+            args.extend(["-DedicatedService", settings["dedicatedService"]])
+        if profile.get("native"):
+            if not Path(profile["header"]).is_absolute():
+                raise ValueError("Native missions require a privately configured absolute header path")
+            args.append("-NativeScenario")
+        if settings.get("local"):
+            args.append("-Local")
+            if "localBaseProject" in settings:
+                args.extend(["-LocalBaseProject", settings["localBaseProject"]])
+            if "addonDirectory" in settings:
+                args.extend(["-AddonDirectory", settings["addonDirectory"]])
+        def wait_for(name, child):
+            deadline = time.monotonic() + timeout
+            while not (run / name).exists():
+                if child.poll() is not None:
+                    raise ValueError("Mission launcher exited. Inspect " + str(run / "launcher.log"))
+                if time.monotonic() >= deadline or (self.directory / "stop.txt").exists():
+                    raise ValueError("Mission launcher stopped or timed out")
+                time.sleep(0.25)
+        excluded = {"PSMODULEPATH", self.settings.get("credentialEnvironment", "").upper()}
+        environment = {k: v for k, v in os.environ.items() if k.upper() not in excluded}
+        with (run / "launcher.log").open("wb") as output:
+            pending = subprocess.Popen(args, env=environment, stdout=output, stderr=subprocess.STDOUT,
+                                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+        try:
+            wait_for("plan.json", pending)
+            plan_hash = digest(run / "plan.json")
+            self.stop_child()
+            self.state.update(phase="starting", run=str(run))
+            self.persist()
+            self.child, self.launcher_run = pending, run
+            (run / "start").touch()
+            wait_for("ready.json", pending)
+            ready = read(run / "ready.json")
+            if ready["scenario"].casefold() != scenario.casefold() or pending.poll() is not None:
+                raise ValueError("Mission launcher readiness mismatch")
+            return plan_hash, ready["processId"]
+        except BaseException:
+            (run / "stop").touch()
+            if self.child is pending:
+                self.stop_child()
+            # Before handoff the pending launcher cannot start the game.
+            elif not (run / "start").exists():
+                if pending.poll() is None:
+                    pending.terminate()
+                pending.wait()
+            raise
 
     def step(self):
         if self.state.get("result"):
@@ -169,50 +244,55 @@ class Worker:
         plan = None
         pid = None
         try:
-            deployment = self.settings["deployments"][assignment["missionId"]]
-            plan = make_plan(assignment, deployment, projects(self.settings["projects"]),
-                             self.settings["coreAddonIds"], self.settings["serverTemplate"], self.settings["mode"])
-            run = self.directory / str(uuid.uuid4())
-            run.mkdir()
-            nonce = str(uuid.uuid4())
-            args, profile = arguments(plan, self.settings["executable"], run, nonce, self.settings.get("localBaseProject"))
-            save(run / "plan.json", plan)
-            self.stop_child()
-            self.state.update(phase="starting", run=str(run), nonce=nonce)
-            self.persist()  # Crash from this point must not trigger an automatic duplicate launch.
-            self.output = (run / "launcher.log").open("wb")
-            self.child = subprocess.Popen(args, cwd=str(Path(args[0]).parent), stdout=self.output, stderr=subprocess.STDOUT,
-                                          creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
-            pid = self.child.pid
-            self.state["processId"] = pid
-            self.persist()
-            deadline = time.monotonic() + self.settings.get("startupTimeoutSeconds", 180)
-            ready = False
-            while time.monotonic() < deadline:
-                if (self.directory / "stop.txt").exists():
-                    raise ValueError("Worker shutdown requested during startup")
-                if self.child.poll() is not None:
-                    raise ValueError(f"Server exited during startup ({self.child.returncode})")
-                receipt_path = profile / "profile" / "GCLaunchReceipt.json"
-                if receipt_path.exists():
-                    try:
-                        receipt = read(receipt_path)
-                    except (json.JSONDecodeError, OSError):
-                        time.sleep(0.5)  # Writer may still be closing its receipt.
-                        continue
-                    if receipt_matches(receipt, plan, nonce):
-                        if plan.get("requiredAddonVersions") and plan["mode"] == "workshop":
-                            archives = run / "workshop" / "addons"
-                            downloaded = projects(archives.glob("*/*.gproj"))
-                            for identity, expected in plan["requiredAddonVersions"].items():
-                                if downloaded.get(identity, {}).get("version") != expected:
-                                    raise ValueError(f"Downloaded addon version mismatch for {identity}={expected}")
-                        ready = True
-                        break
-                time.sleep(0.5)
-            if not ready:
-                raise ValueError("Server did not acknowledge the requested mission before startup timeout")
-            status, summary = "completed", "Dedicated server confirmed scenario, world and exact addon set"
+            if self.settings.get("startMission"):
+                plan_hash, pid = self.launch_managed(assignment)
+                plan = {"planSha256": plan_hash}
+                status, summary = "completed", "Mission launcher confirmed server startup"
+            else:
+                deployment = self.settings["deployments"][assignment["missionId"]]
+                plan = make_plan(assignment, deployment, projects(self.settings["projects"]),
+                                 self.settings["coreAddonIds"], self.settings["serverTemplate"], self.settings["mode"])
+                run = self.directory / str(uuid.uuid4())
+                run.mkdir()
+                nonce = str(uuid.uuid4())
+                args, profile = arguments(plan, self.settings["executable"], run, nonce, self.settings.get("localBaseProject"))
+                save(run / "plan.json", plan)
+                self.stop_child()
+                self.state.update(phase="starting", run=str(run), nonce=nonce)
+                self.persist()  # Crash from this point must not trigger an automatic duplicate launch.
+                self.output = (run / "launcher.log").open("wb")
+                self.child = subprocess.Popen(args, cwd=str(Path(args[0]).parent), stdout=self.output, stderr=subprocess.STDOUT,
+                                              creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                pid = self.child.pid
+                self.state["processId"] = pid
+                self.persist()
+                deadline = time.monotonic() + self.settings.get("startupTimeoutSeconds", 180)
+                ready = False
+                while time.monotonic() < deadline:
+                    if (self.directory / "stop.txt").exists():
+                        raise ValueError("Worker shutdown requested during startup")
+                    if self.child.poll() is not None:
+                        raise ValueError(f"Server exited during startup ({self.child.returncode})")
+                    receipt_path = profile / "profile" / "GCLaunchReceipt.json"
+                    if receipt_path.exists():
+                        try:
+                            receipt = read(receipt_path)
+                        except (json.JSONDecodeError, OSError):
+                            time.sleep(0.5)  # Writer may still be closing its receipt.
+                            continue
+                        if receipt_matches(receipt, plan, nonce):
+                            if plan.get("requiredAddonVersions") and plan["mode"] == "workshop":
+                                archives = run / "workshop" / "addons"
+                                downloaded = projects(archives.glob("*/*.gproj"))
+                                for identity, expected in plan["requiredAddonVersions"].items():
+                                    if downloaded.get(identity, {}).get("version") != expected:
+                                        raise ValueError(f"Downloaded addon version mismatch for {identity}={expected}")
+                            ready = True
+                            break
+                    time.sleep(0.5)
+                if not ready:
+                    raise ValueError("Server did not acknowledge the requested mission before startup timeout")
+                status, summary = "completed", "Dedicated server confirmed scenario, world and exact addon set"
             self.state["phase"] = "serving"
         except (ValueError, OSError, KeyError, TypeError) as error:
             # Preserve an existing server when planning fails; stop only a new failed launch.

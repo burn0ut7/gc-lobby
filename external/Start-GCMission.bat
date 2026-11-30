@@ -30,6 +30,9 @@ param(
     [string]$ProfileDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [string]$AddonDownloadDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [switch]$PlanOnly,
+    [string]$WorkerDirectory,
+    [string]$DedicatedService,
+    [switch]$NativeScenario,
     [switch]$UseLegacySnapshot,
     [switch]$Local,
     [string]$LocalBaseProject,
@@ -319,7 +322,8 @@ function Read-MissionHeader([string]$path) {
     $scenario = [GcNativeBlock]::Read("$($header.FullName).meta",'MetaFileClass').Text('Name')
     $resource = Get-Resource $scenario '.conf'
     if ([IO.Path]::GetFullPath((Join-Path $owner.FullName $resource.path)) -ne $header.FullName) { throw 'Scenario .meta does not match the deployed header path' }
-    $body = [GcNativeBlock]::ReadMissionHeader($header.FullName)
+    $body = if ($NativeScenario) { [GcNativeBlock]::Read($header.FullName,'SCR_MissionHeader') }
+        else { [GcNativeBlock]::ReadMissionHeader($header.FullName) }
     Get-HeaderMetadata $body $scenario $projects[0] (Get-FileHash -LiteralPath $header.FullName).Hash
 }
 
@@ -338,7 +342,9 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $ownerName = $ownerProject.Text('ID')
     $runtime = $body.Strings('m_aRuntimeAddonIds')
     $capture = $body.Strings('m_aCapturedAddonIds')
-    if ($runtime.Count) {
+    if ($NativeScenario) {
+        $coverage = 'native mission owner and declared requirements'
+    } elseif ($runtime.Count) {
         $coverage = 'reviewed mission runtime requirements'
         $required += $runtime
     } elseif ($capture.Count) {
@@ -378,7 +384,8 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $knownWorldFile = $null
     $ownerMeta = Join-Path $missionProject.DirectoryName ($worldResource.path + '.meta')
     if (Test-Path -LiteralPath $ownerMeta) {
-        if ([GcNativeBlock]::Read($ownerMeta,'MetaFileClass').Text('Name') -ne $world) { throw 'World .meta identity mismatch' }
+        $savedWorld = Get-Resource ([GcNativeBlock]::Read($ownerMeta,'MetaFileClass').Text('Name')) '.ent'
+        if ($savedWorld.id -ne $worldResource.id -or (!$NativeScenario -and $savedWorld.path -ne $worldResource.path)) { throw 'World .meta identity mismatch' }
         $knownWorldFile = '$' + $ownerProject.Text('ID') + ':' + $worldResource.path
     }
     $metadata = [pscustomobject]@{
@@ -589,6 +596,12 @@ if (!$Local -and $metadata.ownerId -eq '62D55563549DA97C' -and
 $versionPins = Get-AddonVersionPins $metadata.requiredAddonVersions
 $required = @(@($metadata.requiredAddonIds) + @($versionPins.Keys) |
     ForEach-Object { Get-AddonGuid $_ })
+if ($WorkerDirectory) {
+    $assignment = Get-Content -LiteralPath (Join-Path $WorkerDirectory 'assignment.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($scenario -ne $assignment.scenario -or ($assignment.world -and $assignment.world -ne $world)) { throw 'Catalogue scenario or world differs from the selected header.' }
+    foreach ($id in $assignment.requiredAddonIds) { $required += Get-AddonGuid $id }
+}
+if ($NativeScenario -and (!$knownWorldFile -or !$metadata.ownerProject)) { throw 'Native scenarios require a loose header and an addon-qualified world.' }
 if (!$Config) { $Config = Join-Path $ServerDirectory 'configs\new-modpack.json' }
 if (!(Test-Path -LiteralPath $Config -PathType Leaf)) {
     throw "Server config not found: $Config. Supply the server JSON with -Config."
@@ -628,6 +641,7 @@ if ($template.game.admins -is [pscustomobject]) {
 $entries = [ordered]@{}
 foreach ($entry in $template.game.mods) {
     $id = Get-AddonGuid $entry.modId
+    if ($WorkerDirectory -and $id -notin $required) { continue }
     if ($entries.Contains($id) -or $id -in $stock) { throw "Duplicate or vanilla baseline entry $id" }
     $entries[$id] = $entry
 }
@@ -817,14 +831,50 @@ $profilePath = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Pa
 $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AddonDownloadDirectory)
 $generatedPath = Join-Path $profilePath 'gc-launch.generated.json'
 if ($generatedPath -eq $configFile) { throw 'Choose a base config distinct from the generated output' }
+$active = Join-Path $profilePath 'gc-launch.active'
+if ($WorkerDirectory) {
+    if ($DedicatedService) {
+        # ServiceName is an exact, private host setting. Validate it before handing off.
+        $service = New-Object System.ServiceProcess.ServiceController($DedicatedService)
+        $service.Refresh()
+        $null = $service.Status
+    }
+    $workerStop = Join-Path $WorkerDirectory 'stop'
+    $planTemp = Join-Path $WorkerDirectory 'plan.tmp'
+    [IO.File]::WriteAllText($planTemp, ($plan | ConvertTo-Json -Depth 15))
+    [IO.File]::Move($planTemp,(Join-Path $WorkerDirectory 'plan.json'))
+    $waiting = [Diagnostics.Stopwatch]::StartNew()
+    while (!(Test-Path -LiteralPath (Join-Path $WorkerDirectory 'start'))) {
+        if ((Test-Path -LiteralPath $workerStop) -or $waiting.Elapsed.TotalSeconds -gt 120) { throw 'Launch handoff expired' }
+        Start-Sleep -Milliseconds 200
+    }
+    if ($service -and $service.Status -ne 'Stopped') {
+        $service.Stop()
+        $service.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(45))
+    }
+    if ([IO.File]::Exists($active)) {
+        $prior = [IO.File]::ReadAllText($active)
+        if ($prior -notmatch '^Launch ([0-9a-f-]{36}), scenario ') { throw 'Unknown launcher ownership marker' }
+        $priorNonce = [guid]::Parse($Matches[1]).ToString()
+        $priorStop = Join-Path $profilePath ("gc-launch.stop." + $priorNonce)
+        [IO.File]::WriteAllText($priorStop,'')
+        $handoff = [Diagnostics.Stopwatch]::StartNew()
+        while ([IO.File]::Exists($active)) {
+            if ([IO.File]::ReadAllText($active) -ne $prior -or $handoff.Elapsed.TotalSeconds -ge 30) {
+                throw 'Previous launcher did not release its server profile. Inspect the active marker.'
+            }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+}
 $lock = [IO.File]::Open((Join-Path $profilePath 'gc-launch.lock'),'OpenOrCreate','ReadWrite','None')
 $child = $null
 $stage = $null
-$active = Join-Path $profilePath 'gc-launch.active'
 $ownsMarker = $false
 try {
     if (Test-Path -LiteralPath $active) { throw "Previous launcher exited without cleanup. Check its server and reconcile $active before restarting." }
     $nonce = [guid]::NewGuid().ToString()
+    $ownerStop = Join-Path $profilePath ("gc-launch.stop." + $nonce)
     $arguments = @('-profile',$profilePath,'-gcLaunchId',$nonce,'-maxFPS','60')
     if ($Local) {
         Write-Warning 'Local addon test uses -server and does not apply server JSON hosting settings.'
@@ -880,6 +930,22 @@ try {
             throw "$failure See $launchLog and the engine logs in $(Join-Path $profilePath 'logs')."
         }
         if ($StartupTimeoutSeconds -gt 0 -and $timer.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) { throw "Timed out waiting for startup receipt. See $profilePath." }
+        if ([IO.File]::Exists($ownerStop) -or ($WorkerDirectory -and [IO.File]::Exists($workerStop))) { return }
+        if ($NativeScenario) {
+            # A fresh engine log binds world initialization and network startup to this launch.
+            $logs = Get-ChildItem -LiteralPath (Join-Path $profilePath 'logs') -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 2
+            $ready = $false
+            foreach ($folder in $logs) {
+                $console = Join-Path $folder.FullName 'console.log'
+                if (!(Test-Path -LiteralPath $console)) { continue }
+                $lines = Get-Content -LiteralPath $console -Raw -ErrorAction SilentlyContinue
+                if ($lines -match [regex]::Escape("-gcLaunchId $nonce") -and
+                    $lines -match ("(?s)WORLD +: Entities load '" + [regex]::Escape($knownWorldFile) + "'.*?NETWORK +: Starting RPL server, listening on address .*?DEFAULT +: Entered online game state\.")) { $ready = $true; break }
+            }
+            if ($ready) { break }
+            Start-Sleep -Milliseconds 500
+            continue
+        }
         $receipt = $null
         if ([IO.File]::Exists($receiptPath)) {
             try { $receipt = [IO.File]::ReadAllText($receiptPath) | ConvertFrom-Json } catch { }
@@ -929,16 +995,21 @@ try {
         }
         Start-Sleep -Milliseconds 500
     }
-    Write-Host "Verified mounted addons for $scenario"
+    if (!$NativeScenario) { Write-Host "Verified mounted addons for $scenario" }
     foreach ($id in @($selected.Keys | Sort-Object)) { Write-Host "$id  $($selected[$id].name)" }
     Write-Output "Ready: $scenario ($($selected.Count) addons), PID $($child.Id)"
+    if ($WorkerDirectory) {
+        $readyTemp = Join-Path $WorkerDirectory 'ready.tmp'
+        [IO.File]::WriteAllText($readyTemp,(@{processId=$child.Id; scenario=$scenario} | ConvertTo-Json))
+        [IO.File]::Move($readyTemp,(Join-Path $WorkerDirectory 'ready.json'))
+    }
     if (!$StopAfterReceipt) {
-        while (!$child.WaitForExit(500)) { }
+        while (!$child.WaitForExit(500)) { if ([IO.File]::Exists($ownerStop) -or ($WorkerDirectory -and [IO.File]::Exists($workerStop))) { return } }
         if ($child.ExitCode -ne 0) { throw "Server exited with code $($child.ExitCode)" }
     }
 } finally {
     if ($child -and !$child.HasExited) { $child.Kill(); $child.WaitForExit() }
-    if ($ownsMarker) { [IO.File]::Delete($active) }
+    if ($ownsMarker) { [IO.File]::Delete($ownerStop); [IO.File]::Delete($active) }
     if ($tempConfig -and [IO.File]::Exists($tempConfig)) { [IO.File]::Delete($tempConfig) }
     if ($stage) {
         foreach ($junction in [IO.Directory]::GetDirectories($stage)) { [IO.Directory]::Delete($junction) }
