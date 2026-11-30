@@ -186,7 +186,7 @@ modded class GC_LobbyPlayerController
 			{
 				m_GC_AnnouncementAudio.Reset();
 				m_iGC_SoundedEnding = manager.GetEndingGeneration();
-				GC_AdminMessagePopupComponent.PlayNotificationSound("{5414605BC8633ADA}Sounds/UI/Samples/Campaign/UI_Campaign_Deposit_Intel.wav", 0.30);
+				GC_AdminMessagePopupComponent.PlayNotificationSound("{5414605BC8633ADA}Sounds/UI/Samples/Campaign/UI_Campaign_Deposit_Intel.wav");
 			}
 		}
 		if (m_sGC_DisplayedTitle != title)

@@ -155,7 +155,7 @@ class GC_AdminMessagePopupComponent : SCR_ScriptedWidgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static AudioHandle PlayNotificationSound(ResourceName sample = "{65D24AA0B5B47F92}Sounds/UI/Samples/Menu/UI_HUD_Notification.wav", float volume = 0.35)
+	static AudioHandle PlayNotificationSound(ResourceName sample = "{65D24AA0B5B47F92}Sounds/UI/Samples/Menu/UI_HUD_Notification.wav", float volume = 0.20)
 	{
 		AudioHandle sound = AudioSystem.PlaySound(sample);
 		if (sound != AudioHandle.Invalid)

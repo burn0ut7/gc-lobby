@@ -352,7 +352,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 				float now = GetGame().GetWorld().GetWorldTime();
 				if (now >= m_fNextReadySoundTimeMs)
 				{
-					GC_AdminMessagePopupComponent.PlayNotificationSound("{45FEB35624750192}Sounds/UI/Samples/Editor/UI_E_Take_over_AI.wav", 0.15);
+					GC_AdminMessagePopupComponent.PlayNotificationSound("{45FEB35624750192}Sounds/UI/Samples/Editor/UI_E_Take_over_AI.wav", 0.05);
 					m_fNextReadySoundTimeMs = now + 10000;
 				}
 				title.SetText("MATCH STARTS IN");

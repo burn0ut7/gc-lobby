@@ -352,7 +352,7 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 			|| (m_eLastPresentedPhase == SCR_EGameModeState.SLOTTING && phase == SCR_EGameModeState.BRIEFING))
 		{
 			if (!m_bPhaseAudioStopped && GetGameMode() == this && !ArmaReforgerLoadingAnim.IsOpen())
-				SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.SOUND_HUD_MAP_OPEN);
+				GC_AdminMessagePopupComponent.PlayNotificationSound("{B25F0C02B15CC994}Sounds/UI/Samples/Menu/UI_Map_Open.wav");
 		}
 		m_eLastPresentedPhase = phase;
 
