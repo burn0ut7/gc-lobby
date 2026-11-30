@@ -40,6 +40,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	protected Widget m_wCountdown;
 	protected TextWidget m_wCountdownTime;
 	protected bool m_bShowingReadyCountdown;
+	protected float m_fNextReadySoundTimeMs;
 	protected int m_iDisplayedSeconds = -1;
 	protected bool m_bCountdownCreationFailed;
 	protected static const ResourceName COUNTDOWN_LAYOUT = "{79C8E2442DF142AB}UI/layouts/Mission/Lobby_StagingCountdown.layout";
@@ -348,7 +349,12 @@ class GC_LobbyFreezeComponent : ScriptComponent
 			TextWidget title = TextWidget.Cast(m_wCountdown.FindAnyWidget("StagingCountdownTitle"));
 			if (readyCountdown)
 			{
-				GC_AdminMessagePopupComponent.PlayNotificationSound("{45FEB35624750192}Sounds/UI/Samples/Editor/UI_E_Take_over_AI.wav", 0.30);
+				float now = GetGame().GetWorld().GetWorldTime();
+				if (now >= m_fNextReadySoundTimeMs)
+				{
+					GC_AdminMessagePopupComponent.PlayNotificationSound("{45FEB35624750192}Sounds/UI/Samples/Editor/UI_E_Take_over_AI.wav", 0.30);
+					m_fNextReadySoundTimeMs = now + 10000;
+				}
 				title.SetText("MATCH STARTS IN");
 				Widget card = m_wCountdown.FindAnyWidget("StagingCountdownCard");
 				FrameSlot.SetAnchorMin(card, 0.5, 1);
