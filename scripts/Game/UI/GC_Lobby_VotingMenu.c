@@ -1,4 +1,4 @@
-class GC_Lobby_VotingMenu : ChimeraMenuBase
+class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 {
 	protected GC_LobbyPlayerController m_Controller;
 	protected ref GC_LobbyMenuChat m_MenuChat;

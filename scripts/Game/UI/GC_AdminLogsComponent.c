@@ -52,6 +52,12 @@ class GC_AdminLogsComponent : SCR_ScriptedWidgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void SetContextPlayer(string identity, string name)
+	{
+		m_Players.SetContextChoice(identity, name);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Bind(string name, string label)
 	{
 		SCR_ButtonTextComponent button = SCR_ButtonTextComponent.GetButtonText(name, m_wRoot);

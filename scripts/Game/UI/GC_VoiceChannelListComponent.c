@@ -290,7 +290,7 @@ class GC_VoiceChannelListComponent : SCR_ScriptedWidgetComponent
 			if (!channel)
 				continue;
 
-			array<int> members = GetChannelMembers(channel.GetChannelType(), channel.GetFaction(), channel.GetGroup(), channel.GetPersonalOwnerIdentity(), connectedPlayers);
+			array<int> members = m_LobbyManager.GetVoiceChannelMembers(channel.GetChannelType(), channel.GetFaction(), channel.GetGroup(), channel.GetPersonalOwnerIdentity(), connectedPlayers);
 			channel.SetPlayers(members, m_LobbyManager);
 		}
 
@@ -341,36 +341,6 @@ class GC_VoiceChannelListComponent : SCR_ScriptedWidgetComponent
 			return assignment.GetPersonalOwnerIdentity() == channel.GetPersonalOwnerIdentity();
 
 		return false;
-	}
-
-	protected array<int> GetChannelMembers(GC_VoiceChannelType channelType, Faction faction, SCR_AIGroup group, UUID personalOwnerIdentity, array<int> connectedPlayers)
-	{
-		array<int> members = {};
-
-		foreach (int playerId : connectedPlayers)
-		{
-			if (!GetGame().GetPlayerManager().IsPlayerConnected(playerId))
-				continue;
-
-			GC_VoiceChannelAssignment assignment = m_LobbyManager.GetPlayerVoiceAssignment(playerId);
-			GC_VoiceChannelType assignedType = GC_VoiceChannelType.GLOBAL;
-			if (assignment)
-				assignedType = assignment.GetChannelType();
-
-			if (assignedType != channelType)
-				continue;
-
-			if (channelType == GC_VoiceChannelType.GLOBAL)
-				members.Insert(playerId);
-			else if (channelType == GC_VoiceChannelType.FACTION && faction && assignment.GetFactionKey() == faction.GetFactionKey())
-				members.Insert(playerId);
-			else if (channelType == GC_VoiceChannelType.GROUP && group && assignment.GetGroupRplId() == Replication.FindItemId(group))
-				members.Insert(playerId);
-			else if (channelType == GC_VoiceChannelType.PERSONAL && assignment.GetPersonalOwnerIdentity() == personalOwnerIdentity)
-				members.Insert(playerId);
-		}
-
-		return members;
 	}
 
 	protected bool EnsureChannel(array<string> desiredKeys, GC_VoiceChannelType channelType, Faction faction = null, SCR_AIGroup group = null, UUID personalOwnerIdentity = "", int personalOwnerPlayerId = -1)

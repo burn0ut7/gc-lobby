@@ -47,14 +47,11 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			return;
 		panel.m_iTool = 3;
 		panel.m_eMessageAudience = GC_EAdminMessageAudience.SELECTED_PLAYERS;
-		panel.m_MessagePlayers.SetMultiple(false);
-		panel.m_MessagePlayers.SelectPlayer(targetId);
-		panel.m_MessagePlayers.SetMultiple(true);
 		panel.Refresh();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void Open(int targetId = -1, bool useSelectedPlayer = true)
+	static void Open(int targetId = -1, bool useSelectedPlayer = true, GC_ContextMenuContext context = null)
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		PlayerController controller = GetGame().GetPlayerController();
@@ -68,16 +65,91 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		GC_AdminToolsComponent panel = GC_AdminToolsComponent.Cast(s_wPanel.FindHandler(GC_AdminToolsComponent));
 		if (targetId <= 0 && useSelectedPlayer)
 			targetId = manager.GetAdminSelectedPlayer();
-		if (panel && panel.m_iPending < 0 && panel.m_iMessagePending < 0 && targetId > 0)
+		if (panel && panel.m_iPending < 0 && panel.m_iMessagePending < 0 && !panel.m_Moderation.IsBusy() && (context || targetId > 0))
+			panel.ApplyContextSelection(targetId, context);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ApplyContextSelection(int targetId, GC_ContextMenuContext context)
+	{
+		array<int> players = {};
+		PlayerManager roster = GetGame().GetPlayerManager();
+		Faction faction;
+		SCR_AIGroup group;
+		string identity, label;
+		bool factionTarget;
+		bool voiceRoom;
+		if (context)
 		{
-			panel.m_iTool = 0;
-			panel.m_eScope = GC_EAdminHealScope.SELECTED;
-			panel.m_Targets.SetMultiple(false);
-			panel.m_Targets.SelectPlayer(targetId);
-			panel.m_Targets.SetMultiple(true);
-			panel.m_From.SelectPlayer(targetId);
-			panel.Refresh();
+			group = context.GetGroup();
+			factionTarget = context.GetTargetType() == GC_EContextTargetType.FACTION;
+			voiceRoom = context.GetTargetType() == GC_EContextTargetType.VOICE_CHANNEL
+				|| (context.GetTargetType() == GC_EContextTargetType.GROUP && context.GetVoiceChannelType() == GC_VoiceChannelType.GROUP);
+			if (factionTarget || voiceRoom)
+				faction = m_Manager.GetRegisteredFaction(context.GetFactionKey());
+			if (context.GetTargetType() == GC_EContextTargetType.MODERATION_PLAYER)
+			{
+				identity = context.GetPlayerIdentity();
+				label = context.GetTargetLabel();
+				array<int> connected = {};
+				roster.GetPlayers(connected);
+				foreach (int candidate : connected)
+				{
+					if (!identity.IsEmpty() && m_Manager.GetPlayerVoiceIdentity(candidate) == identity)
+						targetId = candidate;
+				}
+			}
+
 		}
+		if (targetId > 0 && roster.IsPlayerConnected(targetId))
+		{
+			players.Insert(targetId);
+			faction = m_Manager.GetPlayerFaction(targetId);
+			identity = m_Manager.GetPlayerVoiceIdentity(targetId);
+			label = roster.GetPlayerName(targetId);
+		}
+		else if (voiceRoom)
+		{
+			array<int> listeners = {};
+			roster.GetPlayers(listeners);
+			players = m_Manager.GetVoiceChannelMembers(context.GetVoiceChannelType(), faction, group, context.GetVoicePersonalOwnerIdentity(), listeners);
+		}
+		else if (group && m_Manager.GetRegisteredGroups().Contains(group))
+		{
+			players.Copy(group.GetPlayerIDs());
+			faction = group.GetFaction();
+		}
+		else if (faction)
+		{
+			array<int> members = {};
+			roster.GetPlayers(members);
+			foreach (int member : members)
+			{
+				if (m_Manager.GetPlayerFaction(member) == faction)
+					players.Insert(member);
+			}
+		}
+
+		m_Targets.SetContextPlayers(players);
+		m_From.CopySelectionFrom(m_Targets);
+		m_To.CopySelectionFrom(m_Targets);
+		m_MessagePlayers.CopySelectionFrom(m_Targets);
+		m_Logs.SetContextPlayer(identity, label);
+		m_Moderation.SetContextPlayer(identity, label);
+		m_sTargetFaction = "";
+		if (faction)
+			m_sTargetFaction = faction.GetFactionKey();
+		m_eScope = GC_EAdminHealScope.SELECTED;
+		m_eMessageAudience = GC_EAdminMessageAudience.SELECTED_PLAYERS;
+		m_bTeleportFaction = factionTarget && faction;
+		if (m_bTeleportFaction)
+		{
+			m_eScope = GC_EAdminHealScope.FACTION;
+			m_eMessageAudience = GC_EAdminMessageAudience.FACTION;
+		}
+		m_bConfirmFactionTeleport = false;
+		m_iTool = 0;
+		Refresh();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -109,7 +181,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		RplComponent replication = RplComponent.Cast(entity.FindComponent(RplComponent));
 		if (!replication)
 			return;
-		Open();
+		Open(-1, false, GC_ContextMenuContext.ForEntity(entity));
 		if (!s_wPanel)
 			return;
 		GC_AdminToolsComponent panel = GC_AdminToolsComponent.Cast(s_wPanel.FindHandler(GC_AdminToolsComponent));
@@ -347,7 +419,12 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 				nextPicker = m_From;
 			else if (m_iTool == 3 || m_iTool == 11)
 				nextPicker = m_MessagePlayers;
-			nextPicker.CopySelectionFrom(previousPicker);
+			// A single-player tool cannot represent a group. Keep the group's
+			// selection when returning unless the admin chose an individual.
+			array<int> selected;
+			array<string> identities;
+			if (previousPicker != m_From || previousPicker.GetSelection(selected, identities))
+				nextPicker.CopySelectionFrom(previousPicker);
 		}
 		m_Status.SetText("");
 		Refresh();

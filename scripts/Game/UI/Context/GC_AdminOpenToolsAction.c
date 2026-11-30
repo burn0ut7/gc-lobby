@@ -48,6 +48,13 @@ class GC_AdminOpenToolsAction : GC_ContextMenuAction
 	{
 		if (!CanExecute(context))
 			return;
-		GC_AdminToolsComponent.Open(GetCurrentTarget(context), false);
+		int target = GetCurrentTarget(context);
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (target <= 0 && context.GetTargetType() == GC_EContextTargetType.ENTITY && manager.GetPlayableCharacterGroup(context.GetEntity()))
+		{
+			GC_AdminToolsComponent.ReviewMakePlayable(context.GetEntity());
+			return;
+		}
+		GC_AdminToolsComponent.Open(target, false, context);
 	}
 }

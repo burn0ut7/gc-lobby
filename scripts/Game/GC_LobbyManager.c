@@ -3911,6 +3911,36 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		m_OnVoiceAssignmentChanged.Invoke(assignment.GetPlayerId());
 	}
 
+	array<int> GetVoiceChannelMembers(GC_VoiceChannelType channelType, Faction faction, SCR_AIGroup group, UUID personalOwnerIdentity, array<int> connectedPlayers)
+	{
+		array<int> members = {};
+
+		foreach (int playerId : connectedPlayers)
+		{
+			if (!GetGame().GetPlayerManager().IsPlayerConnected(playerId))
+				continue;
+
+			GC_VoiceChannelAssignment assignment = GetPlayerVoiceAssignment(playerId);
+			GC_VoiceChannelType assignedType = GC_VoiceChannelType.GLOBAL;
+			if (assignment)
+				assignedType = assignment.GetChannelType();
+
+			if (assignedType != channelType)
+				continue;
+
+			if (channelType == GC_VoiceChannelType.GLOBAL)
+				members.Insert(playerId);
+			else if (channelType == GC_VoiceChannelType.FACTION && faction && assignment.GetFactionKey() == faction.GetFactionKey())
+				members.Insert(playerId);
+			else if (channelType == GC_VoiceChannelType.GROUP && group && assignment.GetGroupRplId() == Replication.FindItemId(group))
+				members.Insert(playerId);
+			else if (channelType == GC_VoiceChannelType.PERSONAL && assignment.GetPersonalOwnerIdentity() == personalOwnerIdentity)
+				members.Insert(playerId);
+		}
+
+		return members;
+	}
+
 	GC_VoiceChannelAssignment GetPlayerVoiceAssignment(int playerId) { return m_VoiceState.Get(playerId); }
 
 	//! Resolve transport from accepted assignments and live base-game affiliation.

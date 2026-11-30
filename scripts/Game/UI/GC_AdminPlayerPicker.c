@@ -58,6 +58,25 @@ class GC_AdminPlayerPicker : SCR_ScriptedWidgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void SetContextPlayers(array<int> players)
+	{
+		m_aSelected.Clear();
+		m_aIdentities.Clear();
+		if (m_Manager && (m_bMultiple || players.Count() == 1))
+		{
+			foreach (int playerId : players)
+			{
+				UUID identity = m_Manager.GetPlayerVoiceIdentity(playerId);
+				if (identity.IsEmpty() || !GetGame().GetPlayerManager().IsPlayerConnected(playerId))
+					continue;
+				m_aSelected.Insert(playerId);
+				m_aIdentities.Insert(identity);
+			}
+		}
+		UpdateLabel();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void SelectPlayer(int playerId, bool toggle = false)
 	{
 		if (playerId == 0 && m_bAllowAll)

@@ -1,4 +1,4 @@
-class GC_Lobby_SlottingMenu : ChimeraMenuBase
+class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 {
     protected static const ResourceName PREVIEW_MANAGER_PREFAB = "{9F18C476AB860F3B}Prefabs/World/Game/ItemPreviewManager.et";
     protected static const ResourceName GROUP_LAYOUT = "{6A25000000000001}UI/layouts/Groups/Lobby_Group.layout";
@@ -25,7 +25,6 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 	protected GC_Slot m_InspectedSlot;
 	protected GC_Slot m_PendingHoveredSlot;
 	protected bool m_bWasManipulatingPreview;
-	protected InputManager m_InputManager;
 	protected ref GC_LobbyMenuChat m_MenuChat;
 
     override void OnMenuOpen()
@@ -39,9 +38,6 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 			phaseName = GC_LobbyManager.GetPhaseName(lobbyGameMode.GetState());
 		PrintFormat("GC | Phase UI | slotting menu opened: menu=%1 state=%2", this, phaseName);
 
-		m_InputManager = GetGame().GetInputManager();
-		if (m_InputManager)
-			m_InputManager.AddActionListener("MenuBack", EActionTrigger.DOWN, OnPauseMenuRequested);
 
         m_wRoot = GetRootWidget();
 		m_SlotViewToggle = SCR_ButtonTextComponent.GetButtonText("ToggleAllSlotsButton", m_wRoot);
@@ -140,13 +136,10 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 			phaseName = GC_LobbyManager.GetPhaseName(gameMode.GetState());
 		PrintFormat("GC | Phase UI | slotting menu closed: menu=%1 state=%2", this, phaseName);
 
-		GetGame().GetCallqueue().Remove(OpenPauseMenu);
 		if (m_SlotViewToggle)
 			m_SlotViewToggle.m_OnClicked.Remove(OnSlotViewClicked);
 		m_SlotViewToggle = null;
 		m_wSlotViewToggleImage = null;
-		if (m_InputManager)
-			m_InputManager.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPauseMenuRequested);
 
 		CancelPendingGroupScrollReset();
 		GetGame().GetCallqueue().Remove(RefreshBalanceInteraction);
@@ -195,7 +188,6 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 		m_aCollapsedGroups.Clear();
         m_wGroups = null;
 		m_wGroupScroll = null;
-		m_InputManager = null;
 		m_SelectedFactionKey = string.Empty;
 
 		if (m_MenuChat)
@@ -210,27 +202,6 @@ class GC_Lobby_SlottingMenu : ChimeraMenuBase
 		PlayerController controller = GetGame().GetPlayerController();
 		if (controller && controller.GetPlayerId() == playerId)
 			RefreshBalanceInteraction();
-	}
-
-	protected void OnPauseMenuRequested()
-	{
-		if (!IsFocused())
-			return;
-		if (m_InventoryDetail && m_InventoryDetail.IsOpen())
-		{
-			m_InventoryDetail.Close();
-			return;
-		}
-
-		// Defer opening until the MenuBack input event has finished. Opening it
-		// immediately would let the same Escape press close the new pause menu.
-		GetGame().GetCallqueue().Remove(OpenPauseMenu);
-		GetGame().GetCallqueue().CallLater(OpenPauseMenu, 0);
-	}
-
-	protected void OpenPauseMenu()
-	{
-		ArmaReforgerScripted.OpenPauseMenu(false, true);
 	}
 
     protected void InitializeFactionList()

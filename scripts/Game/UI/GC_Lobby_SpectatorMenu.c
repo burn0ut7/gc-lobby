@@ -88,7 +88,6 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 		m_InputManager = GetGame().GetInputManager();
 		if (m_InputManager)
 		{
-			m_InputManager.AddActionListener(UIConstants.MENU_ACTION_BACK, EActionTrigger.DOWN, OnPauseMenuRequested);
 			m_InputManager.AddActionListener("GC_ToggleSpectatorInterface", EActionTrigger.DOWN, OnToggleSpectatorInterface);
 			m_InputManager.AddActionListener("GC_ToggleSpectatorProjectileTracers", EActionTrigger.DOWN, OnToggleProjectileTracers);
 			m_InputManager.AddActionListener("GC_ToggleSpectatorKilledFrom", EActionTrigger.DOWN, OnToggleKilledFrom);
@@ -215,6 +214,7 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 	override void OnMenuFocusGained()
 	{
 		super.OnMenuFocusGained();
+		GetGame().GetInputManager().AddActionListener(UIConstants.MENU_ACTION_BACK, EActionTrigger.DOWN, OnPauseMenuRequested);
 		GC_LobbyPlayerController playerController = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 		SetInterfaceVisible(!playerController || playerController.IsSpectatorInterfaceVisible());
 		if (playerController)
@@ -229,6 +229,8 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 		if (m_EventLog)
 			m_EventLog.SetActive(false);
 		GetGame().GetCallqueue().Remove(OpenNativeChat);
+		GetGame().GetInputManager().RemoveActionListener(UIConstants.MENU_ACTION_BACK, EActionTrigger.DOWN, OnPauseMenuRequested);
+		GetGame().GetCallqueue().Remove(OpenPauseMenu);
 		super.OnMenuFocusLost();
 		if (m_ChatPanel && m_ChatPanel.IsOpen())
 			SCR_ChatPanelManager.GetInstance().CloseChatPanel(m_ChatPanel);
@@ -296,7 +298,6 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 		}
 		if (m_InputManager)
 		{
-			m_InputManager.RemoveActionListener(UIConstants.MENU_ACTION_BACK, EActionTrigger.DOWN, OnPauseMenuRequested);
 			m_InputManager.RemoveActionListener("GC_ToggleSpectatorInterface", EActionTrigger.DOWN, OnToggleSpectatorInterface);
 			m_InputManager.RemoveActionListener("GC_ToggleSpectatorProjectileTracers", EActionTrigger.DOWN, OnToggleProjectileTracers);
 			m_InputManager.RemoveActionListener("GC_ToggleSpectatorKilledFrom", EActionTrigger.DOWN, OnToggleKilledFrom);
@@ -828,6 +829,8 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 
 	protected void OnPauseMenuRequested()
 	{
+		if (!IsFocused())
+			return;
 		HideOptionTooltip();
 		GetGame().GetCallqueue().Remove(OpenPauseMenu);
 		GetGame().GetCallqueue().CallLater(OpenPauseMenu, 0);

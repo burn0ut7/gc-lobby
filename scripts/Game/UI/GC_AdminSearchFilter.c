@@ -56,6 +56,15 @@ class GC_AdminSearchFilter : SCR_ComboBoxComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void SetContextChoice(string value, string label)
+	{
+		m_bChosen = !value.IsEmpty();
+		m_sValue = value;
+		m_iSelectedItem = m_aValues.Find(value);
+		SetInputText(label);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	string GetFilterValue()
 	{
 		if (m_bChosen)

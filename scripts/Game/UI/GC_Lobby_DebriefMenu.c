@@ -7,7 +7,7 @@ class GC_DebriefPlayerRow
 	ref array<string> m_aValues = {};
 }
 
-class GC_Lobby_DebriefMenu : ChimeraMenuBase
+class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 {
 	protected GC_LobbyPlayerController m_Controller;
 	protected ref GC_LobbyMenuChat m_MenuChat;
@@ -58,7 +58,7 @@ class GC_Lobby_DebriefMenu : ChimeraMenuBase
 		AddSelection("Your stats", "");
 		AddSelection("Other players", "players");
 		AddSelection("Activity log", "activity");
-		Bind("DebriefBack", "Back (Esc)");
+		Bind("DebriefBack", "Back");
 		Bind("PlayerActivity", "View activity");
 		Bind("ActivityNewer", "Newer");
 		Bind("ActivityOlder", "Older");
@@ -80,7 +80,6 @@ class GC_Lobby_DebriefMenu : ChimeraMenuBase
 		m_EventFilter.SetChoices({"All events", "Kills", "Deaths", "Damage received", "Damage dealt"}, {"", "1", "2", "3", "4"}, {"", "", "", "", ""});
 		EditBoxWidget.Cast(m_EventFilter.GetRootWidget().FindAnyWidget("FilterInput")).SetPlaceholderText("All events");
 		m_EventFilter.m_OnFilterChanged.Insert(OnEventFilter);
-		GetGame().GetInputManager().AddActionListener("MenuBack", EActionTrigger.DOWN, OnBack);
 		if (m_Controller)
 			m_Controller.m_GC_OnReportPage.Insert(OnPage);
 		ShowOverview();
@@ -767,7 +766,6 @@ class GC_Lobby_DebriefMenu : ChimeraMenuBase
 		foreach (SCR_ButtonBaseComponent selection, string key : m_mSelections)
 			selection.m_OnClicked.Remove(OnSelection);
 		ClearRows();
-		GetGame().GetInputManager().RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnBack);
 		GetGame().GetCallqueue().Remove(Close);
 		GetGame().GetCallqueue().Remove(Refresh);
 		GetGame().GetCallqueue().Remove(ResizeAmmo);
