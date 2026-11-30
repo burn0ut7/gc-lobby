@@ -38,7 +38,7 @@ class GC_CountdownAudio
 		int second = Math.Ceil(remaining);
 		if (second == m_iLastSecond)
 			return;
-		if (second >= 2 && second <= 4)
+		if (second >= 1 && second <= 3)
 			Play(TICK);
 		else if (second == 0 && m_iLastSecond > 0)
 			Play(END);
