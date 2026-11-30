@@ -5,6 +5,7 @@ You are operating in the context of a wider project called Reforger MCP / Script
 Game-mode phases: lobby/role selection → briefing → match → after-action report. Keep transitions explicit.
 
 Use `$reforger` for game research, coding, UI and MCP testing workflows. See [release structure](README.md). Keep development tools, test addons and evidence outside this addon.
+Call Reforger MCP tools directly through Codex. If the tools are missing, repair or refresh the MCP registration before testing. Do not send Workbench commands through Python or shell wrappers.
 
 ## Ownership
 
