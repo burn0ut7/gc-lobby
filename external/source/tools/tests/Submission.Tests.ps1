@@ -10,7 +10,7 @@ $null=Git $upstream @('config','user.name','Fixture')
 $null=Git $upstream @('config','user.email','fixture@example.invalid')
 $worldPath='worlds/Example.ent';$headerPath='Missions/Example.conf'
 $null=New-Item -ItemType Directory -Path "$upstream/worlds/Example_Layers","$upstream/Missions" -Force
-[IO.File]::WriteAllText("$upstream/addon.gproj",('GameProject {'+[Environment]::NewLine+' GUID "62D55563549DA97B"'+[Environment]::NewLine+'}'))
+[IO.File]::WriteAllText("$upstream/addon.gproj",('GameProject {'+[Environment]::NewLine+' GUID "62D55563549DA97C"'+[Environment]::NewLine+'}'))
 [IO.File]::WriteAllText("$upstream/$worldPath",'base world')
 [IO.File]::WriteAllText("$upstream/$worldPath.meta",'MetaFileClass {'+"`n"+' Name "{ABCD123456789012}worlds/Example.ent"'+"`n"+'}')
 [IO.File]::WriteAllText("$upstream/$headerPath",'GC_MissionHeader {'+"`n"+' World "{ABCD123456789012}worlds/Example.ent"'+"`n"+' m_sName "COOP Alpha"'+"`n"+'}')
@@ -26,7 +26,7 @@ $null=Git $author @('config','user.email','author@example.invalid')
 $repo='Global-Conflicts-ArmA/gc-reforger-missions'
 $null=Git $author @('config',"url.$upstream.insteadOf","https://github.com/$repo.git")
 $null=Git $author @('config',"url.$forkPath.insteadOf",'https://tester@github.com/tester/gc-reforger-missions.git')
-$addons=@(@{Name='GC Missions';Key='GlobalConflictsMissions';Project="$author/addon.gproj";Guid='62D55563549DA97B';Repo=$repo})
+$addons=@(@{Name='GC Missions';Key='GlobalConflictsMissions';Project="$author/addon.gproj";Guid='62D55563549DA97C';Repo=$repo})
 $script:forkReady=$false;$script:created=0;$script:patched=0;$script:pr=$null;$script:cancel=$false;$script:choice='mine';$script:conflicts=0;$script:reviewMutation=$null
 function Get-SubmissionAuth {@{}}
 function Get-GcGitHubStatus { @{Connected=$true} }

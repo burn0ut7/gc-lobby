@@ -6,7 +6,7 @@ $script:repos=@{};$addons=@()
 foreach($kind in @('units','missions')) {
     $repo="Global-Conflicts-ArmA/gc-reforger-$kind"
     $shared=Join-Path $fixture "$kind-shared";$author=Join-Path $fixture "$kind-author";$fork=Join-Path $fixture "$kind-fork.git"
-    $guid=if($kind -eq 'units'){'6156F2F771D5D73E'}else{'62D55563549DA97B'}
+    $guid=if($kind -eq 'units'){'6156F2F771D5D73E'}else{'62D55563549DA97C'}
     $null=New-Item -ItemType Directory $shared -Force
     $null=Git $shared @('init','-q','-b','dev')
     $null=Git $shared @('config','user.name','Fixture');$null=Git $shared @('config','user.email','fixture@example.invalid')

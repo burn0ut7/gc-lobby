@@ -191,7 +191,7 @@ function Get-GcAddons($Lobby2,$GlobalConflictsCore,$GlobalConflictsUnits,$Global
         @{Name='GC Lobby'; Key='Lobby2'; Project=$Lobby2; Guid='6A115D5DFF7ED870'; Repo='burn0ut7/gc-lobby'}
         @{Name='GC Core Dev'; Key='GlobalConflictsCore'; Project=$GlobalConflictsCore; Guid='623555110E2B2CA1'; Repo='Global-Conflicts-ArmA/gc-reforger-core'}
         @{Name='GC Units Dev'; Key='GlobalConflictsUnits'; Project=$GlobalConflictsUnits; Guid='6156F2F771D5D73E'; Repo='Global-Conflicts-ArmA/gc-reforger-units'}
-        @{Name='GC Missions Dev'; Key='GlobalConflictsMissions'; Project=$GlobalConflictsMissions; Guid='62D55563549DA97B'; Repo='Global-Conflicts-ArmA/gc-reforger-missions'}
+        @{Name='GC Missions Dev'; Key='GlobalConflictsMissions'; Project=$GlobalConflictsMissions; Guid='62D55563549DA97C'; Repo='Global-Conflicts-ArmA/gc-reforger-missions'}
         @{Name='GC Workshop Dev'; Key='GlobalConflictsWorkshop'; Project=$GlobalConflictsWorkshop; Guid='6B8E05204D634FA9'; Repo='burn0ut7/gc-reforger-workshop'}
     )
     # Workbench only resolves mounts loaded in the current project. Source checkouts

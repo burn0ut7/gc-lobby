@@ -24,7 +24,9 @@ try {
         Set-Content -LiteralPath (Join-Path $upstream 'addon.gproj') -Value ' GUID "RELEASE-NOT-DEV"'
         $null = Git $upstream @('add','.'); $null = Git $upstream @('commit','-qm','Release')
         $null = Git $upstream @('switch','-qc','dev')
-        Set-Content -LiteralPath (Join-Path $upstream 'addon.gproj') -Value (' GUID "' + $addon.Guid + '"')
+        # Pin the published Missions Dev identity independently of updater metadata.
+        $fixtureGuid = if ($addon.Key -eq 'GlobalConflictsMissions') { '62D55563549DA97C' } else { $addon.Guid }
+        Set-Content -LiteralPath (Join-Path $upstream 'addon.gproj') -Value (' GUID "' + $fixtureGuid + '"')
         $null = Git $upstream @('add','.'); $null = Git $upstream @('commit','-qm','Development')
         if ($addon.Key -eq 'GlobalConflictsMissions') {
             # Populate the tree without depending on PowerShell's own path limits.
