@@ -132,7 +132,7 @@ ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.la
     TextWidgetClass {
      Name "EndingHelp"
      Slot FrameWidgetSlot { Anchor 0 0 .65 .72 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
-     Text "Set time replaces the remaining minutes. Extend adds minutes. Cancel ending keeps the mission running. End now opens the debrief."
+     Text "Set time replaces the remaining seconds. Extend adds seconds. Cancel ending keeps the mission running. End now opens the debrief."
      "Font Size" 22 Wrap 1 "Ignore Cursor" 1
     }
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
@@ -196,10 +196,10 @@ ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.la
      }
     }
     TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" {
-     Name "NoticeMinutesLabel" Slot FrameWidgetSlot {
+     Name "NoticeSecondsLabel" Slot FrameWidgetSlot {
       Anchor .7 0 .98 .065 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0
      }
-     Text "Minutes" Wrap 1 "Ignore Cursor" 1
+     Text "Seconds" Wrap 1 "Ignore Cursor" 1
     }
     FrameWidgetClass {
      Slot FrameWidgetSlot {
@@ -213,7 +213,7 @@ ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.la
        Color 0.02 0.02 0.02 0.45 style full "Ignore Cursor" 1
       }
       EditBoxWidgetClass : "{E341A258BC700001}UI/layouts/Admin/Lobby_AdminEditBox.layout" {
-       Name "NoticeMinutes" Slot FrameWidgetSlot {
+       Name "NoticeSeconds" Slot FrameWidgetSlot {
         Anchor 0 0 1 1 OffsetLeft 12 OffsetTop 6 OffsetRight 12 OffsetBottom 6
        }
        }

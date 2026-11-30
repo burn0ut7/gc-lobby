@@ -41,7 +41,7 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 		Bind("NoticeExtend", "Extend");
 		Bind("NoticeForce", "End now");
 		EditBoxWidget.Cast(w.FindAnyWidget("NoticeTitle")).SetText("HOLD");
-		EditBoxWidget.Cast(w.FindAnyWidget("NoticeMinutes")).SetText("5");
+		EditBoxWidget.Cast(w.FindAnyWidget("NoticeSeconds")).SetText("300");
 		m_Type = SCR_ComboBoxComponent.Cast(w.FindAnyWidget("BoundaryType").FindHandler(SCR_ComboBoxComponent));
 		array<string> types = {"All boundaries", "AO limits", "Setup timers"};
 		foreach (string type : types)
@@ -156,7 +156,7 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 				json.ReadValue("ending", m_bMissionEnding);
 				json.ReadValue("endingRevision", m_iEndingRevision);
 				if (m_bMissionEnding && !wasEnding)
-					EditBoxWidget.Cast(m_wRoot.FindAnyWidget("NoticeMinutes")).SetText("2");
+					EditBoxWidget.Cast(m_wRoot.FindAnyWidget("NoticeSeconds")).SetText("120");
 			}
 		}
 		else
@@ -185,13 +185,23 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 		}
 		if (m_iPending >= 0)
 			return;
+		int noticeSeconds;
+		if (name == "NoticeStart" || name == "NoticeExtend")
+		{
+			noticeSeconds = ParseDuration(EditBoxWidget.Cast(m_wRoot.FindAnyWidget("NoticeSeconds")).GetText());
+			if (noticeSeconds < 1)
+			{
+				SetStatus("Enter a duration from 1 to 3600 seconds.");
+				return;
+			}
+		}
 		string key;
 		if (m_mActions.Find(button, key))
 		{
 			if (name == "ZoneExtend")
 			{
 				Widget row = m_mRows.Get(key);
-				int seconds = ParseExtension(EditBoxWidget.Cast(row.FindAnyWidget("ZoneTime")).GetText());
+				int seconds = ParseDuration(EditBoxWidget.Cast(row.FindAnyWidget("ZoneTime")).GetText());
 				if (seconds < 1)
 				{
 					SetStatus("Enter seconds or m:ss, from 1 second to 60 minutes (for example 30 or 2:00).");
@@ -233,8 +243,7 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 				endingAction = "ending-extend";
 			else if (name == "NoticeForce")
 				endingAction = "ending-force";
-			float endingMinutes = EditBoxWidget.Cast(m_wRoot.FindAnyWidget("NoticeMinutes")).GetText().ToFloat();
-			Request(endingAction, m_iEndingRevision.ToString(), "", Math.Round(endingMinutes * 60));
+			Request(endingAction, m_iEndingRevision.ToString(), "", noticeSeconds);
 		}
 		else if (name == "NoticeStop")
 			Request("announce-stop");
@@ -246,8 +255,7 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 				return;
 			}
 			string title = EditBoxWidget.Cast(m_wRoot.FindAnyWidget("NoticeTitle")).GetText();
-			float minutes = EditBoxWidget.Cast(m_wRoot.FindAnyWidget("NoticeMinutes")).GetText().ToFloat();
-			Request("announce-start", "", title, Math.Round(minutes * 60));
+			Request("announce-start", "", title, noticeSeconds);
 		}
 	}
 
@@ -263,7 +271,7 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Accept whole seconds or minutes:seconds without silently truncating malformed input.
-	protected int ParseExtension(string value)
+	protected int ParseDuration(string value)
 	{
 		value.TrimInPlace();
 		if (value.IsEmpty() || value.Length() > 7)
@@ -357,7 +365,10 @@ class GC_AdminBoundariesComponent : SCR_ScriptedWidgetComponent
 				RebuildFactions();
 			string current;
 			if (m_fAnnouncementRemaining > 0)
-				current = m_sAnnouncement + " — " + Math.Ceil(m_fAnnouncementRemaining).ToString() + "s\nFactions: " + m_sAnnouncementFactions;
+			{
+				int remaining = Math.Ceil(m_fAnnouncementRemaining);
+				current = string.Format("%1 — %2:%3\nFactions: %4", m_sAnnouncement, remaining / 60, (remaining % 60).ToString(2), m_sAnnouncementFactions);
+			}
 			TextWidget notice = TextWidget.Cast(m_wRoot.FindAnyWidget("NoticeCurrent"));
 			notice.SetText(current);
 			m_ZoneAudio.Clear();
