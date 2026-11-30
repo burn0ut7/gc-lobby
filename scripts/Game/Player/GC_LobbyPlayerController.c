@@ -516,6 +516,24 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void SendAdminHealFeedback(string outcome)
+	{
+		if (!Replication.IsServer() || !GC_LobbyManager.GetManager() || !SCR_Global.IsAdmin(GetPlayerId()))
+			return;
+		if (GetGame().GetPlayerController() == this)
+			RpcDo_AdminHealFeedback(outcome);
+		else
+			Rpc(RpcDo_AdminHealFeedback, outcome);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RpcDo_AdminHealFeedback(string outcome)
+	{
+		if (GetGame().GetPlayerController() == this && SCR_Global.IsAdmin(GetPlayerId()))
+			ShowLocalFrameworkMessage("Heal", outcome, false, GC_EAdminMessageAudience.ADMINS, "{9024DF178E293C91}Sounds/UI/Samples/Editor/UI_E_Heal.wav");
+	}
+
+	//------------------------------------------------------------------------------------------------
 	int NextAdminMessageRequestId()
 	{
 		m_iAdminMessageRequestId++;
@@ -624,7 +642,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 	//------------------------------------------------------------------------------------------------
 	//! Present feedback on this client without sending an admin request or broadcasting an RPC.
-	static void ShowLocalFrameworkMessage(string title, string message, bool warning = false, GC_EAdminMessageAudience audience = GC_EAdminMessageAudience.SELECTED_PLAYERS)
+	static void ShowLocalFrameworkMessage(string title, string message, bool warning = false, GC_EAdminMessageAudience audience = GC_EAdminMessageAudience.SELECTED_PLAYERS, ResourceName popupSound = "")
 	{
 		GC_LobbyPlayerController local = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 		if (!local || !GC_LobbyManager.GetManager())
@@ -632,6 +650,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 		GC_AdminMessage entry = new GC_AdminMessage();
 		entry.m_sTitle = WidgetManager.Translate(title);
+		entry.m_PopupSound = popupSound;
 		entry.m_sText = WidgetManager.Translate(message);
 		entry.m_sSenderName = "Framework";
 		entry.m_bPreserveLineBreaks = true;
@@ -1175,7 +1194,14 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		if (manager)
-			Rpc(RpcDo_AdminActionResult, manager.ExecuteAdminSlotAction(GetPlayerId(), slotId, expectedClaim, action), requestId);
+		{
+			GC_Slot slot = manager.GetSlot(slotId);
+			bool healing = action == GC_EAdminSlotAction.HEAL_OR_RESPAWN && slot && !slot.IsKIA();
+			string outcome = manager.ExecuteAdminSlotAction(GetPlayerId(), slotId, expectedClaim, action);
+			Rpc(RpcDo_AdminActionResult, outcome, requestId);
+			if (healing && outcome == "applied")
+				SendAdminHealFeedback("Character healed.");
+		}
 		else
 			GC_AdminActionLogger.Log(GetPlayerId(), "slot-action", slotId.ToString(), "rejected-inactive-mode");
 	}

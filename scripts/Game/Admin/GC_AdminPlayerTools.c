@@ -168,6 +168,9 @@ modded class GC_LobbyManager
 			outcome = string.Format("Within %1m: %2 %3", radiusMeters, outcome, vehicleOutcome);
 		}
 		GC_AdminActionLogger.Log(requesterId, "heal", context, outcome);
+		GC_LobbyPlayerController requester = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(requesterId));
+		if (requester)
+			requester.SendAdminHealFeedback(outcome);
 		return outcome;
 	}
 

@@ -143,7 +143,9 @@ class GC_AdminMessagePopupComponent : SCR_ScriptedWidgetComponent
 	protected void BeginDisplay()
 	{
 		AnimateWidget.Opacity(m_wRoot, 1, 4);
-		if (m_Message.m_bWarning)
+		if (!m_Message.m_PopupSound.IsEmpty())
+			m_Sound = AudioSystem.PlaySound(m_Message.m_PopupSound);
+		else if (m_Message.m_bWarning)
 			m_Sound = AudioSystem.PlaySound("{4819D5A581AF66BB}Sounds/UI/Samples/Editor/UI_E_Notification_Warning.wav");
 		else
 			m_Sound = AudioSystem.PlaySound("{06C02AFB2CA882EB}Sounds/UI/Samples/Menu/UI_Task_Created.wav");

@@ -6,6 +6,7 @@ class GC_AdminMessage
 	string m_sSenderName;
 	string m_sText;
 	string m_sTitle;
+	ResourceName m_PopupSound;
 	bool m_bPreserveLineBreaks;
 	bool m_bWarning;
 	bool m_bMission;
