@@ -491,19 +491,19 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		FrameSlot.SetAnchorMax(m_Apply.GetRootWidget(), 0.98, 0.965);
 		float offset;
 		if (clothing)
-			offset = 0.1;
+			offset = 0.07;
 		Widget scope = m_wRoot.FindAnyWidget("HealScope");
-		FrameSlot.SetAnchorMin(scope, 0.24, 0.18 + offset);
-		FrameSlot.SetAnchorMax(scope, 0.94, 0.275 + offset);
+		FrameSlot.SetAnchorMin(scope, 0.24, 0.10 + offset);
+		FrameSlot.SetAnchorMax(scope, 0.94, 0.15 + offset);
 		Widget radius = m_wRoot.FindAnyWidget("HealRadius");
-		FrameSlot.SetAnchorMin(radius, 0.24, 0.31 + offset);
-		FrameSlot.SetAnchorMax(radius, 0.8, 0.46 + offset);
+		FrameSlot.SetAnchorMin(radius, 0.24, 0.17 + offset);
+		FrameSlot.SetAnchorMax(radius, 0.8, 0.32 + offset);
 		Widget label = m_wRoot.FindAnyWidget("HealSelectionLabel");
-		FrameSlot.SetAnchorMin(label, 0.24, 0.31 + offset);
-		FrameSlot.SetAnchorMax(label, 0.8, 0.35 + offset);
+		FrameSlot.SetAnchorMin(label, 0.24, 0.17 + offset);
+		FrameSlot.SetAnchorMax(label, 0.8, 0.21 + offset);
 		Widget players = m_wRoot.FindAnyWidget("HealPlayers");
-		FrameSlot.SetAnchorMin(players, 0.24, 0.355 + offset);
-		FrameSlot.SetAnchorMax(players, 0.8, 0.43 + offset);
+		FrameSlot.SetAnchorMin(players, 0.24, 0.215 + offset);
+		FrameSlot.SetAnchorMax(players, 0.8, 0.29 + offset);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -554,8 +554,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		SCR_ButtonTextComponent.GetButtonText("ToolEndMatch", m_wRoot).SetToggled(ending, false, false);
 		m_wRoot.FindAnyWidget("BoundariesSelectedBar").SetVisible(boundaries);
 		m_Boundaries.SetActive(boundaries);
-		m_wRoot.FindAnyWidget("ToolDescription").SetVisible(!boundaries);
-		m_wRoot.FindAnyWidget("ContextDivider").SetVisible(!boundaries);
 		SCR_ButtonTextComponent.GetButtonText("ToolBoundaries", m_wRoot).SetToggled(boundaries, false, false);
 		bool mapPlans = m_iTool == 6;
 		m_MapPlans.SetActive(mapPlans);
@@ -568,7 +566,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		m_wRoot.FindAnyWidget("ModerationSelectedBar").SetVisible(moderation);
 		m_wRoot.FindAnyWidget("ModerationFields").SetVisible(moderation);
 		m_wRoot.FindAnyWidget("ToolApply").SetVisible(!missions && !ending && !gearHome && !moderation && !reservations && !mapPlans && !boundaries && !logs && !serverStatus);
-		m_wRoot.FindAnyWidget("ToolSummary").SetVisible(!moderation && !reservations && !mapPlans && !boundaries && !logs && !serverStatus);
 		m_wRoot.FindAnyWidget("ToolStatus").SetVisible(!missions && !ending && !moderation && !reservations && !mapPlans && !boundaries && !logs && !serverStatus);
 		bool factionTarget = (playerScope && m_eScope == GC_EAdminHealScope.FACTION) || (teleport && m_eTeleportScope == GC_EAdminHealScope.FACTION);
 		bool selectedMessage = warn || (message && m_eMessageAudience == GC_EAdminMessageAudience.SELECTED_PLAYERS);
@@ -585,15 +582,12 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		Widget factionScroll = m_wRoot.FindAnyWidget("MessageFactionScroll");
 		factionScroll.SetVisible(factionTarget || (message && m_eMessageAudience == GC_EAdminMessageAudience.FACTION));
 		float listHeight = FACTION_ROW_HEIGHT * Math.Min(m_mFactionButtons.Count(), MAX_VISIBLE_FACTIONS);
-		float listTop = 0.36;
+		float listTop = 0.17;
 		float topOffset;
-		if (teleport)
-			listTop = 0.30;
-		else if (clothing)
-			listTop = 0.46;
+		if (clothing)
+			listTop = 0.24;
 		else if (message)
 		{
-			listTop = 0.26;
 			topOffset = 100; // MessageAudienceGroup height plus bottom padding.
 			SizeLayoutWidget.Cast(m_wRoot.FindAnyWidget("MessageFactionSpace")).SetHeightOverride(listHeight);
 		}
@@ -610,7 +604,7 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			float destinationAnchor;
 			if (m_eTeleportScope == GC_EAdminHealScope.NEARBY)
 			{
-				destinationAnchor = 0.36; // Below the radius slider inside TeleportFields.
+				destinationAnchor = 0.25; // Below the radius slider inside TeleportFields.
 				destinationTop = 8;
 			}
 			array<string> destinationFields = {"ToLabel", "ToPlayer"};
@@ -637,7 +631,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		m_wRoot.FindAnyWidget("TeleportSelectedBar").SetVisible(teleport);
 		m_wRoot.FindAnyWidget("TeleportFields").SetVisible(teleport);
 		string title = "Make playable";
-		string description = "Create a playable slot from this character. Its group and position are retained; its AI will be disabled.";
 		string action = "Make playable";
 		string summary;
 		bool enabled = m_iPending < 0 && m_iMessagePending < 0;
@@ -652,13 +645,10 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		if (playerScope)
 		{
 			title = "Heal";
-			description = "Heals living players; respawns the dead.";
 			action = "Heal everyone";
-			summary = "Heal all connected players. Dead players respawn in their claimed slots.";
 			if (m_eScope == GC_EAdminHealScope.NEARBY)
 			{
 				action = string.Format("Heal within %1m", m_iHealRadius);
-				summary = string.Format("Players and vehicles within %1m of you. Dead players respawn; wrecks are skipped.", m_iHealRadius);
 			}
 			else if (m_eScope == GC_EAdminHealScope.SELECTED)
 			{
@@ -667,26 +657,17 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 				action = string.Format("Heal %1 players", players.Count());
 				if (players.Count() == 1)
 					action = "Heal player";
-				summary = string.Format("%1 players selected.", players.Count());
-				if (players.Count() == 1)
-					summary = "1 player selected.";
 			}
 			else if (m_eScope == GC_EAdminHealScope.FACTION)
 			{
 				action = "Heal faction";
-				summary = string.Format("All connected players in %1 when applied, including distant players.", GetSelectedFactionName());
 				enabled = enabled && !m_sTargetFaction.IsEmpty();
 			}
 		}
 		if (freeze)
 		{
 			title = "Freeze";
-			description = "Holds players and their driven vehicles.";
 			action = "Freeze players";
-			if (m_eScope == GC_EAdminHealScope.EVERYONE)
-				summary = "All connected players.";
-			else if (m_eScope == GC_EAdminHealScope.NEARBY)
-				summary = string.Format("Players within %1m of you when applied.", m_iHealRadius);
 			SCR_ButtonTextComponent unfreeze = SCR_ButtonTextComponent.GetButtonText("ToolUnfreeze", m_wRoot);
 			unfreeze.SetText("Unfreeze players");
 			unfreeze.SetEnabled(enabled);
@@ -694,7 +675,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		if (gear)
 		{
 			title = "Gear";
-			description = "";
 			summary = "";
 			if (clothing)
 			{
@@ -706,14 +686,12 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		if (teleport)
 		{
 			title = "Teleport";
-			description = "";
 			array<int> destinations;
 			array<string> destinationIdentities;
 			bool fromSelected = m_From.GetSelection(players, identities);
 			bool toSelected = m_To.GetSelection(destinations, destinationIdentities);
 			if (m_eTeleportScope != GC_EAdminHealScope.SELECTED)
 			{
-				description = "Dead and seated players are skipped.";
 				enabled = enabled && toSelected;
 				string audience = "all players";
 				if (m_eTeleportScope == GC_EAdminHealScope.FACTION)
@@ -723,8 +701,8 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 				}
 				else if (m_eTeleportScope == GC_EAdminHealScope.NEARBY)
 					audience = string.Format("players within %1 m of you", m_iHealRadius);
-				if (toSelected)
-					summary = string.Format("Move %1 to %2.", audience, GetGame().GetPlayerManager().GetPlayerName(destinations[0]));
+				if (m_bConfirmGroupTeleport && toSelected)
+					summary = string.Format("%1 -> %2", audience, GetGame().GetPlayerManager().GetPlayerName(destinations[0]));
 				action = "Review teleport";
 				if (m_bConfirmGroupTeleport)
 					action = "Confirm teleport";
@@ -743,7 +721,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		if (message)
 		{
 			title = "Message";
-			description = "";
 			action = "Send message";
 			string text = m_MessageText.GetText();
 			text.TrimInPlace();
@@ -773,7 +750,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			enabled = enabled && m_MessagePlayers.GetSelection(players, identities) && players.Count() == 1;
 			title = "Message";
 			action = "Send warning";
-			description = "";
 			string reason = m_MessageText.GetText();
 			reason.TrimInPlace();
 			enabled = enabled && !reason.IsEmpty() && reason.Length() <= 256 && !reason.Contains("\n")
@@ -784,45 +760,21 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 				summary = string.Empty;
 		}
 		if (moderation)
-		{
 			title = "Kick / Ban";
-			description = "";
-		}
 		if (reservations)
-		{
 			title = "Slot reservations";
-			description = "";
-		}
 		if (boundaries)
-		{
 			title = "Boundaries";
-			description = string.Empty;
-		}
 		if (mapPlans)
-		{
 			title = "Markers";
-			description = string.Empty;
-		}
 		if (logs)
-		{
 			title = "Logs";
-			description = "Current mission";
-		}
 		if (serverStatus)
-		{
 			title = "Status";
-			description = "";
-		}
 		if (ending || missions)
-		{
 			title = "Missions";
-			description = "";
-		}
 		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolTitle")).SetText(title);
-		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolDescription")).SetText(description);
-		m_wRoot.FindAnyWidget("ToolDescription").SetVisible(!description.IsEmpty());
-		m_wRoot.FindAnyWidget("ToolSummary").SetVisible(warn || (teleport && m_eTeleportScope != GC_EAdminHealScope.SELECTED)
-			|| (playerScope && m_eScope != GC_EAdminHealScope.SELECTED));
+		m_wRoot.FindAnyWidget("ToolSummary").SetVisible(!summary.IsEmpty() && (warn || (teleport && m_bConfirmGroupTeleport)));
 		TextWidget.Cast(m_wRoot.FindAnyWidget("ToolSummary")).SetText(summary);
 		m_Apply.SetText(action);
 		string actionIcon = "check";
@@ -901,7 +853,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			if (m_eTeleportScope != GC_EAdminHealScope.SELECTED && !m_bConfirmGroupTeleport)
 			{
 				m_bConfirmGroupTeleport = true;
-				m_Status.SetText("Review the players and destination, then confirm to move these players.");
 				Refresh();
 				return;
 			}

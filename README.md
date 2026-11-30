@@ -12,6 +12,25 @@ ID/mount is `GlobalConflictsLobbyDev`; its addon GUID remains `6A115D5DFF7ED870`
 Existing resource GUIDs, profile paths, database schema, `Lobby2` tool argument
 keys and the `LOBBY2` compatibility define retain their existing contracts.
 
+## Admin Tools layout
+
+All pages in the Admin Tools menu share the title, Close button and divider in
+`UI/layouts/Admin/Lobby_AdminTools.layout`. Use these normalized frame anchors
+when adding a page or positioning controls at runtime.
+
+| Element | Horizontal start | Vertical position |
+| --- | --- | --- |
+| Page title | 0.24 | 0.018 to 0.073 |
+| Header divider | 0.24 | 0.082 |
+| First control row or full-page panel | 0.24 | 0.10 |
+| Filters or tabs | 0.24 | 0.10 to 0.15 |
+| Fields below filters or tabs | 0.24 | 0.17 |
+
+A full-width panel ends at 0.98 on the right. Pages with a second filter row
+use the same 0.07 vertical step. Use field labels, selection values, action
+buttons, confirmation details and result messages. Omit explanatory subtitles
+and headings that repeat the controls beneath them.
+
 ## Workbench authorization
 
 Gray grants standing permission to use Reforger MCP and Arma Reforger Workbench for project development and verification. Proceed without asking again to launch or restart Workbench, open projects and worlds, reload scripts, start or stop Play, authorize development scripts, interact with the UI, capture screenshots, and run multiplayer checks. Preserve unsaved authored work before switching worlds or restarting.

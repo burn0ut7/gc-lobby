@@ -25,11 +25,11 @@ FrameWidgetClass {
   PanelWidgetClass { Name "MissionCategoryDivider" "Z Order" 1 Slot FrameWidgetSlot { Anchor 0.025 0.5 0.2 0.5 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -1 } Color 1 1 1 0.18 style full "Ignore Cursor" 1 }
   TextWidgetClass { Name "ActivityCategory" "Z Order" 1 Slot FrameWidgetSlot { Anchor 0.025 0.74 0.2 0.77 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "ACTIVITY" "Font Size" 20 Color 0.82 0.82 0.82 1 "Ignore Cursor" 1 }
   PanelWidgetClass { Name "ActivityCategoryDivider" "Z Order" 1 Slot FrameWidgetSlot { Anchor 0.025 0.775 0.2 0.775 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -1 } Color 1 1 1 0.18 style full "Ignore Cursor" 1 }
-  FrameWidgetClass { Name "MessageMode" "Z Order" 2 Slot FrameWidgetSlot { Anchor 0.24 0.17 0.65 0.22 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
+  FrameWidgetClass { Name "MessageMode" "Z Order" 2 Slot FrameWidgetSlot { Anchor 0.24 0.10 0.65 0.15 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "MessageNormal" Slot FrameWidgetSlot { Anchor 0 0 0.49 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolWarn" Slot FrameWidgetSlot { Anchor 0.51 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
   } }
-  FrameWidgetClass { Name "GearMode" "Z Order" 2 Slot FrameWidgetSlot { Anchor 0.24 0.17 0.82 0.23 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
+  FrameWidgetClass { Name "GearMode" "Z Order" 2 Slot FrameWidgetSlot { Anchor 0.24 0.10 0.82 0.15 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolGearLoadout" Slot FrameWidgetSlot { Anchor 0 0 0.47 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } } }
    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolForcedClothing" Slot FrameWidgetSlot { Anchor 0.49 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
   } }
@@ -92,7 +92,7 @@ FrameWidgetClass {
   ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
    Name "AdminClose"
    Slot FrameWidgetSlot {
-    Anchor 0.915 0.02 0.985 0.08
+    Anchor 0.915 0.015 0.985 0.075
     OffsetLeft 0
     OffsetTop 0
     OffsetRight 0
@@ -100,14 +100,14 @@ FrameWidgetClass {
    }
   }
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolBoundaries" Slot FrameWidgetSlot { Anchor 0.018 0.515 .2 0.56 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 m_bShowBorderOnFocus 1 } } }
-FrameWidgetClass { Name "MissionSections" Slot FrameWidgetSlot { Anchor .24 .18 .98 .24 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
+FrameWidgetClass { Name "MissionSections" Slot FrameWidgetSlot { Anchor 0.24 0.10 0.98 0.15 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "MissionBrowse" Slot FrameWidgetSlot { Anchor 0 0 .24 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolEndMatch" Slot FrameWidgetSlot { Anchor .26 0 .50 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 } }
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolMissions" Slot FrameWidgetSlot { Anchor 0.018 0.665 .2 0.71 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-FrameWidgetClass : "{E37A21004D960002}UI/layouts/Admin/Lobby_AdminMissions.layout" { Name "MissionsPanel" Slot FrameWidgetSlot { Anchor .24 .27 .98 .98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-FrameWidgetClass : "{E37A21004D960001}UI/layouts/Admin/Lobby_AdminEnding.layout" { Name "EndingPanel" Slot FrameWidgetSlot { Anchor .24 .27 .98 .98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-FrameWidgetClass : "{6A5A00000000B001}UI/layouts/Admin/Lobby_Boundaries.layout" { Name "BoundaryPanel" Slot FrameWidgetSlot { Anchor 0.24 0.12 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+FrameWidgetClass : "{E37A21004D960002}UI/layouts/Admin/Lobby_AdminMissions.layout" { Name "MissionsPanel" Slot FrameWidgetSlot { Anchor 0.24 0.17 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+FrameWidgetClass : "{E37A21004D960001}UI/layouts/Admin/Lobby_AdminEnding.layout" { Name "EndingPanel" Slot FrameWidgetSlot { Anchor 0.24 0.17 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+FrameWidgetClass : "{6A5A00000000B001}UI/layouts/Admin/Lobby_Boundaries.layout" { Name "BoundaryPanel" Slot FrameWidgetSlot { Anchor 0.24 0.10 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
   ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
    Name "ToolFreeze"
    Slot FrameWidgetSlot { Anchor 0.018 0.24 .2 0.285 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
@@ -186,7 +186,7 @@ FrameWidgetClass : "{6A5A00000000B001}UI/layouts/Admin/Lobby_Boundaries.layout" 
   }
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolMapPlans" Slot FrameWidgetSlot { Anchor 0.018 0.615 .2 0.66 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 m_bShowBorderOnFocus 1 } } }
 PanelWidgetClass { Name "MapPlansSelectedBar" Slot FrameWidgetSlot { Anchor 0.018 0.615 .021 0.66 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.95 0.73 0.3 1 style full "Ignore Cursor" 1 }
-FrameWidgetClass { Name "MapPlanPanel" Slot FrameWidgetSlot { Anchor 0.24 0.18 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { GC_AdminMapPlansComponent "{6A5A000000000101}" {} } {
+FrameWidgetClass { Name "MapPlanPanel" Slot FrameWidgetSlot { Anchor 0.24 0.10 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { GC_AdminMapPlansComponent "{6A5A000000000101}" {} } {
 TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Name "PlanNameLabel" Slot FrameWidgetSlot { Anchor 0 0 0.70 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -20 } Text "Name" }
 PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0 0 0.70 0 OffsetLeft 0 OffsetTop 26 OffsetRight 0 OffsetBottom -64 } Color 0.02 0.02 0.02 0.45 style full "Ignore Cursor" 1 }
 
@@ -233,17 +233,17 @@ ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.la
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolLogs" Slot FrameWidgetSlot { Anchor 0.018 0.79 .2 0.835 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } } }
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolServerStatus" Slot FrameWidgetSlot { Anchor 0.018 0.84 .2 0.885 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } } }
 PanelWidgetClass { Name "StatusSelectedBar" "Z Order" 1 Slot FrameWidgetSlot { Anchor 0.018 0.84 .021 0.885 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .95 .73 .3 1 style full "Ignore Cursor" 1 }
-FrameWidgetClass : "{D389716BFE230A42}UI/layouts/Admin/Lobby_AdminStatus.layout" { Name "StatusFields" Slot FrameWidgetSlot { Anchor .24 .18 .98 .95 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-FrameWidgetClass : "{B4C238A9F06E7D12}UI/layouts/Admin/Lobby_AdminLogs.layout" { Name "LogFields" Slot FrameWidgetSlot { Anchor 0.24 0.18 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-FrameWidgetClass : "{6A5A000000000070}UI/layouts/Admin/Lobby_AdminModeration.layout" { Name "ModerationFields" Slot FrameWidgetSlot { Anchor 0.24 0.18 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+FrameWidgetClass : "{D389716BFE230A42}UI/layouts/Admin/Lobby_AdminStatus.layout" { Name "StatusFields" Slot FrameWidgetSlot { Anchor 0.24 0.10 0.98 0.95 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+FrameWidgetClass : "{B4C238A9F06E7D12}UI/layouts/Admin/Lobby_AdminLogs.layout" { Name "LogFields" Slot FrameWidgetSlot { Anchor 0.24 0.10 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+FrameWidgetClass : "{6A5A000000000070}UI/layouts/Admin/Lobby_AdminModeration.layout" { Name "ModerationFields" Slot FrameWidgetSlot { Anchor 0.24 0.10 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ToolReservations" Slot FrameWidgetSlot { Anchor 0.018 0.565 .2 0.61 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }  }
 PanelWidgetClass { Name "ReservationsSelectedBar" Slot FrameWidgetSlot { Anchor 0.018 0.565 .021 0.61 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.95 0.73 0.3 1 style full "Ignore Cursor" 1 }
-FrameWidgetClass { Name "ReservationPanel" Slot FrameWidgetSlot { Anchor 0.24 0.18 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { GC_AdminReservationsComponent "{6A5A000000000099}" {} }
+FrameWidgetClass { Name "ReservationPanel" Slot FrameWidgetSlot { Anchor 0.24 0.10 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { GC_AdminReservationsComponent "{6A5A000000000099}" {} }
 {
-TextWidgetClass { Name "ReservationTransferHint" Slot FrameWidgetSlot { Anchor 0 0 1 0.12 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "Reserve slots from the Lobby, or export the roster, add Arma UIDs and import. Blank UIDs keep existing assignments." "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
-PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0 0.15 1 0.60 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.02 0.02 0.02 0.45 style full "Ignore Cursor" 1 }
+TextWidgetClass { Name "ReservationRosterLabel" Slot FrameWidgetSlot { Anchor 0 0 1 0.04 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "ROSTER (ARMA UIDs)" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
+PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0 0.05 1 0.60 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.02 0.02 0.02 0.45 style full "Ignore Cursor" 1 }
 
-MultilineEditBoxWidgetClass : "{E341A258BC700002}UI/layouts/Admin/Lobby_AdminMultilineEditBox.layout" { Name "ReservationData" Slot FrameWidgetSlot { Anchor 0 0.15 1 0.60 OffsetLeft 12 OffsetTop 6 OffsetRight 12 OffsetBottom 6 } Wrap 1 components { SCR_EventHandlerComponent "{7C41F8A018B24D01}" {} } }
+MultilineEditBoxWidgetClass : "{E341A258BC700002}UI/layouts/Admin/Lobby_AdminMultilineEditBox.layout" { Name "ReservationData" Slot FrameWidgetSlot { Anchor 0 0.05 1 0.60 OffsetLeft 12 OffsetTop 6 OffsetRight 12 OffsetBottom 6 } Wrap 1 components { SCR_EventHandlerComponent "{7C41F8A018B24D01}" {} } }
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ReservationExport" Slot FrameWidgetSlot { Anchor 0 0.64 0.24 0.73 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }   components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
 
  {
@@ -307,7 +307,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
 }
   VerticalLayoutWidgetClass {
    Name "MessageFields"
-   Slot FrameWidgetSlot { Anchor 0.24 0.26 0.94 0.82 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+   Slot FrameWidgetSlot { Anchor 0.24 0.17 0.94 0.82 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
    {
     SizeLayoutWidgetClass {
      Name "MessageAudienceGroup"
@@ -350,7 +350,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
   }
   ScrollLayoutWidgetClass {
    Name "MessageFactionScroll"
-   Slot FrameWidgetSlot { Anchor 0.24 0.36 0.94 0.36 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -240 }
+   Slot FrameWidgetSlot { Anchor 0.24 0.17 0.94 0.17 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -240 }
    {
     VerticalLayoutWidgetClass {
      Name "MessageFactionRows"
@@ -360,7 +360,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
   }
   FrameWidgetClass {
    Name "TeleportScope"
-   Slot FrameWidgetSlot { Anchor 0.24 0.17 0.94 0.22 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+   Slot FrameWidgetSlot { Anchor 0.24 0.10 0.94 0.15 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
    {
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "TeleportPlayer" Slot FrameWidgetSlot { Anchor 0 0 0.24 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "TeleportNearby" Slot FrameWidgetSlot { Anchor 0.25 0 0.49 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
@@ -371,7 +371,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
   TextWidgetClass {
    Name "ToolTitle"
    Slot FrameWidgetSlot {
-    Anchor 0.24 0.035 0.91 0.09
+    Anchor 0.24 0.018 0.91 0.073
     OffsetLeft 0
     OffsetTop 0
     OffsetRight 0
@@ -382,24 +382,10 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
    "Ignore Cursor" 1
    Wrap 1
   }
-  TextWidgetClass {
-   Name "ToolDescription"
-   Slot FrameWidgetSlot {
-    Anchor 0.24 0.095 0.94 0.14
-    OffsetLeft 0
-    OffsetTop 0
-    OffsetRight 0
-    OffsetBottom 0
-   }
-   Text ""
-   "Font Size" 24
-   "Ignore Cursor" 1
-   Wrap 1
-  }
   PanelWidgetClass {
    Name "ContextDivider"
    Slot FrameWidgetSlot {
-    Anchor 0.24 0.147 0.98 0.148
+    Anchor 0.24 0.082 0.98 0.083
     OffsetLeft 0
     OffsetTop 0
     OffsetRight 0
@@ -412,31 +398,17 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
   FrameWidgetClass {
    Name "HealScope"
    Slot FrameWidgetSlot {
-    Anchor 0.24 0.18 0.94 0.275
+    Anchor 0.24 0.10 0.94 0.15
     OffsetLeft 0
     OffsetTop 0
     OffsetRight 0
     OffsetBottom 0
    }
    {
-    TextWidgetClass {
-     Name "ScopeLabel"
-     Slot FrameWidgetSlot {
-      Anchor 0 0 1 0.3
-      OffsetLeft 0
-      OffsetTop 0
-      OffsetRight 0
-      OffsetBottom 0
-     }
-     Text "SCOPE"
-     "Font Size" 22
-     "Ignore Cursor" 1
-     Wrap 1
-    }
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
      Name "ScopeSelected"
      Slot FrameWidgetSlot {
-      Anchor 0 0.4 0.3 1
+      Anchor 0 0 0.3 1
       OffsetLeft 0
       OffsetTop 0
       OffsetRight 0
@@ -446,7 +418,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
      Name "ScopeNearby"
      Slot FrameWidgetSlot {
-      Anchor 0.31 0.4 0.53 1
+      Anchor 0.31 0 0.53 1
       OffsetLeft 0
       OffsetTop 0
       OffsetRight 0
@@ -456,7 +428,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
      Name "ScopeFaction"
      Slot FrameWidgetSlot {
-      Anchor 0.54 0.4 0.76 1
+      Anchor 0.54 0 0.76 1
       OffsetLeft 0
       OffsetTop 0
       OffsetRight 0
@@ -465,14 +437,14 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
     }
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
      Name "ScopeEveryone"
-     Slot FrameWidgetSlot { Anchor 0.77 0.4 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+     Slot FrameWidgetSlot { Anchor 0.77 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
     }
    }
   }
   FrameWidgetClass {
    Name "HealRadius"
    Slot FrameWidgetSlot {
-    Anchor 0.24 0.31 0.8 0.46
+    Anchor 0.24 0.17 0.8 0.32
     OffsetLeft 0
     OffsetTop 0
     OffsetRight 0
@@ -559,7 +531,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
   TextWidgetClass {
    Name "HealSelectionLabel"
    Slot FrameWidgetSlot {
-    Anchor 0.24 0.31 0.8 0.35
+    Anchor 0.24 0.17 0.8 0.21
     OffsetLeft 0
     OffsetTop 0
     OffsetRight 0
@@ -573,7 +545,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
   FrameWidgetClass : "{7C41F8A018B24B01}UI/layouts/Admin/Lobby_AdminPlayerPicker.layout" {
    Name "HealPlayers"
    Slot FrameWidgetSlot {
-    Anchor 0.24 0.355 0.8 0.43
+    Anchor 0.24 0.215 0.8 0.29
     OffsetLeft 0
     OffsetTop 0
     OffsetRight 0
@@ -584,7 +556,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
   FrameWidgetClass {
    Name "TeleportFields"
    Slot FrameWidgetSlot {
-    Anchor 0.24 0.30 0.94 0.79
+    Anchor 0.24 0.17 0.94 0.79
     OffsetLeft 0
     OffsetTop 0
     OffsetRight 0
