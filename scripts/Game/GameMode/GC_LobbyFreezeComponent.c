@@ -320,7 +320,8 @@ class GC_LobbyFreezeComponent : ScriptComponent
 		int remaining = Math.Ceil(secondsLeft);
 		if (remaining <= 0)
 		{
-			m_CountdownAudio.Close(m_wCountdownTime);
+			if (!m_bShowingReadyCountdown)
+				m_CountdownAudio.Close(m_wCountdownTime);
 			CloseCountdownPresentation();
 			return;
 		}
@@ -344,10 +345,10 @@ class GC_LobbyFreezeComponent : ScriptComponent
 		if (m_iDisplayedSeconds < 0 || readyCountdown != m_bShowingReadyCountdown)
 		{
 			m_bShowingReadyCountdown = readyCountdown;
-			GC_AdminMessagePopupComponent.PlayNotificationSound();
 			TextWidget title = TextWidget.Cast(m_wCountdown.FindAnyWidget("StagingCountdownTitle"));
 			if (readyCountdown)
 			{
+				GC_AdminMessagePopupComponent.PlayNotificationSound("{45FEB35624750192}Sounds/UI/Samples/Editor/UI_E_Take_over_AI.wav", 0.30);
 				title.SetText("MATCH STARTS IN");
 				Widget card = m_wCountdown.FindAnyWidget("StagingCountdownCard");
 				FrameSlot.SetAnchorMin(card, 0.5, 1);
@@ -355,9 +356,13 @@ class GC_LobbyFreezeComponent : ScriptComponent
 				FrameSlot.SetAlignment(card, 0.5, 1);
 			}
 			else
+			{
+				GC_AdminMessagePopupComponent.PlayNotificationSound();
 				title.SetText("STAGING");
+			}
 		}
-		m_CountdownAudio.Update(m_wCountdownTime, secondsLeft);
+		if (!readyCountdown)
+			m_CountdownAudio.Update(m_wCountdownTime, secondsLeft);
 		if (m_iDisplayedSeconds == remaining)
 			return;
 		m_iDisplayedSeconds = remaining;
