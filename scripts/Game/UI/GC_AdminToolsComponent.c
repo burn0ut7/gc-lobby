@@ -487,9 +487,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 		Widget scope = m_wRoot.FindAnyWidget("HealScope");
 		FrameSlot.SetAnchorMin(scope, 0.24, 0.18 + offset);
 		FrameSlot.SetAnchorMax(scope, 0.94, 0.275 + offset);
-		Widget faction = m_wRoot.FindAnyWidget("ScopeFaction");
-		FrameSlot.SetAnchorMin(faction, 0.779, 0.218 + offset);
-		FrameSlot.SetAnchorMax(faction, 0.94, 0.275 + offset);
 		Widget radius = m_wRoot.FindAnyWidget("HealRadius");
 		FrameSlot.SetAnchorMin(radius, 0.24, 0.31 + offset);
 		FrameSlot.SetAnchorMax(radius, 0.8, 0.46 + offset);
@@ -607,7 +604,6 @@ class GC_AdminToolsComponent : SCR_ScriptedWidgetComponent
 			FrameSlot.SetOffsets(m_wRoot.FindAnyWidget("ToPlayer"), 0, destinationTop + 28, 0, -(destinationTop + 88));
 		}
 		m_wRoot.FindAnyWidget("TeleportScope").SetVisible(teleport || unstuck);
-		m_wRoot.FindAnyWidget("ScopeFaction").SetVisible(playerScope);
 		m_wRoot.FindAnyWidget("FromPlayer").SetVisible(unstuck || !m_bTeleportFaction);
 		m_wRoot.FindAnyWidget("FromLabel").SetVisible(unstuck || !m_bTeleportFaction);
 		m_wRoot.FindAnyWidget("ToPlayer").SetVisible(teleport);

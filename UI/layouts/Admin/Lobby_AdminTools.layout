@@ -317,8 +317,8 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
       FrameWidgetClass { Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 3 } {
        TextWidgetClass { Name "MessageAudienceLabel" Slot FrameWidgetSlot { Anchor 0 0 1 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -24 } Text "TO" "Font Size" 20 "Ignore Cursor" 1 }
        ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "MessageSelected" Slot FrameWidgetSlot { Anchor 0 0 0.33 0 OffsetLeft 0 OffsetTop 30 OffsetRight 0 OffsetBottom -78 } }
-       ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "MessageEveryone" Slot FrameWidgetSlot { Anchor 0.34 0 0.66 0 OffsetLeft 0 OffsetTop 30 OffsetRight 0 OffsetBottom -78 } }
-       ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "MessageFaction" Slot FrameWidgetSlot { Anchor 0.67 0 1 0 OffsetLeft 0 OffsetTop 30 OffsetRight 0 OffsetBottom -78 } }
+       ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "MessageFaction" Slot FrameWidgetSlot { Anchor 0.34 0 0.66 0 OffsetLeft 0 OffsetTop 30 OffsetRight 0 OffsetBottom -78 } }
+       ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "MessageEveryone" Slot FrameWidgetSlot { Anchor 0.67 0 1 0 OffsetLeft 0 OffsetTop 30 OffsetRight 0 OffsetBottom -78 } }
       } }
      }
     }
@@ -443,7 +443,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
      }
     }
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
-     Name "ScopeEveryone"
+     Name "ScopeNearby"
      Slot FrameWidgetSlot {
       Anchor 0.31 0.4 0.53 1
       OffsetLeft 0
@@ -453,7 +453,7 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
      }
     }
     ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
-     Name "ScopeNearby"
+     Name "ScopeFaction"
      Slot FrameWidgetSlot {
       Anchor 0.54 0.4 0.76 1
       OffsetLeft 0
@@ -462,11 +462,11 @@ TextWidgetClass { Name "ReservationStatus" Slot FrameWidgetSlot { Anchor 0 0.75 
       OffsetBottom 0
      }
     }
+    ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+     Name "ScopeEveryone"
+     Slot FrameWidgetSlot { Anchor 0.77 0.4 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+    }
    }
-  }
-  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
-   Name "ScopeFaction"
-   Slot FrameWidgetSlot { Anchor 0.779 0.218 0.94 0.275 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
   }
   FrameWidgetClass {
    Name "HealRadius"
