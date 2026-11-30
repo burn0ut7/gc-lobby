@@ -11,6 +11,57 @@ modded class GC_LobbyPlayerController
 	bool m_bGC_VoteClosed;
 	protected float m_fGC_LastVoteRequest = -1;
 	protected float m_fGC_LastVoteChange = -1;
+	protected bool m_bGC_WaitingForBallot;
+
+	bool GC_HasVoteChoices()
+	{
+		foreach (string card : m_aGC_VoteCards)
+		{
+			if (!card.IsEmpty())
+				return true;
+		}
+		return false;
+	}
+
+	void GC_BeginPostgamePresentation()
+	{
+		if (m_bGC_WaitingForBallot)
+			return;
+		m_bGC_WaitingForBallot = true;
+		GetGame().GetCallqueue().CallLater(GC_PollInitialBallot, 1000, true);
+		GC_PollInitialBallot();
+	}
+
+	protected void GC_PollInitialBallot()
+	{
+		GC_TryOpenPostgameMenu();
+		if (m_bGC_WaitingForBallot)
+			GC_RequestVoteState();
+	}
+
+	protected void GC_TryOpenPostgameMenu()
+	{
+		if (!m_bGC_WaitingForBallot)
+			return;
+		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+		MenuManager menus = GetGame().GetMenuManager();
+		if (mode && mode.GetState() == SCR_EGameModeState.POSTGAME && !GetGame().GetPlayerController())
+			return;
+		if (mode && mode.GetState() == SCR_EGameModeState.POSTGAME && GetGame().GetPlayerController() == this && menus
+			&& !menus.FindMenuByPreset(ChimeraMenuPreset.GC_Lobby_DebriefMenu) && !menus.FindMenuByPreset(ChimeraMenuPreset.GC_Lobby_VotingMenu))
+		{
+			// The owner receives the ballot summary before its ordered mission cards.
+			if (m_sGC_VoteRound.IsEmpty() || m_aGC_VoteCards.Count() != m_aGC_VoteCounts.Count())
+				return;
+			ChimeraMenuPreset preset = ChimeraMenuPreset.GC_Lobby_DebriefMenu;
+			if (GC_HasVoteChoices())
+				preset = ChimeraMenuPreset.GC_Lobby_VotingMenu;
+			if (!menus.OpenMenu(preset, 0, true))
+				return;
+		}
+		m_bGC_WaitingForBallot = false;
+		GetGame().GetCallqueue().Remove(GC_PollInitialBallot);
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void GC_RequestVoteState()
@@ -81,6 +132,7 @@ modded class GC_LobbyPlayerController
 			m_aGC_VoteCards.Insert("");
 		m_aGC_VoteCards[index] = row;
 		m_GC_OnVoteChanged.Invoke();
+		GC_TryOpenPostgameMenu();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -99,11 +151,15 @@ modded class GC_LobbyPlayerController
 		m_iGC_VoteWinner = winner;
 		m_bGC_VoteClosed = closed;
 		m_GC_OnVoteChanged.Invoke();
+		GC_TryOpenPostgameMenu();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void ShutdownLobbyPresentation()
 	{
+		m_bGC_WaitingForBallot = false;
+		if (GetGame())
+			GetGame().GetCallqueue().Remove(GC_PollInitialBallot);
 		m_aGC_VoteCards.Clear();
 		m_aGC_VoteCounts.Clear();
 		m_sGC_VoteRound = string.Empty;

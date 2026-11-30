@@ -13,7 +13,7 @@ class GC_MissionVote
 	protected string m_sStatus = "#GC-Vote_NotConfigured";
 	protected int m_iOffset;
 	protected int m_iWinner = -1;
-	protected bool m_bReady;
+	protected bool m_bFetchingCatalog;
 	protected bool m_bStarted;
 	protected bool m_bClosed;
 	protected bool m_bStopped;
@@ -47,25 +47,30 @@ class GC_MissionVote
 	//------------------------------------------------------------------------------------------------
 	protected void FetchPage()
 	{
+		m_bFetchingCatalog = true;
 		m_Context.GET(m_Callback, "api/v1/catalog/voting?offset=" + m_iOffset);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnError(RestCallback callback)
 	{
-		if (IsCurrent())
+		if (IsCurrent() && !m_bClosed)
+		{
+			m_bFetchingCatalog = false;
 			m_sStatus = "#GC-Vote_Unavailable";
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnCatalog(RestCallback callback)
 	{
-		if (!IsCurrent() || m_bClosed || callback.GetData().Length() > 262144)
+		if (!IsCurrent() || m_bClosed)
 			return;
+		m_bFetchingCatalog = false;
 		JsonLoadContext json = new JsonLoadContext(false);
 		array<string> rows = {};
 		int version, next;
-		if (!json.LoadFromString(callback.GetData()) || !json.ReadValue("version", version) || version != 1
+		if (callback.GetData().Length() > 262144 || !json.LoadFromString(callback.GetData()) || !json.ReadValue("version", version) || version != 1
 			|| !json.ReadValue("rows", rows) || rows.Count() > 25 || !json.ReadValue("nextOffset", next))
 		{
 			m_sStatus = "#GC-Vote_InvalidResponse";
@@ -96,7 +101,6 @@ class GC_MissionVote
 			FetchPage();
 			return;
 		}
-		m_bReady = true;
 		if (m_bStarted)
 			SelectCandidates();
 	}
@@ -221,7 +225,7 @@ class GC_MissionVote
 	//------------------------------------------------------------------------------------------------
 	void Deliver(GC_LobbyPlayerController controller, string knownRound)
 	{
-		if (!IsCurrent() || !m_bStarted || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME)
+		if (!IsCurrent() || !m_bStarted || (m_bFetchingCatalog && !m_bClosed) || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME)
 			return;
 		int selected = -1;
 		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(controller.GetPlayerId());

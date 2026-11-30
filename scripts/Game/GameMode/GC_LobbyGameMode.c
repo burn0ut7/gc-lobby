@@ -380,7 +380,13 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 		else if (phase == SCR_EGameModeState.SLOTTING)
 			openedMenu = menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_SlottingMenu, 0, true);
 		else if (phase == SCR_EGameModeState.POSTGAME)
-			openedMenu = menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_VotingMenu, 0, true);
+		{
+			GC_LobbyPlayerController voteController = GC_LobbyPlayerController.Cast(localController);
+			if (voteController)
+				voteController.GC_BeginPostgamePresentation();
+			else
+				openedMenu = menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_DebriefMenu, 0, true);
+		}
 		else if (phase == SCR_EGameModeState.BRIEFING)
 		{
 			GC_LobbyManager lobbyManager = GC_LobbyManager.Cast(FindComponent(GC_LobbyManager));

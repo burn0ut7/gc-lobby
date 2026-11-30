@@ -364,6 +364,7 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		bool overview = m_sView == "overview";
 		bool players = m_sView == "players";
 		bool combat = m_sView == "combat";
+		root.FindAnyWidget("DebriefBack").SetVisible((combat && m_sFaction != "activity") || (!players && m_sFaction == "players") || (m_Controller && m_Controller.GC_HasVoteChoices()));
 		foreach (SCR_ButtonBaseComponent selection, string key : m_mSelections)
 			selection.SetToggled(key == m_sFaction, false, false);
 		string title = m_sTitle;
@@ -720,7 +721,7 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 			ShowOverview();
 		else if (m_sFaction == "players" && m_sView != "players")
 			ShowPlayers();
-		else
+		else if (m_Controller && m_Controller.GC_HasVoteChoices())
 		{
 			Close();
 			GetGame().GetMenuManager().OpenMenu(ChimeraMenuPreset.GC_Lobby_VotingMenu, 0, true);
