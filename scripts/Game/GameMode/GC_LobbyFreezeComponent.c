@@ -315,6 +315,8 @@ class GC_LobbyFreezeComponent : ScriptComponent
 		}
 		if (m_bCountdownCreationFailed)
 			return;
+		if (m_wCountdown && readyCountdown != m_bShowingReadyCountdown)
+			CloseCountdownPresentation();
 		if (!m_wCountdown)
 		{
 			m_wCountdown = GetGame().GetWorkspace().CreateWidgets(COUNTDOWN_LAYOUT);
@@ -334,13 +336,21 @@ class GC_LobbyFreezeComponent : ScriptComponent
 			GC_AdminMessagePopupComponent.PlayNotificationSound();
 			TextWidget title = TextWidget.Cast(m_wCountdown.FindAnyWidget("StagingCountdownTitle"));
 			if (readyCountdown)
+			{
 				title.SetText("MATCH STARTS IN");
+				Widget card = m_wCountdown.FindAnyWidget("StagingCountdownCard");
+				FrameSlot.SetAnchorMin(card, 0.5, 1);
+				FrameSlot.SetAnchorMax(card, 0.5, 1);
+				FrameSlot.SetAlignment(card, 0.5, 1);
+			}
 			else
 				title.SetText("STAGING");
 		}
 		if (m_iDisplayedSeconds == remaining)
 			return;
 		m_iDisplayedSeconds = remaining;
+		if (readyCountdown)
+			PositionReadyCountdown();
 		int minutes = remaining / 60;
 		int seconds = remaining % 60;
 		string minuteText = minutes.ToString();
@@ -351,6 +361,27 @@ class GC_LobbyFreezeComponent : ScriptComponent
 			secondText = "0" + secondText;
 		m_wCountdownTime.SetText(minuteText + ":" + secondText);
 		GC_CountdownHud.Fit(m_wCountdown, m_wCountdownTime);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void PositionReadyCountdown()
+	{
+		// When another menu covers briefing, keep the same bottom-center position.
+		float inset = 16 + 82; // Briefing's bottom margin and one row of approval tiles.
+		MenuBase briefing = GetGame().GetMenuManager().FindMenuByPreset(ChimeraMenuPreset.GC_Lobby_BriefingMenu);
+		if (briefing && briefing.GetRootWidget())
+		{
+			Widget approvals = briefing.GetRootWidget().FindAnyWidget("FactionReadiness");
+			if (approvals && approvals.IsVisible())
+			{
+				float x, top, width, height;
+				approvals.GetScreenPos(x, top);
+				GetGame().GetWorkspace().GetScreenSize(width, height);
+				if (top > 0 && top < height)
+					inset = GetGame().GetWorkspace().DPIUnscale(height - top);
+			}
+		}
+		FrameSlot.SetPos(m_wCountdown.FindAnyWidget("StagingCountdownCard"), 0, -inset - 8);
 	}
 
 	//------------------------------------------------------------------------------------------------
