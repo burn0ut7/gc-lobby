@@ -3,6 +3,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 {
     protected int m_iPlayerId = -1;
     protected bool m_bSpeaking;
+	protected bool m_bAdminBroadcast;
 	protected bool m_bShowLifeState;
     protected GC_LobbyPlayerController m_VoiceController;
 	protected GC_LobbyManager m_SelectionManager;
@@ -16,16 +17,20 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
         }
         m_VoiceController = null;
         GetGame().GetCallqueue().Remove(EndVoiceActivity);
-        if (m_SelectionManager)
+		if (m_SelectionManager)
+		{
 			m_SelectionManager.m_OnAdminSelectionChanged.Remove(Refresh);
+			m_SelectionManager.m_OnVoiceAssignmentChanged.Remove(OnVoiceAssignmentChanged);
+		}
 		m_SelectionManager = null;
         super.HandlerDeattached(w);
     }
 
-    protected void OnVoiceActivity(int playerId)
+    protected void OnVoiceActivity(int playerId, bool adminBroadcast)
     {
         if (playerId != m_iPlayerId)
             return;
+		m_bAdminBroadcast = adminBroadcast;
         m_bSpeaking = true;
         UpdateVoiceVisuals();
         GetGame().GetCallqueue().Remove(EndVoiceActivity);
@@ -67,11 +72,21 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
             m_VoiceController.m_OnVoiceActivity.Insert(OnVoiceActivity);
             m_VoiceController.m_OnGC_SpectatorFocus.Insert(Refresh);
         }
-		if (m_SelectionManager)
-			m_SelectionManager.m_OnAdminSelectionChanged.Remove(Refresh);
-		m_SelectionManager = GC_LobbyManager.GetManager();
-		if (m_SelectionManager)
-			m_SelectionManager.m_OnAdminSelectionChanged.Insert(Refresh);
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (manager != m_SelectionManager)
+		{
+			if (m_SelectionManager)
+			{
+				m_SelectionManager.m_OnAdminSelectionChanged.Remove(Refresh);
+				m_SelectionManager.m_OnVoiceAssignmentChanged.Remove(OnVoiceAssignmentChanged);
+			}
+			m_SelectionManager = manager;
+			if (manager)
+			{
+				manager.m_OnAdminSelectionChanged.Insert(Refresh);
+				manager.m_OnVoiceAssignmentChanged.Insert(OnVoiceAssignmentChanged);
+			}
+		}
         m_iPlayerId = playerId;
         m_Slot = slot;
         m_Group = null;
@@ -153,6 +168,13 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 
 
 	//------------------------------------------------------------------------------------------------
+	//! A different row's priority transmission can change this player's eligibility.
+	protected void OnVoiceAssignmentChanged(int playerId)
+	{
+		UpdateVoiceVisuals();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The replicated designation stays visible alongside the current voice state.
 	protected void UpdateVoiceVisuals()
 	{
@@ -164,17 +186,33 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		Widget speakingIcon = m_wRoot.FindAnyWidget("VoiceSpeakingIcon");
 		Widget disabledIcon = m_wRoot.FindAnyWidget("VoiceDisabledIcon");
 		Widget priorityIcon = m_wRoot.FindAnyWidget("VoicePriorityIcon");
-		if (!idleIcon || !speakingIcon || !disabledIcon || !priorityIcon)
+		Widget broadcastIcon = m_wRoot.FindAnyWidget("VoiceAdminBroadcastIcon");
+		Widget adminMuteIcon = m_wRoot.FindAnyWidget("VoiceAdminMutedIcon");
+		Widget floorLock = m_wRoot.FindAnyWidget("PriorityFloorLock");
+		if (!idleIcon || !speakingIcon || !disabledIcon || !priorityIcon || !adminMuteIcon || !floorLock || !broadcastIcon)
 			return;
 
+		bool adminMuted = assignment && assignment.IsAdminMuted();
+		bool priorityBlocked;
+		if (assignment && !adminMuted && !lobbyManager.CanTransmitLobbyVoice(m_iPlayerId))
+		{
+			IEntity body = GetGame().GetPlayerManager().GetPlayerControlledEntity(m_iPlayerId);
+			priorityBlocked = body && body.FindComponent(GC_LobbySpectatorBodyComponent);
+		}
+
 		Widget visibleIcon = idleIcon;
-		if (assignment && assignment.IsAdminMuted())
-			visibleIcon = disabledIcon;
-		else if (m_bSpeaking || (assignment && assignment.IsPriorityTransmitting()))
+		if (m_bSpeaking && m_bAdminBroadcast)
+			visibleIcon = broadcastIcon;
+		else if (adminMuted)
+			visibleIcon = adminMuteIcon;
+		else if (!priorityBlocked && (m_bSpeaking || (assignment && assignment.IsPriorityTransmitting())))
 			visibleIcon = speakingIcon;
 		else if (lobbyManager && lobbyManager.IsPlayerVoiceDeafened(m_iPlayerId))
 			visibleIcon = disabledIcon;
 
+		broadcastIcon.SetVisible(visibleIcon == broadcastIcon);
+		floorLock.SetVisible(priorityBlocked);
+		adminMuteIcon.SetVisible(visibleIcon == adminMuteIcon);
 		idleIcon.SetVisible(visibleIcon == idleIcon);
 		speakingIcon.SetVisible(visibleIcon == speakingIcon);
 		disabledIcon.SetVisible(visibleIcon == disabledIcon);

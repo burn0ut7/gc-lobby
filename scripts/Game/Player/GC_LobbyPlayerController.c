@@ -91,7 +91,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	protected bool m_bLobbyVoiceHeld;
 	protected SCR_VoNComponent m_LobbyObservedVoice;
 	protected SCR_VoNComponent m_LobbyObservedCapture;
-	ref ScriptInvokerInt m_OnVoiceActivity = new ScriptInvokerInt();
+	ref ScriptInvoker<int, bool> m_OnVoiceActivity = new ScriptInvoker<int, bool>();
 	ref ScriptInvoker<bool, int> m_OnScenarioParameterResult = new ScriptInvoker<bool, int>();
 	protected int m_iScenarioParameterRequest;
 	protected SCR_VoNComponent m_LobbyCapture;
@@ -305,14 +305,26 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 	protected void OnLobbyVoiceCaptured(BaseTransceiver transmitter)
 	{
-		m_OnVoiceActivity.Invoke(GetPlayerId());
+		m_OnVoiceActivity.Invoke(GetPlayerId(), m_iLobbyVoiceSlot == GC_LobbyRadio.ADMIN && m_LobbyCapture && IsLobbyAdminTransceiver(transmitter));
 	}
 
 	protected void OnLobbyVoiceReceived(int playerId, BaseTransceiver receiver, int frequency, float quality)
 	{
 		if (receiver && receiver.IsMuted())
 			return;
-		m_OnVoiceActivity.Invoke(playerId);
+		m_OnVoiceActivity.Invoke(playerId, IsLobbyAdminTransceiver(receiver) && SCR_Global.IsAdmin(playerId));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool IsLobbyAdminTransceiver(BaseTransceiver transceiver)
+	{
+		if (!transceiver)
+			return false;
+		BaseRadioComponent radio = transceiver.GetRadio();
+		if (!radio || radio.TransceiversCount() <= GC_LobbyRadio.ADMIN || radio.GetTransceiver(GC_LobbyRadio.ADMIN) != transceiver)
+			return false;
+		IEntity owner = radio.GetOwner();
+		return owner && owner.GetPrefabData() && owner.GetPrefabData().GetPrefabName() == GC_LobbyRadio.PREFAB;
 	}
 
 	protected void LobbyChatDown() { BeginLobbyVoice(GC_LobbyRadio.CHAT); }

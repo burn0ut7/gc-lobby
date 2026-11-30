@@ -128,6 +128,18 @@ ButtonWidgetClass {
             OutlineColor 0 0 0 1
            }
           }
+          ImageWidgetClass "{649F2F2EA9C83655}" {
+           Name "PriorityFloorLock"
+           "Ignore Cursor" 1
+           "Is Visible" 0
+           Slot LayoutSlot "{971EB32CD79F72B6}" {
+            VerticalAlign 1
+            Padding 4 0 0 0
+           }
+           Texture "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset"
+           Image "Lock"
+           Size 20 20
+          }
           ImageWidgetClass "{6A33000000000071}" {
            Name "GameMasterIcon"
            "Ignore Cursor" 1
@@ -217,6 +229,32 @@ ButtonWidgetClass {
              Color 1 1 1 1
              Texture "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset"
              Image "VoNDisabled"
+             Size 34 34
+            }
+            ImageWidgetClass "{C36EF34A7D4DA76D}" {
+             Name "VoiceAdminMutedIcon"
+             "Ignore Cursor" 1
+             Slot OverlayWidgetSlot "{D461A742BEC10B89}" {
+              HorizontalAlign 1
+              VerticalAlign 1
+             }
+             "Is Visible" 0
+             Color 1 1 1 1
+             Texture "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset"
+             Image "VoNBlocked"
+             Size 34 34
+            }
+            ImageWidgetClass "{BB979D70FED83860}" {
+             Name "VoiceAdminBroadcastIcon"
+             "Ignore Cursor" 1
+             Slot OverlayWidgetSlot "{F437815DC9BCB714}" {
+              HorizontalAlign 1
+              VerticalAlign 1
+             }
+             "Is Visible" 0
+             Color 1 1 1 1
+             Texture "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset"
+             Image "VoNAdmin"
              Size 34 34
             }
             ImageWidgetClass "{6A33000000000031}" {
