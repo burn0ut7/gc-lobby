@@ -48,13 +48,13 @@ modded class GC_LobbyManager
 			return;
 		if (phase == SCR_EGameModeState.BRIEFING)
 		{
-			GC_AnnounceParameters(string.Format("COs: choose your side's parameters within %1 seconds. After that, only admins can make changes.", GC_GetParameterLockRemaining()));
+			AnnounceLobbyNotice("Parameters", string.Format("COs: choose your side's parameters within %1 seconds. After that, only admins can make changes.", GC_GetParameterLockRemaining()));
 			GetGame().GetCallqueue().CallLater(GC_TickParameters, 1000, true);
 		}
 		else if (phase == SCR_EGameModeState.GAME)
 		{
 			if (!m_bGC_ParameterLockSent)
-				GC_AnnounceParameters("Parameters locked. Only admins can make changes.");
+				AnnounceLobbyNotice("Parameters", "Parameters locked. Only admins can make changes.");
 			m_bGC_ParameterLockSent = true;
 			if (!EnsureParameterCatalog())
 				return;
@@ -83,12 +83,12 @@ modded class GC_LobbyManager
 			if (remaining > 0 && remaining <= 30 && !m_bGC_ParameterWarningSent)
 			{
 				m_bGC_ParameterWarningSent = true;
-				GC_AnnounceParameters(string.Format("Parameters lock in %1 seconds. Apply your changes now.", remaining));
+				AnnounceLobbyNotice("Parameters", string.Format("Parameters lock in %1 seconds. Apply your changes now.", remaining));
 			}
 			if (remaining == 0 && !m_bGC_ParameterLockSent)
 			{
 				m_bGC_ParameterLockSent = true;
-				GC_AnnounceParameters("Parameters locked. Only admins can make changes.");
+				AnnounceLobbyNotice("Parameters", "Parameters locked. Only admins can make changes.");
 				GetGame().GetCallqueue().Remove(GC_TickParameters);
 			}
 			return;
@@ -131,20 +131,6 @@ modded class GC_LobbyManager
 			if (difference > 0)
 				remaining = Math.Min(remaining, int.MAX - difference);
 			GC_SetFactionRespawnTickets(factionKey, Math.Max(0, remaining + difference));
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void GC_AnnounceParameters(string message)
-	{
-		m_iAdminMessageSequence++;
-		array<int> players = {};
-		GetGame().GetPlayerManager().GetPlayers(players);
-		foreach (int playerId : players)
-		{
-			GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
-			if (controller)
-				controller.DeliverAdminMessage(m_iAdminMessageSequence, 0, "Parameters", GC_EAdminMessageAudience.ALL_PLAYERS, message, true);
 		}
 	}
 }

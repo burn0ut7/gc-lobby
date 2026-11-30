@@ -143,21 +143,28 @@ class GC_AdminMessagePopupComponent : SCR_ScriptedWidgetComponent
 	protected void BeginDisplay()
 	{
 		AnimateWidget.Opacity(m_wRoot, 1, 4);
-		if (!m_Message.m_PopupSound.IsEmpty())
-			m_Sound = AudioSystem.PlaySound(m_Message.m_PopupSound);
+		if (m_Message.m_bMission)
+			m_Sound = PlayNotificationSound();
 		else if (m_Message.m_bWarning)
-			m_Sound = AudioSystem.PlaySound("{4819D5A581AF66BB}Sounds/UI/Samples/Editor/UI_E_Notification_Warning.wav");
+			m_Sound = PlayNotificationSound("{4819D5A581AF66BB}Sounds/UI/Samples/Editor/UI_E_Notification_Warning.wav");
 		else
-			m_Sound = AudioSystem.PlaySound("{06C02AFB2CA882EB}Sounds/UI/Samples/Menu/UI_Task_Created.wav");
+			m_Sound = PlayNotificationSound("{06C02AFB2CA882EB}Sounds/UI/Samples/Menu/UI_Task_Created.wav");
 
-		if (m_Sound != AudioHandle.Invalid)
+		GetGame().GetCallqueue().CallLater(FadeOut, 14000);
+		GetGame().GetCallqueue().CallLater(Expire, 15000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static AudioHandle PlayNotificationSound(ResourceName sample = "{65D24AA0B5B47F92}Sounds/UI/Samples/Menu/UI_HUD_Notification.wav")
+	{
+		AudioHandle sound = AudioSystem.PlaySound(sample);
+		if (sound != AudioHandle.Invalid)
 		{
 			SCR_SoundManagerModule soundManager = SCR_SoundManagerModule.GetInstance(GetGame().GetWorld());
 			if (soundManager)
-				soundManager.SetVolume(m_Sound, 0.35);
+				soundManager.SetVolume(sound, 0.35);
 		}
-		GetGame().GetCallqueue().CallLater(FadeOut, 14000);
-		GetGame().GetCallqueue().CallLater(Expire, 15000);
+		return sound;
 	}
 
 	//------------------------------------------------------------------------------------------------

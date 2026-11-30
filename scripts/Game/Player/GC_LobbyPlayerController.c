@@ -530,7 +530,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	protected void RpcDo_AdminHealFeedback(string outcome)
 	{
 		if (GetGame().GetPlayerController() == this && SCR_Global.IsAdmin(GetPlayerId()))
-			ShowLocalFrameworkMessage("Heal", outcome, false, GC_EAdminMessageAudience.ADMINS, "{9024DF178E293C91}Sounds/UI/Samples/Editor/UI_E_Heal.wav");
+			ShowLocalFrameworkMessage("Heal", outcome, false, GC_EAdminMessageAudience.ADMINS);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -642,7 +642,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 	//------------------------------------------------------------------------------------------------
 	//! Present feedback on this client without sending an admin request or broadcasting an RPC.
-	static void ShowLocalFrameworkMessage(string title, string message, bool warning = false, GC_EAdminMessageAudience audience = GC_EAdminMessageAudience.SELECTED_PLAYERS, ResourceName popupSound = "")
+	static void ShowLocalFrameworkMessage(string title, string message, bool warning = false, GC_EAdminMessageAudience audience = GC_EAdminMessageAudience.SELECTED_PLAYERS)
 	{
 		GC_LobbyPlayerController local = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 		if (!local || !GC_LobbyManager.GetManager())
@@ -650,7 +650,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 		GC_AdminMessage entry = new GC_AdminMessage();
 		entry.m_sTitle = WidgetManager.Translate(title);
-		entry.m_PopupSound = popupSound;
 		entry.m_sText = WidgetManager.Translate(message);
 		entry.m_sSenderName = "Framework";
 		entry.m_bPreserveLineBreaks = true;

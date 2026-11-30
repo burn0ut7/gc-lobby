@@ -328,18 +328,13 @@ class GC_LobbyFreezeComponent : ScriptComponent
 				return;
 			}
 		}
-		if (readyCountdown != m_bShowingReadyCountdown)
+		if (m_iDisplayedSeconds < 0 || readyCountdown != m_bShowingReadyCountdown)
 		{
 			m_bShowingReadyCountdown = readyCountdown;
+			GC_AdminMessagePopupComponent.PlayNotificationSound();
 			TextWidget title = TextWidget.Cast(m_wCountdown.FindAnyWidget("StagingCountdownTitle"));
 			if (readyCountdown)
-			{
 				title.SetText("MATCH STARTS IN");
-				AudioHandle cue = AudioSystem.PlaySound("{6A0046BEED24CC70}Sounds/UI/Samples/Menu/UI_Task_Accept.wav");
-				SCR_SoundManagerModule soundManager = SCR_SoundManagerModule.GetInstance(GetGame().GetWorld());
-				if (soundManager && cue != AudioHandle.Invalid)
-					soundManager.SetVolume(cue, 0.35);
-			}
 			else
 				title.SetText("STAGING");
 		}

@@ -54,6 +54,7 @@ class GC_AOWarning
 				Print("GC | AO | warning layout unavailable", LogLevel.ERROR);
 				return;
 			}
+			GC_AdminMessagePopupComponent.PlayNotificationSound();
 			GetGame().GetCallqueue().CallLater(Refresh, 16, true);
 		}
 		TextWidget title = TextWidget.Cast(m_Root.FindAnyWidget("AOTitle"));

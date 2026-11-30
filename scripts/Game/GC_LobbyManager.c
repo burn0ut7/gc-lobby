@@ -2603,6 +2603,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	protected void AnnounceSlotLottery(GC_SlotLottery lottery, string message)
 	{
+		AnnounceLobbyNotice("Slot lottery", message, lottery.m_iRequesterId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AnnounceLobbyNotice(string title, string message, int senderId = 0)
+	{
 		m_iAdminMessageSequence++;
 		array<int> players = {};
 		GetGame().GetPlayerManager().GetPlayers(players);
@@ -2610,7 +2616,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		{
 			GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
 			if (controller)
-				controller.DeliverAdminMessage(m_iAdminMessageSequence, lottery.m_iRequesterId, "Slot lottery", GC_EAdminMessageAudience.ALL_PLAYERS, message, true);
+				controller.DeliverAdminMessage(m_iAdminMessageSequence, senderId, title, GC_EAdminMessageAudience.ALL_PLAYERS, message, true, false, true, title);
 		}
 	}
 
@@ -3724,8 +3730,10 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			}
 			else
 			{
-				ApplySlotLocks(slotIds, locked);
+				bool changed = ApplySlotLocks(slotIds, locked);
 				Rpc(RpcDo_ApplySlotLocks, slotIds, locked);
+				if (changed && !locked && scope == GC_ESlotLockScope.ALL)
+					AnnounceLobbyNotice("Slot selection", "Slots are unlocked.");
 			}
 		}
 		GC_AdminActionLogger.Log(requesterId, action, target, string.Format("%1 slots=%2", outcome, slotIds.Count()));
@@ -3742,7 +3750,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Apply the complete set before notifying UI. Claims and JIP slot data stay unchanged.
-	protected void ApplySlotLocks(array<int> slotIds, bool locked)
+	protected bool ApplySlotLocks(array<int> slotIds, bool locked)
 	{
 		array<GC_Slot> changed = {};
 		foreach (int slotId : slotIds)
@@ -3759,6 +3767,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		foreach (GC_Slot changedSlot : changed)
 			changedSlot.m_OnChanged.Invoke(changedSlot);
 		m_bPublishingSlotLocks = false;
+		return !changed.IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------

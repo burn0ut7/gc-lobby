@@ -216,6 +216,7 @@ modded class GC_LobbyPlayerController
 			m_GC_SetupHud = GetGame().GetWorkspace().CreateWidgets("{79C8E2442DF142AB}UI/layouts/Mission/Lobby_StagingCountdown.layout");
 			if (!m_GC_SetupHud)
 				return;
+			GC_AdminMessagePopupComponent.PlayNotificationSound();
 			m_GC_SetupTimer = TextWidget.Cast(m_GC_SetupHud.FindAnyWidget("StagingCountdownTime"));
 
 			GetGame().GetCallqueue().CallLater(GC_RefreshSetupHud, 100, true);

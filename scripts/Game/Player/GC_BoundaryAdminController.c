@@ -153,6 +153,7 @@ modded class GC_LobbyPlayerController
 			if (!m_GC_AnnouncementHud)
 				return;
 			m_GC_AnnouncementHud.SetName("LobbyAnnouncementCountdown");
+			GC_AdminMessagePopupComponent.PlayNotificationSound();
 			GetGame().GetCallqueue().CallLater(GC_RefreshAnnouncement, 100, true);
 		}
 		TextWidget heading = TextWidget.Cast(m_GC_AnnouncementHud.FindAnyWidget("StagingCountdownTitle"));
