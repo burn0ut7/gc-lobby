@@ -637,7 +637,10 @@ $required = @(@($metadata.requiredAddonIds) + @($versionPins.Keys) |
 if ($WorkerDirectory) {
     $assignment = Get-Content -LiteralPath (Join-Path $WorkerDirectory 'assignment.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($scenario -ne $assignment.scenario -or ($assignment.world -and $assignment.world -ne $world)) { throw 'Catalogue scenario or world differs from the selected header.' }
-    foreach ($id in $assignment.requiredAddonIds) { $required += Get-AddonGuid $id }
+    # GC Missions Dev owns its runtime list. Private profiles for other addons can supply extra roots.
+    if ($metadata.ownerId -ne '62D55563549DA97C') {
+        foreach ($id in $assignment.requiredAddonIds) { $required += Get-AddonGuid $id }
+    }
 }
 if ($NativeScenario -and (!$knownWorldFile -or !$metadata.ownerProject)) { throw 'Native scenarios require a loose header and an addon-qualified world.' }
 if (!$Config) { $Config = Join-Path $ServerDirectory 'configs\new-modpack.json' }
@@ -679,7 +682,6 @@ if ($template.game.admins -is [pscustomobject]) {
 $entries = [ordered]@{}
 foreach ($entry in $template.game.mods) {
     $id = Get-AddonGuid $entry.modId
-    if ($WorkerDirectory -and $id -notin $required) { continue }
     if ($entries.Contains($id) -or $id -in $stock) { throw "Duplicate or vanilla baseline entry $id" }
     $entry.PSObject.Properties.Remove('version')
     $entries[$id] = $entry

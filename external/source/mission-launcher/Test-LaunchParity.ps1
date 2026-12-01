@@ -1,0 +1,37 @@
+# An offline plan exercises the same merge used to generate the live server JSON.
+$ErrorActionPreference = 'Stop'
+$root = [IO.Directory]::CreateDirectory((Join-Path $env:TEMP ([guid]::NewGuid().ToString()))).FullName
+try {
+    $launcher = Join-Path $PSScriptRoot 'Start-GCMission.ps1'
+    $owner = '62D55563549DA97C'
+    $blood = '62FCEB51DF8527B6'
+    $csi = '5B0D1E4380971EBD'
+    $metadata = @{
+        format='gc-mission-launch-v1'; scenario='{AAAAAAAAAAAAAAAA}Missions/Test.conf'
+        world='{BBBBBBBBBBBBBBBB}Worlds/Test.ent'; ownerId=$owner
+        coverage='authored_container_graph_partial'; requiredAddonIds=@($owner,$csi)
+    }
+    $mission = Join-Path $root 'mission.json'
+    $config = Join-Path $root 'config.json'
+    $metadata | ConvertTo-Json | Set-Content -LiteralPath $mission
+    @{scenario=$metadata.scenario;world=$metadata.world;requiredAddonIds=@('CCCCCCCCCCCCCCCC')} |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'assignment.json')
+    $options = @{Mission=$mission;Config=$config;PlanOnly=$true;UseLegacySnapshot=$true;ProfileDirectory=$root}
+    foreach ($includeBlood in @($true,$false)) {
+        $mods = @(@{modId=$csi;name='CSI';required=$false})
+        if ($includeBlood) { $mods += @{modId=$blood;name='Improved Blood Effect'} }
+        @{game=@{mods=$mods}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $config
+        $manual = & $launcher @options
+        $managed = & $launcher @options -WorkerDirectory $root
+        if (($manual | ConvertTo-Json -Depth 8) -cne ($managed | ConvertTo-Json -Depth 8)) {
+            throw 'Manual and managed launch plans differ.'
+        }
+        $expected = @($csi,$owner)
+        if ($includeBlood) { $expected += $blood }
+        if (Compare-Object $expected @($managed.mods.modId)) { throw 'Unexpected mod selection.' }
+        if (!($managed.mods | Where-Object modId -eq $csi).required) { throw 'Mission requirement lost on overlap.' }
+    }
+    Write-Output 'Manual and managed plans match before and after editing the server baseline.'
+} finally {
+    [IO.Directory]::Delete($root, $true)
+}
