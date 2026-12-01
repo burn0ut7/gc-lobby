@@ -140,7 +140,7 @@ def make_plan(assignment, deployment, installed, core_ids, template, mode):
         add(identity, "deployment supplemental requirement")
     for identity, version in pins.items():
         add(identity, "mission addon version requirement")
-        if selected[identity]["version"] != version:
+        if mode == "local" and selected[identity]["version"] != version:
             raise ValueError(f"Installed addon version mismatch for {identity}={version}")
     world_guid, world_path = reference(world)
     world_files = []
@@ -158,15 +158,13 @@ def make_plan(assignment, deployment, installed, core_ids, template, mode):
         raise ValueError("Deployment must identify the packed world's addon-qualified worldFile")
     config = copy.deepcopy(template)
     config.setdefault("game", {})["scenarioId"] = scenario
-    if mode == "workshop" and any(not mod["version"] for mod in selected.values()):
-        raise ValueError("Workshop launch requires installed versions for every selected addon")
-    config["game"]["mods"] = ([{"modId": identity, "version": selected[identity]["version"], "required": True}
+    config["game"]["mods"] = ([{"modId": identity, "required": True}
                                for identity in sorted(selected)] if mode == "workshop" else [])
     plan = {"version": 1, "mode": mode, "requestId": request_id, "missionId": mission_id,
             "source": manifest["source"], "scenario": scenario, "world": world, "worldFile": world_file,
             "dependencyResolution": coverage, "headerSha256": deployment["headerSha256"],
             "mods": [selected[x] for x in sorted(selected)], "config": config}
-    if pins:
+    if pins and mode == "local":
         plan["requiredAddonVersions"] = pins
     plan["planSha256"] = hashlib.sha256(canonical(plan)).hexdigest()
     return plan

@@ -97,12 +97,13 @@ class ServerPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "metadata does not match"):
             self.plan()
 
-    def test_workshop_requires_versions(self):
-        with self.assertRaisesRegex(ValueError, "installed versions"):
-            self.plan("workshop")
-        for mod in self.installed.values():
-            mod["version"] = "1.2.3"
-        self.assertTrue(all(m["version"] == "1.2.3" for m in self.plan("workshop")["config"]["game"]["mods"]))
+    def test_workshop_always_requests_latest(self):
+        for version in ("", "1.2.3"):
+            for mod in self.installed.values():
+                mod["version"] = version
+            mods = self.plan("workshop")["config"]["game"]["mods"]
+            self.assertTrue(mods)
+            self.assertTrue(all("version" not in mod for mod in mods))
 
     def test_header_pin_requires_the_exact_installed_version(self):
         header = self.paths[2].with_name("Mission.conf")
@@ -120,7 +121,8 @@ class ServerPlanTests(unittest.TestCase):
         local = self.plan()
         self.assertEqual(local["requiredAddonVersions"], {identity: "1.0.25"})
         workshop = self.plan("workshop")
-        self.assertIn({"modId": identity, "version": "1.0.25", "required": True}, workshop["config"]["game"]["mods"])
+        self.assertNotIn("requiredAddonVersions", workshop)
+        self.assertIn({"modId": identity, "required": True}, workshop["config"]["game"]["mods"])
         for version in ("", "1.0.43"):
             self.installed[identity]["version"] = version
             with self.assertRaisesRegex(ValueError, "Installed addon version mismatch"):

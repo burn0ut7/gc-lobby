@@ -6,11 +6,11 @@ Run [Start-GCMission.bat](../../Start-GCMission.bat) with a unique GC mission fi
 Start-GCMission.bat RaceDayKunar.conf -Config "C:\Reforger\server.json"
 ```
 
-For a Workshop launch with a GC `Missions/...` ID, the launcher fetches the native header, its resource metadata and the owning project file from one commit of the public `Global-Conflicts-ArmA/gc-reforger-missions` repository on `dev`. It verifies the scenario GUID and prints the commit. This works before any addons are installed. Reforger downloads the selected Workshop content on launch. Before reporting ready, the launcher checks the downloaded mission header's world, required addon IDs and version pins against the plan. A newly pushed mission needs a published Workshop build containing its playable content.
+For a Workshop launch with a GC `Missions/...` ID, the launcher fetches the native header, its resource metadata and the owning project file from one commit of the public `Global-Conflicts-ArmA/gc-reforger-missions` repository on `dev`. It verifies the scenario GUID and prints the commit. This works before any addons are installed. Reforger downloads the selected Workshop content on launch. Before reporting ready, the launcher checks the downloaded mission header's world and required addon IDs against the plan. A newly pushed mission needs a published Workshop build containing its playable content.
 
 GC Missions supplies the shared world and header. The `m_aRuntimeAddonIds`
 field selects the providers used by that scenario. The launcher adds the server
-baseline, header owner, catalogue requirements and version pins. Reforger then
+baseline, header owner, catalogue requirements. Reforger then
 mounts the native dependencies of those roots. GC Workshop holds the optional
 providers for authoring. Keep it and optional equipment out of the server
 baseline. GC Core currently includes the ACE Dev suite and CSI. Set any further
@@ -19,8 +19,7 @@ always-on systems, including suppression or mortars, in `game.mods`.
 For reviewed GC Missions headers, the launcher reads the published Workshop
 dependency lists before starting the server. It prints the proposed set and
 identifies extra dependencies declared by the published shared libraries.
-A mismatch stops the launch before downloads. A matching shared release is
-pinned for that run, and server readiness prints the verified mounted IDs.
+A mismatch stops the launch before downloads. Reforger resolves the latest releases at launch, and server readiness prints the verified mounted IDs.
 GitHub supplies the mission selection and requirements. The playable build
 comes from Workshop. With unreviewed GC headers, `-UseLegacySnapshot` requests
 the older editor-based selection explicitly.
@@ -96,19 +95,14 @@ Use `-AddonDirectory "D:\Reforger\addons"` to choose installed headers explicitl
 The default server directory is `C:\steamCMD\steamapps\common\Arma Reforger Server`. The launcher uses `ArmaReforgerServer.exe` from that directory and `configs\new-modpack.json` beneath it. Use `-ServerDirectory "D:\Reforger Server"` to select another installation with the same layout, or `-Config "D:\configs\event.json"` to override the server JSON. Add `-PlanOnly` to preview the scenario and mod list.
 
 Keep the header's adjacent `.conf.meta` and owning `addon.gproj` in their original layout. Use the header from the published build available to the server. For deployments that use portable metadata, `-ExportMetadata "Operation.launch.json"` can export a header and the launcher also accepts that export as input. A mission with script-selected content can declare extra Workshop GUIDs
-in its catalogue's `m_aRequiredAddonIds`. To require a specific release, add
-`m_aRequiredAddonVersions` at the root of the native header with quoted
-`GUID=version` entries. The portable export carries those entries in
-`requiredAddonVersions`. Each entry also requires the addon by GUID. The
-launcher rejects a conflicting server config pin and checks the selected local
-or downloaded package version. Schema 1 captures fewer references
+in its catalogue's `m_aRequiredAddonIds`. Legacy `m_aRequiredAddonVersions` entries still require each named addon by GUID. Workshop launches always request the latest published versions. Local diagnostic runs can verify explicitly pinned local packages. Schema 1 captures fewer references
 than schema 2. Inherited headers and missing snapshots require a self-contained
 metadata export for this prototype.
 
 **Live server output.** Run the batch file in Command Prompt. The dedicated server inherits that window and writes its full console output there, including Workshop downloads and mission loading. The launcher prints the verified readiness result in the same window. For troubleshooting, use the current run's engine `console.log` in the profile's `logs` folder.
 
 **What happens on launch.** The script reads the base config afresh. It keeps
-baseline mod entries, including version pins, and adds the mission owner,
+baseline mod entries, dropping any template versions, and adds the mission owner,
 author-declared requirements and the selected runtime roots by GUID. An optional
 baseline entry becomes required for that launch if the mission names it.
 Unpinned versions follow Workshop resolution. Reforger receives `-config` with
@@ -119,7 +113,7 @@ config includes the server's private settings.
 
 Workshop downloads the native dependencies. After startup the launcher checks
 the nonce-bound GC receipt against the scenario, world and exact addon closure
-read from the cache's downloaded projects. It checks configured version pins.
+read from the cache's downloaded projects.
 When the world's loose metadata is available in the mission addon, it also
 checks that exact world owner. Otherwise it checks the world GUID and resource
 path and requires a loaded world owner. Startup waits indefinitely by default, including while Workshop downloads run.
@@ -236,8 +230,8 @@ python .\mission_launch.py config `
 ```
 
 The template's server settings are retained. `game.scenarioId` and `game.mods`
-are replaced, not appended; every selected mod is required and version-pinned.
-Missing versions, incomplete scans, changed files, changed metadata sets, newly
+are replaced, not appended; every selected mod is required and follows the latest Workshop release.
+Incomplete scans, changed files, changed metadata sets, newly
 added scripts and newly added/deleted world layers block config creation.
 New packed archives also invalidate the saved scan.
 Keep the template/output private if they contain server passwords.

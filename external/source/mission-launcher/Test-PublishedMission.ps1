@@ -86,7 +86,7 @@ $metadata = [pscustomobject]@{scenario='mission';world='world';ownerId=$missions
 $published = [pscustomobject]@{scenario='mission';world='world';ownerId=$missions;coverage='authored_container_graph_partial';declaredAddonIds=@($coreId);requiredAddonIds=@($missions,$coreId,$unused)}
 $mounted = @($missions,$coreId)
 Assert-PublishedMission $metadata $published $mounted
-foreach ($case in 'missingReviewed','missingDeclared','changedWorld','changedPins','changedReviewed','localSource') {
+foreach ($case in 'missingReviewed','missingDeclared','changedWorld','changedReviewed','localSource') {
     $expected = $metadata.psobject.Copy()
     $installed = $published.psobject.Copy()
     $receipt = $mounted
@@ -94,7 +94,7 @@ foreach ($case in 'missingReviewed','missingDeclared','changedWorld','changedPin
         missingReviewed { $receipt = @($coreId) }
         missingDeclared { $installed.declaredAddonIds = @($unused) }
         changedWorld { $installed.world = 'different' }
-        changedPins { $installed | Add-Member requiredAddonVersions @('2222222222222222=2.0.0') }
+
         changedReviewed { $installed.coverage = $expected.coverage }
         localSource { $expected.githubOwner = $null }
     }
@@ -102,3 +102,6 @@ foreach ($case in 'missingReviewed','missingDeclared','changedWorld','changedPin
     try { Assert-PublishedMission $expected $installed $receipt } catch { $rejected = $true }
     if (!$rejected) { throw "Published header check accepted $case" }
 }
+
+$published | Add-Member requiredAddonVersions @("$coreId=0.0.1")
+Assert-PublishedMission $metadata $published $mounted

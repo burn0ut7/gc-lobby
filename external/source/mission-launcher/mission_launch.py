@@ -382,10 +382,8 @@ def make_config(manifest, template):
     config = json.loads(json.dumps(template))
     game = config["game"]
     game["scenarioId"] = manifest["scenarioId"]
-    game["mods"] = [{k: mod[k] for k in ("modId", "name", "version", "required")}
+    game["mods"] = [{k: mod[k] for k in ("modId", "name", "required")}
                     for mod in manifest["mods"]]
-    if any(not mod["version"] for mod in game["mods"]):
-        raise ValueError("Workshop configuration requires installed version metadata for every selected addon")
     game["modsRequiredByDefault"] = True
     return config
 

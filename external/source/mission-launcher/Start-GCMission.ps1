@@ -156,10 +156,11 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
 }
 
 function Assert-PublishedMission($metadata, $published, $actual) {
-    if (!$published -or $published.scenario -ne $metadata.scenario -or $published.world -ne $metadata.world -or
-        $published.ownerId -ne $metadata.ownerId -or
-        (($metadata.requiredAddonVersions -join ',') -ne ($published.requiredAddonVersions -join ','))) {
-        throw 'Published Workshop mission requirements differ from the selected header.'
+    if (!$published) { throw "Workshop has no readable GC mission header for $($metadata.scenario) in addon $($metadata.ownerId)." }
+    foreach ($field in 'scenario','world','ownerId') {
+        if ($published.$field -ne $metadata.$field) {
+            throw "Published mission $field differs: requested '$($metadata.$field)', installed '$($published.$field)'."
+        }
     }
     $legacyCapture = $metadata.githubOwner -eq '62D55563549DA97C' -and
         $metadata.coverage -eq 'reviewed mission runtime requirements' -and
@@ -418,19 +419,13 @@ foreach ($entry in $template.game.mods) {
     $id = Get-AddonGuid $entry.modId
     if ($WorkerDirectory -and $id -notin $required) { continue }
     if ($entries.Contains($id) -or $id -in $stock) { throw "Duplicate or vanilla baseline entry $id" }
+    $entry.PSObject.Properties.Remove('version')
     $entries[$id] = $entry
 }
 $baseline = @($entries.Keys)
 foreach ($id in $required) {
     if (!$entries.Contains($id)) { $entries[$id] = [pscustomobject]@{modId=$id} }
     Set-Field $entries[$id] required $true
-}
-foreach ($id in $versionPins.Keys) {
-    $expected = $versionPins[$id]
-    if ($entries[$id].version -and $entries[$id].version -cne $expected) {
-        throw "Server template version conflicts with the mission requirement for ${id}=$expected"
-    }
-    Set-Field $entries[$id] version $expected
 }
 Set-Field $template.game scenarioId $scenario
 Set-Field $template.game mods @($entries.Values)
@@ -498,7 +493,7 @@ function Read-WorkshopPage($id, [string]$suffix) {
     return $props
 }
 
-function Get-WorkshopRelease($id, $pin) {
+function Get-WorkshopRelease($id) {
     $asset = (Read-WorkshopPage $id '').asset
     $version = $asset.currentVersionNumber
     $release = @($asset.versions | Where-Object { $_.version -ceq $version -and $_.published })
@@ -509,24 +504,6 @@ function Get-WorkshopRelease($id, $pin) {
         $dep = Get-AddonGuid $row.asset.id
         if ($deps.ContainsKey($dep) -or !$row.asset.name) { throw "Invalid Workshop dependencies for $id." }
         $deps[$dep] = $row.asset.name
-    }
-    if ($pin -and $pin -cne $version) {
-        $page = 1
-        do {
-            $history = Read-WorkshopPage $id "/changelog?page=$page"
-            if ($history.page -ne $page -or $history.perPage -lt 1) { throw "Invalid Workshop version history for $id." }
-            $row = @($history.changelogs.rows | Where-Object { $_.assetId -eq $id -and $_.version -ceq $pin -and $_.published })
-            if ($row.Count -eq 1) { break }
-            $page++
-        } while (($page - 1) * $history.perPage -lt $history.changelogs.count)
-        if ($row.Count -ne 1 -or $row[0].dependencyTree.dependenciesFull -isnot [array]) { throw "Cannot verify Workshop release $id=$pin." }
-        $pinned = @{}
-        foreach ($record in $row[0].dependencyTree.dependenciesFull) {
-            $dep = Get-AddonGuid $record.id
-            $pinned[$dep] = if ($deps[$dep]) { $deps[$dep] } else { $dep }
-        }
-        $deps = $pinned
-        $version = $pin
     }
     [pscustomobject]@{id=$id; name=$asset.name; version=$version; deps=$deps}
 }
@@ -539,7 +516,7 @@ function Get-WorkshopReview($entries, $requiredByDefault) {
     $unexpected = @{}
     $releases = @{}
     foreach ($id in @($core + @($entries.Keys) | Sort-Object -Unique)) {
-        try { $r = Get-WorkshopRelease $id $entries[$id].version }
+        try { $r = Get-WorkshopRelease $id }
         catch {
             $entry = $entries[$id]
             $optional = $entry -and ($entry.required -eq $false -or ($null -eq $entry.required -and $requiredByDefault -eq $false))
@@ -584,10 +561,7 @@ if (!$Local -and $coverage -eq 'reviewed mission runtime requirements' -and $met
         foreach ($issue in @($review.unexpected.Values | Sort-Object)) { Write-Host $issue }
         throw 'Published shared libraries still require extra addons. Stopped before server startup or Workshop downloads.'
     }
-    # Launch the same shared library releases inspected in this invocation.
-    foreach ($id in @('62D55563549DA97C','6156F2F771D5D73E')) {
-        if ($entries.Contains($id)) { Set-Field $entries[$id] version $review.releases[$id].version }
-    }
+
 }
 if ($PlanOnly) {
     Write-Host "Scenario $scenario ($coverage)"
@@ -746,11 +720,7 @@ try {
                     $published = Read-PackedMission (Get-Item -LiteralPath $owner.directory) $resource
                     Assert-PublishedMission $metadata $published $actual
                 }
-                foreach ($id in $entries.Keys) {
-                    if ($entries[$id].version -and $id -in $actual) {
-                        Assert-AddonVersion $selected[$id] $id $entries[$id].version
-                    }
-                }
+
             }
             $allowedWorlds = @($knownWorldFile)
             if (!$knownWorldFile) {
