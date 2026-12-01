@@ -11,17 +11,28 @@ if "%~1"=="" (
 set "GC_LAUNCH_BUNDLE=%~f0"
 set "GC_LAUNCH_TEMP=%TEMP%\gc-launch-%RANDOM%-%RANDOM%-%RANDOM%.ps1"
 set "GC_LAUNCH_PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if /i "%~1"=="--website-launch" goto website_console
+:run
 "%GC_LAUNCH_PS%" -NoProfile -Command "$ErrorActionPreference='Stop'; $s=[IO.File]::ReadAllText($env:GC_LAUNCH_BUNDLE); $i=$s.IndexOf([char]10+'#requires -Version'); if ($i -lt 0) {throw 'Missing launcher payload'}; $b=[Text.Encoding]::UTF8.GetBytes($s.Substring($i+1)); $f=[IO.File]::Open($env:GC_LAUNCH_TEMP,'CreateNew','Write','None'); try {$f.Write($b,0,$b.Length)} finally {$f.Dispose()}"
 if errorlevel 1 exit /b 1
 if /i "%~1"=="--website-launch" goto website_launch
 "%GC_LAUNCH_PS%" -NoProfile -ExecutionPolicy RemoteSigned -File "%GC_LAUNCH_TEMP%" %*
 goto launch_finished
 :website_launch
-"%GC_LAUNCH_PS%" -NoProfile -ExecutionPolicy RemoteSigned -Command "$ErrorActionPreference='Stop'; $job=Get-Content -LiteralPath $env:GC_LOBBY_JOB -Raw -Encoding UTF8 | ConvertFrom-Json; $params=@{}; foreach($field in $job.PSObject.Properties){$params[$field.Name]=$field.Value}; Start-Transcript -LiteralPath (Join-Path $params.WorkerDirectory 'launcher.log') | Out-Null; try { & $env:GC_LAUNCH_TEMP @params } finally { Stop-Transcript | Out-Null }"
+"%GC_LAUNCH_PS%" -NoProfile -ExecutionPolicy RemoteSigned -Command "$ErrorActionPreference='Stop'; $job=Get-Content -LiteralPath $env:GC_LOBBY_JOB -Raw -Encoding UTF8 | ConvertFrom-Json; $params=@{}; foreach($field in $job.PSObject.Properties){$params[$field.Name]=$field.Value}; $log=Join-Path $params.WorkerDirectory 'launcher.log'; Start-Transcript -LiteralPath $log | Out-Null; try { Write-Host ('Mission: '+$params.Mission); Write-Host ('Launcher transcript: '+$log); & $env:GC_LAUNCH_TEMP @params } catch { Write-Host ($_ | Out-String) -ForegroundColor Red; exit 1 } finally { Stop-Transcript | Out-Null }"
 :launch_finished
 set "GC_LAUNCH_EXIT=%ERRORLEVEL%"
 "%GC_LAUNCH_PS%" -NoProfile -Command "[IO.File]::Delete($env:GC_LAUNCH_TEMP); if ($env:GC_LAUNCH_EXIT -ne '0') { $cmd=(Get-CimInstance Win32_Process -Filter ('ProcessId='+$PID)).ParentProcessId; $parent=(Get-CimInstance Win32_Process -Filter ('ProcessId='+$cmd)).ParentProcessId; if ((Get-Process -Id $parent -ErrorAction SilentlyContinue).ProcessName -eq 'explorer') { $null=Read-Host 'Press Enter to close' } }"
 exit /b %GC_LAUNCH_EXIT%
+:website_console
+rem Explicitly attach launcher and engine streams to the new console, even when the worker redirects its own output.
+call :run --website-launch <CON >CON 2>&1
+set "GC_WEBSITE_EXIT=%ERRORLEVEL%"
+if "%GC_WEBSITE_EXIT%"=="0" exit /b 0
+echo Mission launcher exited with code %GC_WEBSITE_EXIT%. >CON
+rem Keep this same console open for inspection while returning the failure immediately to the worker.
+start "" /b "%ComSpec%" /d /c pause <CON >CON 2>&1
+exit /b %GC_WEBSITE_EXIT%
 #requires -Version 5.1
 [CmdletBinding(DefaultParameterSetName='Launch')]
 param(
@@ -909,6 +920,7 @@ try {
         "Scenario: $scenario", "Executable: $exe", "Working directory: $workingDirectory",
         "Arguments: $($quoted -join ' ')", "Engine logs: $(Join-Path $profilePath 'logs')"
     ))
+    Write-Host "Starting Reforger for $scenario. Engine logs: $(Join-Path $profilePath 'logs')"
     try {
         $info = New-Object Diagnostics.ProcessStartInfo
         $info.FileName = $exe
@@ -935,7 +947,8 @@ try {
             throw "$failure See $launchLog and the engine logs in $(Join-Path $profilePath 'logs')."
         }
         if ($StartupTimeoutSeconds -gt 0 -and $timer.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) { throw "Timed out waiting for startup receipt. See $profilePath." }
-        if ([IO.File]::Exists($ownerStop) -or ($WorkerDirectory -and [IO.File]::Exists($workerStop))) { return }
+        if ($WorkerDirectory -and [IO.File]::Exists($workerStop)) { throw "The website worker stopped this launch before receiving a verified startup receipt. See $launchLog." }
+        if ([IO.File]::Exists($ownerStop)) { return }
         if ($NativeScenario) {
             # A fresh engine log binds world initialization and network startup to this launch.
             $logs = Get-ChildItem -LiteralPath (Join-Path $profilePath 'logs') -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 2

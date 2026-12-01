@@ -658,6 +658,7 @@ try {
         "Scenario: $scenario", "Executable: $exe", "Working directory: $workingDirectory",
         "Arguments: $($quoted -join ' ')", "Engine logs: $(Join-Path $profilePath 'logs')"
     ))
+    Write-Host "Starting Reforger for $scenario. Engine logs: $(Join-Path $profilePath 'logs')"
     try {
         $info = New-Object Diagnostics.ProcessStartInfo
         $info.FileName = $exe
@@ -684,7 +685,8 @@ try {
             throw "$failure See $launchLog and the engine logs in $(Join-Path $profilePath 'logs')."
         }
         if ($StartupTimeoutSeconds -gt 0 -and $timer.Elapsed.TotalSeconds -ge $StartupTimeoutSeconds) { throw "Timed out waiting for startup receipt. See $profilePath." }
-        if ([IO.File]::Exists($ownerStop) -or ($WorkerDirectory -and [IO.File]::Exists($workerStop))) { return }
+        if ($WorkerDirectory -and [IO.File]::Exists($workerStop)) { throw "The website worker stopped this launch before receiving a verified startup receipt. See $launchLog." }
+        if ([IO.File]::Exists($ownerStop)) { return }
         if ($NativeScenario) {
             # A fresh engine log binds world initialization and network startup to this launch.
             $logs = Get-ChildItem -LiteralPath (Join-Path $profilePath 'logs') -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 2
