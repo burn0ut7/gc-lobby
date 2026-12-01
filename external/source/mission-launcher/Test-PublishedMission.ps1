@@ -81,27 +81,34 @@ foreach ($mode in @('runtime','capture','legacy','unavailable','bad')) {
     }
 }
 
-# A legacy editor scan may contain unused addons, but explicit requirements still apply.
-$metadata = [pscustomobject]@{scenario='mission';world='world';ownerId=$missions;githubOwner=$missions;coverage='reviewed mission runtime requirements';requiredAddonIds=@($missions,$coreId)}
-$published = [pscustomobject]@{scenario='mission';world='world';ownerId=$missions;coverage='authored_container_graph_partial';declaredAddonIds=@($coreId);requiredAddonIds=@($missions,$coreId,$unused)}
-$mounted = @($missions,$coreId)
-Assert-PublishedMission $metadata $published $mounted
-foreach ($case in 'missingReviewed','missingDeclared','changedWorld','changedReviewed','localSource') {
-    $expected = $metadata.psobject.Copy()
-    $installed = $published.psobject.Copy()
-    $receipt = $mounted
-    switch ($case) {
-        missingReviewed { $receipt = @($coreId) }
-        missingDeclared { $installed.declaredAddonIds = @($unused) }
-        changedWorld { $installed.world = 'different' }
-
-        changedReviewed { $installed.coverage = $expected.coverage }
-        localSource { $expected.githubOwner = $null }
-    }
-    $rejected = $false
-    try { Assert-PublishedMission $expected $installed $receipt } catch { $rejected = $true }
-    if (!$rejected) { throw "Published header check accepted $case" }
+# Exercise the receipt path used after the game acknowledges a reviewed GC mission.
+$scenario='{5C50C66D8367E646}Missions/Til/TrenchAssault.conf'
+$world='{360FED920A0A73AC}worlds/Til/TrenchAssault/TrenchAssault.ent'
+$worldPath=(Get-Resource $world '.ent').path
+$nonce='62f27ae1-152e-4791-8e9b-d7317b146ec7'
+$metadata=[pscustomobject]@{scenario=$scenario;world=$world;ownerId=$missions;githubOwner=$missions;coverage='reviewed mission runtime requirements';requiredAddonIds=@($missions,$coreId)}
+$owner=[pscustomobject]@{name='GlobalConflictsMissionsDev';directory=$PSScriptRoot}
+$selected=@{}; $selected[$missions]=$owner; $selected[$coreId]=[pscustomobject]@{name='Core'}
+$receipt=[pscustomobject]@{version=1;launchId=$nonce;scenario=$scenario;world=$world;worldFile=$worldPath;headerWorldFile=$worldPath}
+$mounted=@($missions,$coreId)
+function Read-PackedMission { throw 'Packed header lookup attempted' }
+Assert-RuntimeReceipt $receipt $nonce $scenario $world $null $selected $mounted
+Confirm-InstalledMission $metadata $owner $requested $mounted
+foreach ($field in 'launchId','scenario','world','worldFile','addons') {
+    $bad=$receipt.psobject.Copy()
+    $actual=$mounted
+    if ($field -eq 'addons') { $actual=@($missions) } else { $bad.$field='wrong' }
+    try {
+        Assert-RuntimeReceipt $bad $nonce $scenario $world $null $selected $actual
+        throw "Accepted incorrect $field"
+    } catch { if ($_.Exception.Message -notlike 'Server receipt differs*') { throw } }
 }
-
-$published | Add-Member requiredAddonVersions @("$coreId=0.0.1")
-Assert-PublishedMission $metadata $published $mounted
+try {
+    Confirm-InstalledMission $metadata $owner $requested @($missions)
+    throw 'Accepted missing required addon'
+} catch { if ($_.Exception.Message -notlike 'Required Workshop addon*') { throw } }
+$metadata.githubOwner=$null
+try {
+    Confirm-InstalledMission $metadata $owner $requested $mounted
+    throw 'Skipped independent header validation for a local source'
+} catch { if ($_.Exception.Message -ne 'Packed header lookup attempted') { throw } }

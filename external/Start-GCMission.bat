@@ -417,23 +417,41 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $metadata
 }
 
-function Assert-PublishedMission($metadata, $published, $actual) {
+function Assert-RuntimeReceipt($receipt, $nonce, $scenario, $world, $knownWorldFile, $selected, $actual) {
+    $resource = Get-Resource $scenario '.conf'
+    $worldResource = Get-Resource $world '.ent'
+    $allowedWorlds = @($knownWorldFile)
+    if (!$knownWorldFile) {
+        $allowedWorlds = foreach ($name in @('core','ArmaReforger') + @($selected.Values.name)) { '$' + $name + ':' + $worldResource.path }
+    }
+    # Workshop builds can report both engine paths relative to their mount.
+    # The receipt's world GUID is checked independently below.
+    if (!$Local -and !$knownWorldFile -and $receipt.headerWorldFile -eq $worldResource.path) {
+        $allowedWorlds += $worldResource.path
+    }
+    if ($receipt.launchId -cne $nonce -or $receipt.version -ne 1 -or $receipt.scenario -notin @($scenario,$resource.id) -or
+        $receipt.world -notin @($world,$worldResource.id) -or $receipt.worldFile -notin $allowedWorlds -or
+        (Compare-Object @($selected.Keys) $actual)) { throw 'Server receipt differs from the requested scenario, world or addon set' }
+}
+
+# Called after the live receipt has matched the launch, scenario, world and mounted projects.
+function Confirm-InstalledMission($metadata, $owner, $resource, $actual) {
+    if ($metadata.githubOwner -eq '62D55563549DA97C' -and $metadata.ownerId -eq $metadata.githubOwner -and
+        $metadata.coverage -eq 'reviewed mission runtime requirements') {
+        foreach ($id in @($metadata.ownerId) + @($metadata.requiredAddonIds)) {
+            if ($id -notin $actual -and $id -notin $stock) { throw "Required Workshop addon $id is missing from the server receipt." }
+        }
+        Write-Host 'Running server confirmed the reviewed GC Missions Dev scenario, world and mounted addons.'
+        return
+    }
+    $published = Read-PackedMission (Get-Item -LiteralPath $owner.directory) $resource
     if (!$published) { throw "Workshop has no readable GC mission header for $($metadata.scenario) in addon $($metadata.ownerId)." }
     foreach ($field in 'scenario','world','ownerId') {
         if ($published.$field -ne $metadata.$field) {
             throw "Published mission $field differs: requested '$($metadata.$field)', installed '$($published.$field)'."
         }
     }
-    $legacyCapture = $metadata.githubOwner -eq '62D55563549DA97C' -and
-        $metadata.coverage -eq 'reviewed mission runtime requirements' -and
-        $published.coverage -in @('authored_container_graph_partial','placed-prefab references only (schema 1)')
-    if ($legacyCapture) {
-        # The old editor capture can include unused content. Explicit requirements from
-        # either header must still be present in this launch's mounted-addon receipt.
-        foreach ($id in @($metadata.requiredAddonIds) + @($published.declaredAddonIds)) {
-            if ($id -notin $actual -and $id -notin $stock) { throw "Required Workshop addon $id is missing from the server receipt." }
-        }
-    } elseif (Compare-Object @($metadata.requiredAddonIds) @($published.requiredAddonIds)) {
+    if (Compare-Object @($metadata.requiredAddonIds) @($published.requiredAddonIds)) {
         throw 'Published Workshop mission requirements differ from the selected header.'
     }
 }
@@ -968,6 +986,7 @@ try {
         }
         if ($receipt -and $receipt.launchId -ceq $nonce) {
             $actual = @($receipt.addonGuids | Where-Object { $_ -notin $stock } | Sort-Object -Unique)
+            $owner = $null
             if (!$Local) {
                 # The engine has fetched the declared Workshop mods and their native dependencies.
                 $installed = Get-Projects @() @((Join-Path $cache 'addons'))
@@ -982,23 +1001,10 @@ try {
                     if ($metadata.PSObject.Properties['githubOwnerDependencies'] -and (Compare-Object @($metadata.githubOwnerDependencies) @($owner.dependencies | Sort-Object -Unique))) {
                         throw 'Workshop mission project dependencies differ from GC Missions Dev. Publish the updated shared addon.'
                     }
-                    $published = Read-PackedMission (Get-Item -LiteralPath $owner.directory) $resource
-                    Assert-PublishedMission $metadata $published $actual
                 }
-
             }
-            $allowedWorlds = @($knownWorldFile)
-            if (!$knownWorldFile) {
-                $allowedWorlds = foreach ($name in @('core','ArmaReforger') + @($selected.Values.name)) { '$' + $name + ':' + $worldResource.path }
-            }
-            # Workshop builds can report both engine paths relative to their mount.
-            # The receipt's world GUID is checked independently below.
-            if (!$Local -and !$knownWorldFile -and $receipt.headerWorldFile -eq $worldResource.path) {
-                $allowedWorlds += $worldResource.path
-            }
-            if ($receipt.version -ne 1 -or $receipt.scenario -notin @($scenario,$resource.id) -or
-                $receipt.world -notin @($world,$worldResource.id) -or $receipt.worldFile -notin $allowedWorlds -or
-                (Compare-Object @($selected.Keys) $actual)) { throw 'Server receipt differs from the requested scenario, world or addon set' }
+            Assert-RuntimeReceipt $receipt $nonce $scenario $world $knownWorldFile $selected $actual
+            if ($owner) { Confirm-InstalledMission $metadata $owner $resource $actual }
             break
         }
         Start-Sleep -Milliseconds 500
