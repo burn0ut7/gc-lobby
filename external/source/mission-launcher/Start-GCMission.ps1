@@ -594,6 +594,51 @@ if ($PlanOnly) {
     return $plan
 }
 
+function Enter-LaunchProfile([string]$profilePath, [string]$exe, [bool]$handoff) {
+    $active = Join-Path $profilePath 'gc-launch.active'
+    $lockPath = Join-Path $profilePath 'gc-launch.lock'
+    $prior = $null
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        try { $held = [IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None'); break }
+        catch [IO.IOException] {
+            if (($_.Exception.HResult -band 0xffff) -notin 32,33 -or !$handoff) { throw }
+        }
+        if ($timer.Elapsed.TotalSeconds -ge 30) { throw "Another launcher still holds $lockPath. Its server may still be running." }
+        try { $current = [IO.File]::ReadAllText($active) }
+        catch [IO.FileNotFoundException] { Start-Sleep -Milliseconds 200; continue }
+        if ($null -eq $prior) {
+            if ($current -notmatch '^Launch ([0-9a-f-]{36}), scenario ') { throw "Unrecognized profile marker: $active" }
+            $prior = $current
+            $stopId = [guid]::Parse($Matches[1]).ToString()
+            [IO.File]::WriteAllText((Join-Path $profilePath "gc-launch.stop.$stopId"),'')
+        } elseif ($prior -cne $current) { throw "Another launch took ownership of $active." }
+        Start-Sleep -Milliseconds 200
+    }
+    try {
+        if ([IO.File]::Exists($active)) {
+            $current = [IO.File]::ReadAllText($active)
+            if ($null -ne $prior -and $current -cne $prior) { throw "Another launch took ownership of $active." }
+            $pattern = '^Launch ([0-9a-f-]{36}), scenario [^\r\n]+, profile ' + [regex]::Escape($profilePath) + '$'
+            if ($current -notmatch $pattern) { throw "Unrecognized profile marker: $active" }
+            $staleId = [guid]::Parse($Matches[1]).ToString()
+            # The launcher lock dies with its process. Its engine child can survive it.
+            $names = @('ArmaReforgerServer.exe',[IO.Path]::GetFileName($exe))
+            $servers = @(Get-CimInstance Win32_Process -Property Name,ProcessId,CommandLine -ErrorAction Stop | Where-Object {
+                $_.Name -in $names -or $_.Name -like 'ArmaReforger*.exe' -or
+                ($_.CommandLine -like '*-gcLaunchId*' -and $_.CommandLine -like "*$staleId*")
+            })
+            if ($servers.Count) {
+                throw "Profile marker for launch $staleId remains and Reforger is running (PID $($servers.ProcessId -join ', ')). Leaving $active intact."
+            }
+            [IO.File]::Delete((Join-Path $profilePath "gc-launch.stop.$staleId"))
+            [IO.File]::Delete($active)
+            Write-Host "Recovered unused profile from launch $staleId."
+        }
+        return $held
+    } catch { $held.Dispose(); throw }
+}
+
 if (!$ServerExe) { $ServerExe = Join-Path $ServerDirectory 'ArmaReforgerServer.exe' }
 $exe = (Get-Item -LiteralPath $ServerExe).FullName
 $profilePath = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProfileDirectory)).FullName
@@ -621,22 +666,8 @@ if ($WorkerDirectory) {
         $service.Stop()
         $service.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(45))
     }
-    if ([IO.File]::Exists($active)) {
-        $prior = [IO.File]::ReadAllText($active)
-        if ($prior -notmatch '^Launch ([0-9a-f-]{36}), scenario ') { throw 'Unknown launcher ownership marker' }
-        $priorNonce = [guid]::Parse($Matches[1]).ToString()
-        $priorStop = Join-Path $profilePath ("gc-launch.stop." + $priorNonce)
-        [IO.File]::WriteAllText($priorStop,'')
-        $handoff = [Diagnostics.Stopwatch]::StartNew()
-        while ([IO.File]::Exists($active)) {
-            if ([IO.File]::ReadAllText($active) -ne $prior -or $handoff.Elapsed.TotalSeconds -ge 30) {
-                throw 'Previous launcher did not release its server profile. Inspect the active marker.'
-            }
-            Start-Sleep -Milliseconds 200
-        }
-    }
 }
-$lock = [IO.File]::Open((Join-Path $profilePath 'gc-launch.lock'),'OpenOrCreate','ReadWrite','None')
+$lock = Enter-LaunchProfile $profilePath $exe ([bool]$WorkerDirectory)
 $child = $null
 $stage = $null
 $ownsMarker = $false
