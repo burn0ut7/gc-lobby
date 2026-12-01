@@ -212,10 +212,13 @@ class Worker:
             job = run / "parameters.json"
             save(job, parameters)
             environment["GC_LOBBY_JOB"] = str(job)
-            external = Path(__file__).resolve().parents[2]
+            launcher_directory = Path(settings.get("launcherDirectory", Path(__file__).resolve().parents[2]))
+            launcher = launcher_directory / "Start-GCMission.bat"
+            if not launcher.is_file():
+                raise FileNotFoundError(f"Missing GC mission launcher: {launcher}")
             shell = Path(os.environ["SystemRoot"]) / "System32" / "cmd.exe"
-            pending = subprocess.Popen([str(shell), "/d", "/c", "Start-GCMission.bat", "--website-launch"],
-                                       cwd=external, env=environment, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            pending = subprocess.Popen([str(shell), "/d", "/c", r".\Start-GCMission.bat", "--website-launch"],
+                                       cwd=launcher_directory, env=environment, creationflags=subprocess.CREATE_NEW_CONSOLE)
         else:
             with (run / "launcher.log").open("wb") as output:
                 pending = subprocess.Popen(args, env=environment, stdout=output, stderr=subprocess.STDOUT,
@@ -342,7 +345,8 @@ def lobby_settings():
     return {"apiUrl": "https://new.globalconflicts.net", "credentialEnvironment": "GC_MISSION_LAUNCH_KEY",
             "stateDirectory": r"C:\GC\private\mission-launch-state",
             "executable": str(GC_SERVER / "ArmaReforgerServer.exe"),
-            "startMission": {"config": str(GC_CONFIG), "profileDirectory": str(profile),
+            "startMission": {"launcherDirectory": r"C:\ArmAServers\scripts\reforger",
+                             "config": str(GC_CONFIG), "profileDirectory": str(profile),
                              "addonDownloadDirectory": str(profile)}}
 
 
