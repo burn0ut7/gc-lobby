@@ -174,12 +174,11 @@ function Assert-RuntimeReceipt($receipt, $nonce, $scenario, $world, $knownWorldF
 
 # Called after the live receipt has matched the launch, scenario, world and mounted projects.
 function Confirm-InstalledMission($metadata, $owner, $resource, $actual) {
-    if ($metadata.githubOwner -eq '62D55563549DA97C' -and $metadata.ownerId -eq $metadata.githubOwner -and
-        $metadata.coverage -eq 'reviewed mission runtime requirements') {
+    if ($metadata.githubOwner -and $metadata.ownerId -eq $metadata.githubOwner) {
         foreach ($id in @($metadata.ownerId) + @($metadata.requiredAddonIds)) {
             if ($id -notin $actual -and $id -notin $stock) { throw "Required Workshop addon $id is missing from the server receipt." }
         }
-        Write-Host 'Running server confirmed the reviewed GC Missions Dev scenario, world and mounted addons.'
+        Write-Host 'Running server confirmed the GitHub mission scenario, world and mounted addons.'
         return
     }
     $published = Read-PackedMission (Get-Item -LiteralPath $owner.directory) $resource

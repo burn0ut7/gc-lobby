@@ -6,7 +6,7 @@ Run [Start-GCMission.bat](../../Start-GCMission.bat) with a unique GC mission fi
 Start-GCMission.bat RaceDayKunar.conf -Config "C:\Reforger\server.json"
 ```
 
-For a Workshop launch with a GC `Missions/...` ID, the launcher fetches the native header, its resource metadata and the owning project file from one commit of the public `Global-Conflicts-ArmA/gc-reforger-missions` repository on `dev`. It verifies the scenario GUID and prints the commit. This works before any addons are installed. Reforger downloads the selected Workshop content on launch. For reviewed GC Missions Dev headers, readiness uses the running game's launch receipt to verify the scenario, world and exact mounted addon set. This also works when Workshop omits the mission from its scenario index. A newly pushed mission needs a published Workshop build containing its playable content.
+For a Workshop launch with a GC `Missions/...` ID, the launcher fetches the native header, its resource metadata and the owning project file from one commit of the public `Global-Conflicts-ArmA/gc-reforger-missions` repository on `dev`. It verifies the scenario GUID and prints the commit. This works before any addons are installed. Reforger downloads the selected Workshop content on launch. For GC mission headers resolved from GitHub, readiness uses the running game's launch receipt to verify the scenario, world and exact mounted addon set. This also works when Workshop omits the mission from its scenario index. A newly pushed mission needs a published Workshop build containing its playable content.
 
 GC Missions supplies the shared world and header. The `m_aRuntimeAddonIds`
 field selects the providers used by that scenario. The launcher adds the server

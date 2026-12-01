@@ -107,6 +107,8 @@ try {
     Confirm-InstalledMission $metadata $owner $requested @($missions)
     throw 'Accepted missing required addon'
 } catch { if ($_.Exception.Message -notlike 'Required Workshop addon*') { throw } }
+$metadata.coverage='authored_container_graph_partial'
+Confirm-InstalledMission $metadata $owner $requested $mounted
 $metadata.githubOwner=$null
 try {
     Confirm-InstalledMission $metadata $owner $requested $mounted
