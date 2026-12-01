@@ -13,7 +13,12 @@ set "GC_LAUNCH_TEMP=%TEMP%\gc-launch-%RANDOM%-%RANDOM%-%RANDOM%.ps1"
 set "GC_LAUNCH_PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 "%GC_LAUNCH_PS%" -NoProfile -Command "$ErrorActionPreference='Stop'; $s=[IO.File]::ReadAllText($env:GC_LAUNCH_BUNDLE); $i=$s.IndexOf([char]10+'#requires -Version'); if ($i -lt 0) {throw 'Missing launcher payload'}; $b=[Text.Encoding]::UTF8.GetBytes($s.Substring($i+1)); $f=[IO.File]::Open($env:GC_LAUNCH_TEMP,'CreateNew','Write','None'); try {$f.Write($b,0,$b.Length)} finally {$f.Dispose()}"
 if errorlevel 1 exit /b 1
+if /i "%~1"=="--website-launch" goto website_launch
 "%GC_LAUNCH_PS%" -NoProfile -ExecutionPolicy RemoteSigned -File "%GC_LAUNCH_TEMP%" %*
+goto launch_finished
+:website_launch
+"%GC_LAUNCH_PS%" -NoProfile -ExecutionPolicy RemoteSigned -Command "$ErrorActionPreference='Stop'; $job=Get-Content -LiteralPath $env:GC_LOBBY_JOB -Raw -Encoding UTF8 | ConvertFrom-Json; $params=@{}; foreach($field in $job.PSObject.Properties){$params[$field.Name]=$field.Value}; Start-Transcript -LiteralPath (Join-Path $params.WorkerDirectory 'launcher.log') | Out-Null; try { & $env:GC_LAUNCH_TEMP @params } finally { Stop-Transcript | Out-Null }"
+:launch_finished
 set "GC_LAUNCH_EXIT=%ERRORLEVEL%"
 "%GC_LAUNCH_PS%" -NoProfile -Command "[IO.File]::Delete($env:GC_LAUNCH_TEMP); if ($env:GC_LAUNCH_EXIT -ne '0') { $cmd=(Get-CimInstance Win32_Process -Filter ('ProcessId='+$PID)).ParentProcessId; $parent=(Get-CimInstance Win32_Process -Filter ('ProcessId='+$cmd)).ParentProcessId; if ((Get-Process -Id $parent -ErrorAction SilentlyContinue).ProcessName -eq 'explorer') { $null=Read-Host 'Press Enter to close' } }"
 exit /b %GC_LAUNCH_EXIT%

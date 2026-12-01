@@ -6,6 +6,7 @@ After a supervisor crash, an ambiguous launch requires operator reconciliation.
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import os
 from pathlib import Path
@@ -183,6 +184,13 @@ class Worker:
                 args.extend(["-LocalBaseProject", settings["localBaseProject"]])
             if "addonDirectory" in settings:
                 args.extend(["-AddonDirectory", settings["addonDirectory"]])
+        def report(stage):
+            try:
+                self.api.post(f"/api/v1/catalog/launch-worker/{assignment['requestId']}/progress",
+                              {"claimId": assignment["claimId"], "stage": stage})
+            except (urllib.error.URLError, TimeoutError):
+                print(f"Could not report {stage}; continuing launch.", flush=True)
+
         def wait_for(name, child):
             deadline = time.monotonic() + timeout
             while not (run / name).exists():
@@ -193,17 +201,35 @@ class Worker:
                 time.sleep(0.25)
         excluded = {"PSMODULEPATH", self.settings.get("credentialEnvironment", "").upper()}
         environment = {k: v for k, v in os.environ.items() if k.upper() not in excluded}
-        with (run / "launcher.log").open("wb") as output:
-            pending = subprocess.Popen(args, env=environment, stdout=output, stderr=subprocess.STDOUT,
-                                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+        if os.name == "nt" and not profile and not settings.get("local"):
+            # Only fixed arguments cross cmd.exe. The selected header and private
+            # server paths are data passed to the bundled PowerShell launcher.
+            parameters = {"Mission": scenario, "Config": str(GC_CONFIG), "ServerExe": self.settings["executable"],
+                          "ProfileDirectory": settings["profileDirectory"], "AddonDownloadDirectory": settings["addonDownloadDirectory"],
+                          "WorkerDirectory": str(run), "StartupTimeoutSeconds": timeout}
+            if settings.get("dedicatedService"):
+                parameters["DedicatedService"] = settings["dedicatedService"]
+            job = run / "parameters.json"
+            save(job, parameters)
+            environment["GC_LOBBY_JOB"] = str(job)
+            external = Path(__file__).resolve().parents[2]
+            shell = Path(os.environ["SystemRoot"]) / "System32" / "cmd.exe"
+            pending = subprocess.Popen([str(shell), "/d", "/c", "Start-GCMission.bat", "--website-launch"],
+                                       cwd=external, env=environment, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        else:
+            with (run / "launcher.log").open("wb") as output:
+                pending = subprocess.Popen(args, env=environment, stdout=output, stderr=subprocess.STDOUT,
+                                           creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
         try:
             wait_for("plan.json", pending)
             plan_hash = digest(run / "plan.json")
+            report("planReady")
             self.stop_child()
             self.state.update(phase="starting", run=str(run))
             self.persist()
             self.child, self.launcher_run = pending, run
             (run / "start").touch()
+            report("startupRequested")
             wait_for("ready.json", pending)
             ready = read(run / "ready.json")
             if ready["scenario"].casefold() != scenario.casefold() or pending.poll() is not None:
@@ -307,11 +333,34 @@ class Worker:
         print(status + ": " + summary, flush=True)
 
 
+GC_SERVER = Path(r"C:\steamCMD\steamapps\common\Arma Reforger Server")
+GC_CONFIG = GC_SERVER / "configs" / "new-modpack.json"
+
+
+def lobby_settings():
+    profile = Path(r"C:\Users\Administrator\Documents\My Games\ArmaReforger")
+    return {"apiUrl": "https://new.globalconflicts.net", "credentialEnvironment": "GC_MISSION_LAUNCH_KEY",
+            "stateDirectory": r"C:\GC\private\mission-launch-state",
+            "executable": str(GC_SERVER / "ArmaReforgerServer.exe"),
+            "startMission": {"config": str(GC_CONFIG), "profileDirectory": str(profile),
+                             "addonDownloadDirectory": str(profile)}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--settings", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--settings", type=Path)
+    mode.add_argument("--gc-lobby", action="store_true")
     args = parser.parse_args()
-    settings = read(args.settings)
+    settings = lobby_settings() if args.gc_lobby else read(args.settings)
+    credential = os.environ.get(settings["credentialEnvironment"], "")
+    if args.gc_lobby:
+        for path in [GC_CONFIG, Path(settings["executable"])]:
+            if not path.is_file():
+                parser.error(f"Missing GC Lobby server file: {path}")
+        if not credential:
+            credential = getpass.getpass("Website mission launch key: ")
+        print(f"Listening for GC Lobby missions using {GC_CONFIG}", flush=True)
     directory = Path(settings["stateDirectory"]).resolve()
     directory.mkdir(parents=True, exist_ok=True)
     # OS lock releases on process exit; a stale filename is not a live owner.
@@ -323,7 +372,7 @@ def main():
     else:
         import fcntl
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    worker = Worker(settings, Api(settings["apiUrl"], os.environ.get(settings["credentialEnvironment"], "")))
+    worker = Worker(settings, Api(settings["apiUrl"], credential))
     try:
         while not (directory / "stop.txt").exists():
             try:

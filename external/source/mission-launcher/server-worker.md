@@ -98,3 +98,8 @@ GC Missions Dev scenarios resolve through the launcher's GitHub and Workshop flo
 Managed launches use the header, declared requirements and native dependencies. The server template supplies hosting settings and can pin required entries. Unrelated baseline entries are omitted. Before the server changes, the worker validates the plan, scenario and supplied world. The normal GC path waits for the launcher's verified receipt. Native scenarios instead require a fresh engine log for the launch nonce, the selected world, a listening replication server and entry into the online game state.
 
 For an existing server started by this version of Start-GCMission, use the same profile directory. The worker requests shutdown from that exact launcher. For a server supervised by Windows Services, set `startMission.dedicatedService` to its exact service name and grant the worker permission to stop it. The worker then owns replacement launches. Older standalone launchers require a one-time handoff. A stale ownership marker fails the request. Launch plans and logs stay in the worker's private state directory.
+
+
+### GC Lobby website listener
+
+On the interactive Windows game host, run `external/Listen-For-Website-Missions.bat` and leave it open. It reads `GC_MISSION_LAUNCH_KEY` or prompts privately for the key configured on the website. GC Lobby website jobs open a visible command prompt for `external/Start-GCMission.bat`, use the selected scenario and `C:\steamCMD\steamapps\common\Arma Reforger Server\configs\new-modpack.json`, and report launch milestones back to the website. Each request keeps a launcher transcript in its private run directory. A Windows service session has no interactive desktop for showing its console.
