@@ -80,3 +80,25 @@ foreach ($mode in @('runtime','capture','legacy','unavailable','bad')) {
         'bad' { if ($result -or $failure) { throw 'Accepted invalid registered scenario' } }
     }
 }
+
+# A legacy editor scan may contain unused addons, but explicit requirements still apply.
+$metadata = [pscustomobject]@{scenario='mission';world='world';ownerId=$missions;githubOwner=$missions;coverage='reviewed mission runtime requirements';requiredAddonIds=@($missions,$coreId)}
+$published = [pscustomobject]@{scenario='mission';world='world';ownerId=$missions;coverage='authored_container_graph_partial';declaredAddonIds=@($coreId);requiredAddonIds=@($missions,$coreId,$unused)}
+$mounted = @($missions,$coreId)
+Assert-PublishedMission $metadata $published $mounted
+foreach ($case in 'missingReviewed','missingDeclared','changedWorld','changedPins','changedReviewed','localSource') {
+    $expected = $metadata.psobject.Copy()
+    $installed = $published.psobject.Copy()
+    $receipt = $mounted
+    switch ($case) {
+        missingReviewed { $receipt = @($coreId) }
+        missingDeclared { $installed.declaredAddonIds = @($unused) }
+        changedWorld { $installed.world = 'different' }
+        changedPins { $installed | Add-Member requiredAddonVersions @('2222222222222222=2.0.0') }
+        changedReviewed { $installed.coverage = $expected.coverage }
+        localSource { $expected.githubOwner = $null }
+    }
+    $rejected = $false
+    try { Assert-PublishedMission $expected $installed $receipt } catch { $rejected = $true }
+    if (!$rejected) { throw "Published header check accepted $case" }
+}

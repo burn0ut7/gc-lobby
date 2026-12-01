@@ -86,11 +86,12 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $worldResource = Get-Resource $world '.ent'
     $catalog = $body.Object('m_GC_Catalog','GC_CatalogMissionMetadata')
     $pins = Get-AddonVersionPins ($body.Strings('m_aRequiredAddonVersions'))
-    $required = @($pins.Keys)
+    $declared = @($pins.Keys)
     if ($catalog) {
         if ($catalog.Text('m_sMissionType') -in @('Broken','BROKEN')) { throw 'Mission is marked broken' }
-        $required += $catalog.Strings('m_aRequiredAddonIds')
+        $declared += $catalog.Strings('m_aRequiredAddonIds')
     }
+    $required = @($declared)
     $ownerProject = [GcNativeBlock]::Read($missionProject.FullName,'GameProject')
     $ownerId = Get-AddonGuid $ownerProject.Text('GUID')
     $ownerName = $ownerProject.Text('ID')
@@ -144,7 +145,7 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     }
     $metadata = [pscustomobject]@{
         format='gc-mission-launch-v1'; scenario=$scenario; world=$world; worldFile=$knownWorldFile
-        coverage=$coverage; requiredAddonIds=$required; headerSha256=$hash
+        coverage=$coverage; declaredAddonIds=@($declared | ForEach-Object { Get-AddonGuid $_ } | Sort-Object -Unique); requiredAddonIds=$required; headerSha256=$hash
         ownerProject=$missionProject.FullName; ownerId=$ownerId
     }
     if ($pins.Count) {
@@ -152,6 +153,26 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
         Set-Field $metadata requiredAddonVersions $versions
     }
     $metadata
+}
+
+function Assert-PublishedMission($metadata, $published, $actual) {
+    if (!$published -or $published.scenario -ne $metadata.scenario -or $published.world -ne $metadata.world -or
+        $published.ownerId -ne $metadata.ownerId -or
+        (($metadata.requiredAddonVersions -join ',') -ne ($published.requiredAddonVersions -join ','))) {
+        throw 'Published Workshop mission requirements differ from the selected header.'
+    }
+    $legacyCapture = $metadata.githubOwner -eq '62D55563549DA97C' -and
+        $metadata.coverage -eq 'reviewed mission runtime requirements' -and
+        $published.coverage -in @('authored_container_graph_partial','placed-prefab references only (schema 1)')
+    if ($legacyCapture) {
+        # The old editor capture can include unused content. Explicit requirements from
+        # either header must still be present in this launch's mounted-addon receipt.
+        foreach ($id in @($metadata.requiredAddonIds) + @($published.declaredAddonIds)) {
+            if ($id -notin $actual -and $id -notin $stock) { throw "Required Workshop addon $id is missing from the server receipt." }
+        }
+    } elseif (Compare-Object @($metadata.requiredAddonIds) @($published.requiredAddonIds)) {
+        throw 'Published Workshop mission requirements differ from the selected header.'
+    }
 }
 
 function Read-PackedMission($addon, $requested) {
@@ -723,11 +744,7 @@ try {
                         throw 'Workshop mission project dependencies differ from GC Missions Dev. Publish the updated shared addon.'
                     }
                     $published = Read-PackedMission (Get-Item -LiteralPath $owner.directory) $resource
-                    if (!$published -or $published.world -ne $world -or
-                        (Compare-Object @($metadata.requiredAddonIds) @($published.requiredAddonIds)) -or
-                        (($metadata.requiredAddonVersions -join ',') -ne ($published.requiredAddonVersions -join ','))) {
-                        throw 'Published Workshop mission requirements differ from the selected header.'
-                    }
+                    Assert-PublishedMission $metadata $published $actual
                 }
                 foreach ($id in $entries.Keys) {
                     if ($entries[$id].version -and $id -in $actual) {
