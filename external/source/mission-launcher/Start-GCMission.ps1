@@ -486,8 +486,9 @@ function Assert-AddonVersion($addon, [string]$id, [string]$version) {
     }
 }
 
-function Read-WorkshopPage($id, [string]$suffix) {
-    $page = Invoke-WebRequest "https://reforger.armaplatform.com/workshop/$id$suffix" -UseBasicParsing -TimeoutSec 30
+function Read-WorkshopPage($id) {
+    $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $page = Invoke-WebRequest "https://reforger.armaplatform.com/workshop/${id}?check=$stamp" -UseBasicParsing -TimeoutSec 30
     $data = [regex]::Match($page.Content, '<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', 'Singleline')
     if (!$data.Success) { throw "Cannot verify the Workshop dependency list for $id." }
     $props = ($data.Groups[1].Value | ConvertFrom-Json).props.pageProps
@@ -496,7 +497,7 @@ function Read-WorkshopPage($id, [string]$suffix) {
 }
 
 function Get-WorkshopRelease($id) {
-    $asset = (Read-WorkshopPage $id '').asset
+    $asset = (Read-WorkshopPage $id).asset
     $version = $asset.currentVersionNumber
     $release = @($asset.versions | Where-Object { $_.version -ceq $version -and $_.published })
     if ($asset.id -ne $id -or $release.Count -ne 1 -or $asset.dependencies -isnot [array] -or
