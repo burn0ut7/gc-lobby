@@ -142,8 +142,29 @@ class GC_TelemetryActor
 			context.WriteValue("iconName", info.GetIconSetName());
 		}
 		GC_TelemetryRecorder.WriteVector(context, "position", entity.GetOrigin());
-		GC_TelemetryRecorder.WriteVector(context, "anglesDegrees", entity.GetAngles());
+		GC_TelemetryRecorder.WriteVector(context, "anglesDegrees", GetPlaybackAngles(playerId > 0));
 		recorder.CommitRecord(context);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected vector GetPlaybackAngles(bool playerControlled)
+	{
+		ChimeraCharacter character = ChimeraCharacter.Cast(m_Entity);
+		if (!playerControlled || !character)
+			return m_Entity.GetAngles();
+		CharacterControllerComponent controller = character.GetCharacterController();
+		if (!controller || controller.IsDead())
+			return m_Entity.GetAngles();
+		CharacterHeadAimingComponent headAiming = controller.GetHeadAimingComponent();
+		if (!headAiming)
+			return m_Entity.GetAngles();
+		vector direction = headAiming.GetAimingDirectionWorld();
+		if (!(direction.LengthSq() > 0.5))
+			return m_Entity.GetAngles();
+
+		// Keep the recording's GetAngles() axis order: X pitch, Y yaw, Z roll.
+		vector lookAngles = direction.VectorToAngles();
+		return Vector(lookAngles[1], lookAngles[0], 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -209,9 +230,8 @@ class GC_TelemetryActor
 		float now = m_Recorder.Now();
 		if (!finalState && now - m_fLastSample < 200)
 			return;
-		if (!finalState)
-			SampleOwnership();
-		ChimeraCharacter character = ChimeraCharacter.Cast(m_Entity);
+		bool playerControlled = !finalState && SampleOwnership() > 0;
+		ChimeraCharacter character = observed;
 		GC_SpectatorSample sample;
 		if (character)
 		{
@@ -224,7 +244,7 @@ class GC_TelemetryActor
 		}
 		float previousSample = Math.Max(0, m_fLastSample);
 		vector position = m_Entity.GetOrigin();
-		vector angles = m_Entity.GetAngles();
+		vector angles = GetPlaybackAngles(playerControlled);
 		vector velocity;
 		if (m_Entity.GetPhysics())
 			velocity = m_Entity.GetPhysics().GetVelocity();
@@ -370,7 +390,7 @@ class GC_TelemetryActor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void SampleOwnership()
+	protected int SampleOwnership()
 	{
 		int playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(m_Entity);
 		string identity;
@@ -385,6 +405,7 @@ class GC_TelemetryActor
 			owner.WriteValue("playerIdentity", identity);
 			m_Recorder.CommitRecord(owner);
 		}
+		return playerId;
 	}
 
 	//------------------------------------------------------------------------------------------------
