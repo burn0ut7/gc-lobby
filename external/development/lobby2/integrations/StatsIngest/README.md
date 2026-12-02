@@ -280,6 +280,14 @@ are retried by running the importer again, using the same immutable files.
 
 ### Time, identity and resource contract
 
+Thrown grenades use bounded `projectile-sample` records after the server
+observes movement. Warheads using the shared base trigger emit `detonation`
+at the engine callback's world position. A detonation can have its own
+projectile ID when the engine spawns a separate warhead. Optional
+`visualSize` carries a bounded display value from the game effect's decal
+scale or configured blast radius. Custom warheads using another trigger
+base can include `GC_TelemetryExplosionEffect` in their effect list.
+
 The envelope requires `world`, `gameVersion`, `assetManifestId`, `startedAt`,
 `clock: "session-world-ms"`, `coordinates: "enfusion-world-metres"`, `sampleHz`,
 `fromMs`, `untilMs`, `firstSequence`, `closed`, `stopReason`, cumulative

@@ -247,6 +247,8 @@ public static class TelemetryContract
                 Vector(data, "normal");
                 // A last observed position is not a verified hit.
                 if (Text(data, "evidence", 32) != "engine-event") Fail();
+                if (type == "detonation" && data.TryGetProperty("visualSize", out _))
+                    Number(data, "visualSize", 0, 256);
                 break;
             case "damage":
                 Entity(data);

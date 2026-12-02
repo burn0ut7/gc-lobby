@@ -48,7 +48,10 @@ class GC_TelemetryRecorder
 	protected ref map<EntityID, GC_TelemetryActor> m_mActors = new map<EntityID, GC_TelemetryActor>();
 	protected ref map<EntityID, ref GC_TelemetryProjectile> m_mProjectiles = new map<EntityID, ref GC_TelemetryProjectile>();
 	protected ref array<ref GC_TelemetryProjectile> m_aProjectileOrder = {};
+	protected ref array<ref GC_TelemetryProjectile> m_aTrackedGrenades = {};
+	protected ref GC_TelemetryExplosionSize m_ExplosionSize = new GC_TelemetryExplosionSize();
 	protected int m_iProjectileCursor;
+	protected int m_iGrenadeCursor;
 	protected int m_iProjectileSequence;
 	static const string OUTBOX = "$profile:Lobby2Telemetry";
 	static const int MAX_QUEUED_BYTES = 131072;
@@ -299,6 +302,43 @@ class GC_TelemetryRecorder
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void SampleGrenades(int started, float now)
+	{
+		int limit = Math.Min(m_aTrackedGrenades.Count(), 8);
+		for (int i; i < limit && !m_aTrackedGrenades.IsEmpty() && CanCapture(started, now); i++)
+		{
+			m_iGrenadeCursor = m_iGrenadeCursor % m_aTrackedGrenades.Count();
+			GC_TelemetryProjectile entry = m_aTrackedGrenades[m_iGrenadeCursor];
+			IEntity grenade = entry.m_Entity;
+			if (!grenade || grenade.IsDeleted() || entry.m_bDetonated || now >= entry.m_fTrackUntil)
+			{
+				m_aTrackedGrenades.Remove(m_iGrenadeCursor);
+				continue;
+			}
+			m_iGrenadeCursor++;
+			if (now < entry.m_fNextSample)
+				continue;
+			vector position = grenade.GetOrigin();
+			// The throw callback may still see the release transform. Wait for observed motion.
+			if (!entry.m_bSampled && vector.Distance(position, entry.m_vReleasePosition) < 0.25)
+				continue;
+			ProjectileMoveComponent movement = ProjectileMoveComponent.Cast(grenade.FindComponent(ProjectileMoveComponent));
+			vector velocity;
+			if (movement)
+				velocity = movement.GetVelocity();
+			else if (grenade.GetPhysics())
+				velocity = grenade.GetPhysics().GetVelocity();
+			JsonSaveContext context = BeginRecord("projectile-sample");
+			context.WriteValue("projectileId", entry.m_sId);
+			WriteVector(context, "position", position);
+			WriteVector(context, "velocity", velocity);
+			CommitRecord(context);
+			entry.m_bSampled = true;
+			entry.m_fNextSample = now + 150;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RecordShot(string type, int playerId, BaseWeaponComponent weapon, IEntity projectile, int eventSequence)
 	{
 		if (!m_bRunning || !projectile || !projectile.GetPrefabData())
@@ -315,7 +355,10 @@ class GC_TelemetryRecorder
 		context.WriteValue("weaponPrefab", prefab);
 		context.WriteValue("projectilePrefab", projectile.GetPrefabData().GetPrefabName());
 		WriteVector(context, "origin", projectile.GetOrigin());
-		context.WriteValue("originEvidence", "projectile-entity-at-shot");
+		if (type == "grenade")
+			context.WriteValue("originEvidence", "projectile-entity-at-throw");
+		else
+			context.WriteValue("originEvidence", "projectile-entity-at-shot");
 		IEntity shooter = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
 		BaseWeaponManagerComponent weapons;
 		if (shooter)
@@ -331,6 +374,39 @@ class GC_TelemetryRecorder
 			velocity = projectile.GetPhysics().GetVelocity();
 		WriteVector(context, "velocity", velocity);
 		context.WriteValue("sessionEventSequence", eventSequence);
+		if (CommitRecord(context) <= 0 || type != "grenade" || m_aTrackedGrenades.Count() >= 64)
+			return;
+		GC_TelemetryProjectile entry = m_mProjectiles.Get(projectile.GetID());
+		if (entry.m_fTrackUntil > 0)
+			return;
+		float now = Now();
+		entry.m_vReleasePosition = projectile.GetOrigin();
+		entry.m_fNextSample = now + 100;
+		entry.m_fTrackUntil = now + 30000;
+		m_aTrackedGrenades.Insert(entry);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RecordDetonation(IEntity source, vector position, vector normal)
+	{
+		if (!m_bRunning)
+			return;
+		float size = m_ExplosionSize.Read(source);
+		if (size < 0)
+			return;
+		// Damage containers may belong to independent warheads with no recorded shooter.
+		string identity = ProjectileId(source, true);
+		if (identity.IsEmpty())
+			return;
+		m_mProjectiles.Get(source.GetID()).m_bDetonated = true;
+		JsonSaveContext context = BeginRecord("detonation");
+		context.WriteValue("projectileId", identity);
+		context.WriteValue("target", string.Empty);
+		WriteVector(context, "position", position);
+		WriteVector(context, "normal", normal);
+		context.WriteValue("evidence", "engine-event");
+		if (size > 0)
+			context.WriteValue("visualSize", size);
 		CommitRecord(context);
 	}
 
@@ -437,16 +513,17 @@ class GC_TelemetryRecorder
 		int captureStarted = System.GetTickCount();
 		// Round robin prevents a costly map/discovery stage from starving actors.
 		// Native calls are indivisible: this is a cooperative, not hard, time limit.
-		for (int stage; stage < 4 && CanCapture(started, now); stage++)
+		for (int stage; stage < 5 && CanCapture(started, now); stage++)
 		{
 			int currentStage = m_iCaptureStage;
-			m_iCaptureStage = (m_iCaptureStage + 1) % 4;
+			m_iCaptureStage = (m_iCaptureStage + 1) % 5;
 			switch (currentStage)
 			{
 				case 0: m_Map.Sample(this, now, started); break;
 				case 1: DiscoverPlayers(started, now); break;
 				case 2: DiscoverAgents(started, now); break;
 				case 3: SampleActors(started, now); break;
+				case 4: SampleGrenades(started, now); break;
 			}
 		}
 		int elapsed = System.GetTickCount(captureStarted);
@@ -669,4 +746,9 @@ class GC_TelemetryProjectile
 	IEntity m_Entity;
 	EntityID m_NativeId;
 	string m_sId;
+	vector m_vReleasePosition;
+	float m_fNextSample;
+	float m_fTrackUntil;
+	bool m_bSampled;
+	bool m_bDetonated;
 }

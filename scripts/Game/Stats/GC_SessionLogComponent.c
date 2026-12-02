@@ -370,6 +370,14 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void RecordExplosion(IEntity source, vector position, vector normal)
+	{
+		if (GetInstance() != this || !Replication.IsServer() || m_bClosed || !m_Telemetry)
+			return;
+		m_Telemetry.RecordDetonation(source, position, normal);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RecordShot(string type, int playerId, BaseWeaponComponent weapon, IEntity projectile)
 	{
 		GC_SessionEvent entry = CreateEvent(type, playerId, 0);
