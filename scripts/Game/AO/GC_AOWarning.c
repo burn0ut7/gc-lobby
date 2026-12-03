@@ -91,7 +91,7 @@ class GC_AOWarning
 		// Reserve separate rows rather than relying on root creation order/Z order.
 		float top = 28;
 		GC_LobbyFreezeComponent freeze = GC_LobbyFreezeComponent.GetInstance();
-		bool staging = (lobbyPlayer && lobbyPlayer.GC_SetupActive()) || (freeze && freeze.AffectsPlayer(controller.GetPlayerId()));
+		bool staging = (lobbyPlayer && lobbyPlayer.GC_SetupActive()) || (freeze && freeze.GetPresentedSeconds(controller.GetPlayerId()) > 0);
 		if (staging)
 			top += 38;
 		if (lobbyPlayer && !m_bSetupWarning && lobbyPlayer.GC_HasSetupReturnWarning())
