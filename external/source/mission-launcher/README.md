@@ -21,8 +21,11 @@ dependency lists before starting the server. It prints the proposed set and
 identifies extra dependencies declared by the published shared libraries.
 A mismatch stops the launch before downloads. Reforger resolves the latest releases at launch, and server readiness prints the verified mounted IDs.
 GitHub supplies the mission selection and requirements. The playable build
-comes from Workshop. With unreviewed GC headers, `-UseLegacySnapshot` requests
-the older editor-based selection explicitly.
+comes from Workshop. When a GitHub GC Missions Dev header has only a saved
+editor addon snapshot for the same world, manual and website launches use it
+automatically and warn that it may include extra mods. The server must still
+confirm the scenario, world and exact mounted addon set. `-UseLegacySnapshot`
+allows local or older captures explicitly.
 
 **Bulk authoring.** On the authoring machine, run the following from the GC Lobby
 checkout after saving changes or updating the addon cache. The default run is
@@ -53,7 +56,7 @@ and scenario identity independently of the catalogue. GC Website 2 reads the
 catalogue from the same Git revision. Workbench refreshes that file for migrated
 headers. Rerun the bulk updater when the world's requirements change. To inspect
 resource provenance, use the single-mission `--runtime-roots` report.
-Unresolved missions keep their current files by default. Add `--compact-captures` to migrate their existing editor selection into `m_aCapturedAddonIds` while keeping the unresolved reason in the report. The public launcher still requires explicit `-UseLegacySnapshot` for those missions. A later successful refresh replaces that capture with reviewed runtime roots.
+Unresolved missions keep their current files by default. Add `--compact-captures` to migrate their existing editor selection into `m_aCapturedAddonIds` while keeping the unresolved reason in the report. The public launcher can use the resulting world-matched snapshots. A later successful refresh replaces that capture with reviewed runtime roots.
 
 **Single-mission authoring.** From the GC Lobby checkout, refresh the selected GC header after
 saving its world or changing a referenced loadout. Pass the installed retail
@@ -73,8 +76,8 @@ Use `--runtime-roots` for a read-only preview. Review the diff and test the
 world with the selected set. Dynamic script spawns, intended stock overrides,
 and classes supplied by third parties can need extra providers. Record those
 in the catalogue's `m_aRequiredAddonIds` so refreshes preserve them. A scan
-that cannot identify an asset stops before updating the header. Older GC
-headers can use their saved editor evidence with the legacy switch. Refresh them as they are validated. Publish updated builds of the
+that cannot identify an asset stops before updating the header. Refresh saved
+editor snapshots as their missions are validated. Publish updated builds of the
 existing GC Lobby, Units and Missions Dev addons together and refresh GC
 Workshop for authors. A Git push updates launch metadata independently of
 Workshop publication.

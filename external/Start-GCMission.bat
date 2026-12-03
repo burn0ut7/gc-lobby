@@ -366,7 +366,7 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
         $required += $runtime
     } elseif ($capture.Count) {
         if ($body.Text('m_sCapturedWorldGuid') -ne $worldResource.id) { throw 'Captured addon list belongs to a different world' }
-        $coverage = 'authored_container_graph_partial'
+        $coverage = 'saved editor addon snapshot'
         $required += $capture
     } else {
         $generated = $body.Object('m_GC_GeneratedMetadata','GC_GeneratedMissionMetadata')
@@ -645,8 +645,12 @@ $worldResource = Get-Resource $world '.ent'
 $knownWorldFile = $metadata.worldFile
 $coverage = $metadata.coverage
 if (!$Local -and $metadata.ownerId -eq '62D55563549DA97C' -and
-    $coverage -ne 'reviewed mission runtime requirements' -and !$UseLegacySnapshot) {
-    throw 'This GC Missions header has no reviewed runtime list. Use -UseLegacySnapshot only to request the older, potentially larger editor selection.'
+    $coverage -ne 'reviewed mission runtime requirements') {
+    if ($metadata.githubOwner -eq $metadata.ownerId -and $coverage -eq 'saved editor addon snapshot') {
+        Write-Warning "Using the saved editor addon snapshot for $scenario. This selection may include extra mods."
+    } elseif (!$UseLegacySnapshot) {
+        throw 'This GC Missions header needs a reviewed runtime list or a world-matched editor snapshot from GC Missions Dev. Use -UseLegacySnapshot for a local or older capture.'
+    }
 }
 $versionPins = Get-AddonVersionPins $metadata.requiredAddonVersions
 $required = @(@($metadata.requiredAddonIds) + @($versionPins.Keys) |

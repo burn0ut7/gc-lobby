@@ -18,9 +18,10 @@ function Invoke-RestMethod($Uri) {
 function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $OutFile, $TimeoutSec) {
     if ($Uri -like '*/PublishedMissionPackages/*') { throw 'Expected the shared mission repository' }
     if ($mode -eq 'unavailable') { throw 'HTTP error' }
-    $owner = '2222222222222222'
-    if ($mode -eq 'capture' -and $Uri -like '*.conf') {
-        [IO.File]::WriteAllText($OutFile, 'GC_MissionHeader { World "{CCCCCCCCCCCCCCCC}Worlds/Test.ent" m_sCapturedWorldGuid "CCCCCCCCCCCCCCCC" m_aCapturedAddonIds { "3333333333333333" } m_bExternalCatalog 1 }')
+    $owner = if ($mode -eq 'launch-capture') { '62D55563549DA97C' } else { '2222222222222222' }
+    if ($mode -in @('capture','launch-capture','bad-capture') -and $Uri -like '*.conf') {
+        $capturedWorld = if ($mode -eq 'bad-capture') { 'DDDDDDDDDDDDDDDD' } else { 'CCCCCCCCCCCCCCCC' }
+        [IO.File]::WriteAllText($OutFile, ('GC_MissionHeader {{ World "{{CCCCCCCCCCCCCCCC}}Worlds/Test.ent" m_sCapturedWorldGuid "{0}" m_aCapturedAddonIds {{ "3333333333333333" }} m_bExternalCatalog 1 }}' -f $capturedWorld))
         return
     }
     if ($mode -eq 'runtime' -and $Uri -like '*.conf') {
@@ -69,16 +70,32 @@ if ($review.unexpected.Count -or !$review.addons.ContainsKey($coreId)) { throw '
 $mode = 'stale'
 $review = Get-WorkshopReview $roots $true
 if (!$review.unexpected.ContainsKey("$units/$unused") -or $review.addons.ContainsKey($unused)) { throw 'Stale optional dependency accepted' }
-foreach ($mode in @('runtime','capture','legacy','unavailable','bad')) {
+foreach ($mode in @('runtime','capture','bad-capture','legacy','unavailable','bad')) {
     $failure = $null
     try { $result = Get-GitHubMission $requested } catch { $failure = $_ }
     switch ($mode) {
         'runtime' { if ($failure -or ($result.requiredAddonIds -join ',') -ne '2222222222222222,3333333333333333') { throw "Shared mission lookup failed: $failure" } }
-        'capture' { if ($failure -or $result.coverage -ne 'authored_container_graph_partial' -or ($result.requiredAddonIds -join ',') -ne '2222222222222222,3333333333333333') { throw "Captured addon set or coverage changed: $failure" } }
+        'capture' { if ($failure -or $result.coverage -ne 'saved editor addon snapshot' -or ($result.requiredAddonIds -join ',') -ne '2222222222222222,3333333333333333') { throw "Captured addon set or coverage changed: $failure" } }
+        'bad-capture' { if ("$failure" -notlike '*Captured addon list belongs to a different world*') { throw 'Accepted a capture from another world' } }
         'legacy' { if ($failure -or $result.githubOwner -ne '2222222222222222') { throw "Legacy lookup failed: $failure" } }
         'unavailable' { if ("$failure" -notlike '*HTTP error*') { throw 'Unexpected fallback on server error' } }
         'bad' { if ($result -or $failure) { throw 'Accepted invalid registered scenario' } }
     }
+}
+
+$root = [IO.Directory]::CreateDirectory((Join-Path $env:TEMP ([guid]::NewGuid().ToString()))).FullName
+try {
+    $mode = 'launch-capture'
+    $config = Join-Path $root 'server.json'
+    [IO.File]::WriteAllText($config, '{"game":{"mods":[]}}')
+    [IO.File]::WriteAllText((Join-Path $root 'assignment.json'), '{"scenario":"{AAAAAAAAAAAAAAAA}Missions/Test.conf","world":"{CCCCCCCCCCCCCCCC}Worlds/Test.ent"}')
+    $plan = & "$PSScriptRoot/Start-GCMission.ps1" -Mission '{AAAAAAAAAAAAAAAA}Missions/Test.conf' -Config $config -ProfileDirectory $root -WorkerDirectory $root -PlanOnly
+    if ($plan.coverage -ne 'saved editor addon snapshot' -or
+        (Compare-Object @('3333333333333333','62D55563549DA97C') @($plan.mods.modId))) {
+        throw 'Managed launch did not use the GitHub mission snapshot by default.'
+    }
+} finally {
+    [IO.Directory]::Delete($root, $true)
 }
 
 # Exercise the receipt path used after the game acknowledges a reviewed GC mission.
