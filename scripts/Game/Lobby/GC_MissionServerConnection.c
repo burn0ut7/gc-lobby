@@ -13,6 +13,27 @@ class GC_MissionServerConnection
 		return true;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsLocalTestAddress(string url)
+	{
+		const string prefix = "http://127.0.0.1:";
+		if (!url.StartsWith(prefix))
+			return false;
+		if (url.EndsWith("/"))
+			url = url.Substring(0, url.Length() - 1);
+		int length = url.Length() - prefix.Length();
+		if (length < 1 || length > 5)
+			return false;
+		string port = url.Substring(prefix.Length(), length);
+		for (int i; i < length; i++)
+		{
+			if (!"0123456789".Contains(port.Substring(i, 1)))
+				return false;
+		}
+		return port.ToInt() > 0 && port.ToInt() <= 65535;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static RestContext Open(out string status, bool requireLinkedAdmin = false)
 	{
 		status = "#GC-Vote_NotConfigured";
@@ -29,7 +50,15 @@ class GC_MissionServerConnection
 		if (!json.LoadFromString(payload) || !json.ReadValue("url", url) || !json.ReadValue("apiKey", key)
 			|| key.Length() < 32 || key.Contains(",") || key.Contains("\n") || key.Contains("\r")
 			|| url.Contains("@") || url.Contains("?") || url.Contains("#") || url.Contains("\n") || url.Contains("\r")
-			|| (!url.StartsWith("https://") && !url.StartsWith("http://127.0.0.1:")))
+			|| url.Contains("\\"))
+		{
+			status = "#GC-Vote_InvalidConfig";
+			return null;
+		}
+		bool allowLocalTest;
+		json.ReadValue("allowLocalTest", allowLocalTest);
+		bool dedicatedWebsite = RplSession.Mode() == RplMode.Dedicated && !allowLocalTest && url.StartsWith("https://");
+		if (!dedicatedWebsite && !(allowLocalTest && IsLocalTestAddress(url)))
 		{
 			status = "#GC-Vote_InvalidConfig";
 			return null;
