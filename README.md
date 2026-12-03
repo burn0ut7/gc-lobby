@@ -91,8 +91,7 @@ Save the GC Lobby settings in the active Reforger profile at
   },
   "website": {
     "url": "https://new.globalconflicts.net/",
-    "apiKey": "<private game-control key>",
-    "linkedAdmin": false
+    "apiKey": "<private game-control key>"
   }
 }
 ```
@@ -102,7 +101,8 @@ The launcher uses `admins` in place of the base server's admin list. An empty
 The generated Reforger config receives only the native admin UID array.
 
 The dedicated game server reads `website` for voting, mission requests, and
-optional linked admin. Omit the section to disable the connection. Restrict
+linked admin checks. The website grants eligibility through its configured
+Discord role. Omit the section to disable the connection. Restrict
 `GCLobby.json` to the account running the server and launcher. The website
 keeps its matching key in private deployment settings. Restart after editing.
 

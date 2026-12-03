@@ -34,7 +34,7 @@ class GC_MissionServerConnection
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RestContext Open(out string status, bool requireLinkedAdmin = false)
+	static RestContext Open(out string status)
 	{
 		status = "#GC-Vote_NotConfigured";
 		if (!Replication.IsServer())
@@ -76,9 +76,6 @@ class GC_MissionServerConnection
 		}
 		if (!url.EndsWith("/"))
 			url += "/";
-		bool linkedAdmin;
-		if (requireLinkedAdmin && (!json.ReadValue("linkedAdmin", linkedAdmin) || !linkedAdmin))
-			return null;
 		RestContext context = GetGame().GetRestApi().GetContext(url);
 		if (!context)
 			return null;

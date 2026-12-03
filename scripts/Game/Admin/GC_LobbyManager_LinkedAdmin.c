@@ -14,7 +14,7 @@ modded class GC_LobbyManager
 		{
 			m_bGC_LinkedAdminConfigured = true;
 			string status;
-			m_GC_LinkedAdminContext = GC_MissionServerConnection.Open(status, true);
+			m_GC_LinkedAdminContext = GC_MissionServerConnection.Open(status);
 		}
 		if (m_GC_LinkedAdminContext)
 			m_GC_LinkedAdmins.Insert(playerId, new GC_LinkedAdminSession(this, m_GC_LinkedAdminContext, playerId));
