@@ -405,13 +405,29 @@ if (!(Test-Path -LiteralPath $Config -PathType Leaf)) {
 $configFile = (Get-Item -LiteralPath $Config).FullName
 $template = Get-Content -LiteralPath $configFile -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($template.game -isnot [pscustomobject]) { throw 'Server JSON must contain a game object' }
-$adminFile = Join-Path $ProfileDirectory 'profile\GC_ServerAdmins.json'
-if (Test-Path -LiteralPath $adminFile -PathType Leaf) {
-    $profileAdmins = Get-Content -LiteralPath $adminFile -Encoding UTF8 -Raw | ConvertFrom-Json
-    if ($profileAdmins.admins -isnot [pscustomobject]) {
-        throw "Expected an admins object mapping Arma identity UIDs to names in $adminFile."
+$lobbyFile = Join-Path $ProfileDirectory 'profile\GCLobby.json'
+$legacyAdminFile = Join-Path $ProfileDirectory 'profile\GC_ServerAdmins.json'
+$lobbySettings = $null
+$usingLegacyAdmins = $false
+if (!(Test-Path -LiteralPath $lobbyFile) -and (Test-Path -LiteralPath $legacyAdminFile)) {
+    $lobbyFile = $legacyAdminFile
+    $usingLegacyAdmins = $true
+}
+if (Test-Path -LiteralPath $lobbyFile) {
+    try {
+        $contents = Get-Content -LiteralPath $lobbyFile -Encoding UTF8 -Raw -ErrorAction Stop
+        if (!$contents -or !$contents.TrimStart().StartsWith('{')) { throw 'Expected a JSON object.' }
+        $lobbySettings = ConvertFrom-Json -InputObject $contents -ErrorAction Stop
+    } catch {
+        throw "Could not read the GC Lobby settings object in $lobbyFile."
     }
-    Set-Field $template.game admins $profileAdmins.admins
+    if ($lobbySettings -isnot [pscustomobject]) { throw "Expected a settings object in $lobbyFile." }
+}
+if ($lobbySettings -and ($usingLegacyAdmins -or $lobbySettings.PSObject.Properties['admins'])) {
+    if ($lobbySettings.admins -isnot [pscustomobject]) {
+        throw "Expected an admins object mapping Arma identity UIDs to names in $lobbyFile."
+    }
+    Set-Field $template.game admins $lobbySettings.admins
     $template.PSObject.Properties.Remove('admins')
 } elseif ($template.PSObject.Properties['admins']) {
     if ($template.game.PSObject.Properties['admins']) {

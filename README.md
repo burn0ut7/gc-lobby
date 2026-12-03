@@ -78,24 +78,40 @@ Use **Plugins > GC > Open Wiki** to open the
 [GC mission-making wiki](https://github.com/Global-Conflicts-ArmA/gc-reforger-missions/wiki)
 in your default browser.
 
-## Automatic admin login
+## Server settings
 
-For a profile-owned admin list, save `GC_ServerAdmins.json` under the active
-Reforger profile (`<launcher profile directory>/profile/GC_ServerAdmins.json`).
-The default location is `C:\Users\Administrator\Documents\My Games\ArmaReforger\profile\GC_ServerAdmins.json`. Example file:
+Save the GC Lobby settings in the active Reforger profile at
+`<launcher profile directory>/profile/GCLobby.json`. The default location is
+`C:\Users\Administrator\Documents\My Games\ArmaReforger\profile\GCLobby.json`.
 
 ```json
 {
   "admins": {
     "00000000-0000-0000-0000-000000000001": "Gray"
+  },
+  "website": {
+    "url": "https://new.globalconflicts.net/",
+    "apiKey": "<private game-control key>",
+    "linkedAdmin": false
   }
 }
 ```
 
-At each launch the batch file uses this list in place of inline admin entries.
-An empty `admins` object clears the list. If the file is absent, the launcher
-uses the base server config. Restart after editing. The names stay in the
-profile file and the generated Reforger config receives the native UID array.
+The launcher uses `admins` in place of the base server's admin list. An empty
+`admins` object clears the list. Omitting it uses the base server config.
+The generated Reforger config receives only the native admin UID array.
+
+The dedicated game server reads `website` for voting, mission requests, and
+optional linked admin. Omit the section to disable the connection. Restrict
+`GCLobby.json` to the account running the server and launcher. The website
+keeps its matching key in private deployment settings. Restart after editing.
+
+To migrate, copy the `admins` object from `GC_ServerAdmins.json` and put the
+contents of `Lobby2Voting.json` under `website`. Both legacy files are used
+only while `GCLobby.json` is absent. Switch once the running addon and launcher
+support the new file.
+
+### Automatic admin login
 
 With `Start-GCMission.bat`, you can label Arma identity UIDs in the base server
 config. For example, inside `game`:

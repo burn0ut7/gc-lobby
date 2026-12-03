@@ -39,15 +39,26 @@ class GC_MissionServerConnection
 		status = "#GC-Vote_NotConfigured";
 		if (!Replication.IsServer())
 			return null;
-		FileHandle file = FileIO.OpenFile("$profile:Lobby2Voting.json", FileMode.READ);
-		if (!file)
+		const string profile = "$profile:GCLobby.json";
+		const string legacy = "$profile:Lobby2Voting.json";
+		bool unified = FileIO.FileExists(profile);
+		string path = profile;
+		if (!unified)
+			path = legacy;
+		if (!FileIO.FileExists(path))
 			return null;
-		string payload;
-		file.Read(payload, 8192);
-		file.Close();
+
 		JsonLoadContext json = new JsonLoadContext(false);
+		if (!json.LoadFromFile(path))
+		{
+			status = "#GC-Vote_InvalidConfig";
+			return null;
+		}
+		if (unified && !json.StartObject("website"))
+			return null;
+
 		string url, key;
-		if (!json.LoadFromString(payload) || !json.ReadValue("url", url) || !json.ReadValue("apiKey", key)
+		if (!json.ReadValue("url", url) || !json.ReadValue("apiKey", key)
 			|| key.Length() < 32 || key.Contains(",") || key.Contains("\n") || key.Contains("\r")
 			|| url.Contains("@") || url.Contains("?") || url.Contains("#") || url.Contains("\n") || url.Contains("\r")
 			|| url.Contains("\\"))
