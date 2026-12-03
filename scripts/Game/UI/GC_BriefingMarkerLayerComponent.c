@@ -1,11 +1,12 @@
 //! Read-only mission marker interaction matching the native map-marker hover
-//! pattern: raise the marker, reveal its label, and show an orange icon glow.
+//! pattern: raise the marker, reveal its label, and show the highlight when loaded.
 class GC_BriefingMarkerWidgetComponent : SCR_ScriptedWidgetComponent
 {
 	protected static const int PREVIEW_CAMERA_INDEX = 9;
 	protected static GC_BriefingMarkerWidgetComponent s_ActivePreview;
 	protected Widget m_wLabel;
 	protected ImageWidget m_wGlow;
+	protected bool m_bHighlightLoaded;
 	protected RenderTargetWidget m_wPreview;
 	protected IEntity m_PreviewAnchor;
 	protected SCR_PIPCamera m_PreviewCamera;
@@ -35,6 +36,11 @@ class GC_BriefingMarkerWidgetComponent : SCR_ScriptedWidgetComponent
 		m_PreviewAnchor = anchor;
 		if (m_PreviewAnchor && m_wLabel)
 			m_wLabel.SetVisible(false);
+	}
+
+	void SetHighlightLoaded(bool loaded)
+	{
+		m_bHighlightLoaded = loaded;
 	}
 
 	override bool OnMouseEnter(Widget w, int x, int y)
@@ -76,7 +82,7 @@ class GC_BriefingMarkerWidgetComponent : SCR_ScriptedWidgetComponent
 		else
 			StopPreview();
 		if (m_wGlow)
-			m_wGlow.SetVisible(hovered);
+			m_wGlow.SetVisible(hovered && m_bHighlightLoaded);
 		if (m_wRoot)
 		{
 			if (hovered && m_iHoverZOrder >= 0)
@@ -270,7 +276,7 @@ class GC_BriefingMarkerLayer
 
 			ResourceName highlightImage = marker.GetHighlightImage();
 			bool textureHighlight = highlightImage.EndsWith(".edds");
-			bool highlightLoaded;
+			bool highlightLoaded = false;
 			if (textureHighlight)
 				highlightLoaded = markerGlow.LoadImageTexture(0, highlightImage);
 			else if (!highlightImage.IsEmpty())
@@ -289,6 +295,7 @@ class GC_BriefingMarkerLayer
 			}
 			else
 			{
+				markerHandler.SetHighlightLoaded(highlightLoaded);
 				markerHandler.SetDrawOrder(marker.GetZOrder(), marker.GetHoverZOrder());
 				IEntity entity = GetGame().GetWorld().FindEntityByName(marker.GetName());
 				if (entity)
