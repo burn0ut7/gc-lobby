@@ -8,6 +8,7 @@ class GC_TelemetryMapShape
 	bool m_bInverted;
 	bool m_bClosed = true;
 	bool m_bWorldWidth;
+	bool m_bDrawing;
 
 	void Write(JsonSaveContext context)
 	{
@@ -18,6 +19,8 @@ class GC_TelemetryMapShape
 		context.WriteValue("inverted", m_bInverted);
 		context.WriteValue("closed", m_bClosed);
 		context.WriteValue("worldWidth", m_bWorldWidth);
+		if (m_bDrawing)
+			context.WriteValue("source", "tilw");
 	}
 }
 
@@ -96,7 +99,10 @@ class GC_TelemetryMapSnapshot
 class GC_TelemetryMap
 {
 	protected ref map<string, string> m_mPrevious = new map<string, string>();
-	protected ref GC_MapPlanDrawings m_Drawings = new GC_MapPlanDrawings();
+	protected ref GC_TelemetryDrawings m_Drawings = new GC_TelemetryDrawings();
+	protected ref array<ref array<int>> m_aDrawingRows;
+	protected vector m_vDrawingMapSize;
+	protected vector m_vDrawingMapOffset;
 	protected int m_iFaction = -1;
 	protected float m_fNextCycle;
 	protected ref GC_TelemetryMapSnapshot m_Snapshot;
@@ -187,7 +193,10 @@ class GC_TelemetryMap
 				if (m_iIndex < m_aNativeMarkers.Count())
 					CaptureSharedMarker(m_Snapshot, m_iFaction, m_aNativeMarkers[m_iIndex++]);
 				else
+				{
+					PrepareDrawings(recorder);
 					NextStage();
+				}
 			}
 			else if (m_iStage == 2)
 			{
@@ -283,6 +292,7 @@ class GC_TelemetryMap
 		m_Snapshot = null;
 		m_Encoding = null;
 		m_aNativeMarkers = null;
+		m_aDrawingRows = null;
 		m_iStage = 0;
 		m_iIndex = 0;
 		m_iCountedShapes = 0;
@@ -386,30 +396,50 @@ class GC_TelemetryMap
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool CaptureDrawing(GC_TelemetryRecorder recorder, GC_TelemetryMapSnapshot result, int factionIndex, int index)
+	protected void PrepareDrawings(GC_TelemetryRecorder recorder)
 	{
-		result.m_bDrawingsAvailable = m_Drawings.IsAvailable();
-		if (!result.m_bDrawingsAvailable)
-			return false;
-		array<int> row;
-		if (!m_Drawings.CaptureRow(index, row))
-			return false;
+		array<ref array<int>> rows;
+		if (!m_Drawings.Read(rows))
+			return;
+		if (rows.IsEmpty())
+		{
+			m_Snapshot.m_bDrawingsAvailable = true;
+			return;
+		}
 		SCR_MapEntity mapEntity = SCR_MapEntity.Cast(GetGame().GetMapManager());
 		if (!mapEntity)
+			return;
+		m_vDrawingMapSize = mapEntity.Size();
+		if (m_vDrawingMapSize[0] <= 0 || m_vDrawingMapSize[2] <= 0)
+			return;
+		if (rows.Count() > 4096)
 		{
-			result.m_bDrawingsAvailable = false;
-			return false;
+			recorder.Stop("overflow");
+			return;
 		}
-		vector size = mapEntity.Size();
-		vector offset = mapEntity.Offset();
-		if (row && row.Count() > 256)
+		m_vDrawingMapOffset = mapEntity.Offset();
+		// The native cache appends and removes immutable rows. Copy the references
+		// once so a snapshot remains coherent across recorder frames.
+		m_aDrawingRows = {};
+		foreach (array<int> row : rows)
+			m_aDrawingRows.Insert(row);
+		m_Snapshot.m_bDrawingsAvailable = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool CaptureDrawing(GC_TelemetryRecorder recorder, GC_TelemetryMapSnapshot result, int factionIndex, int index)
+	{
+		if (!m_aDrawingRows || index >= m_aDrawingRows.Count())
+			return false;
+		array<int> row = m_aDrawingRows[index];
+		if (row && row.Count() > 257)
 		{
 			recorder.Stop("overflow");
 			return true;
 		}
-		if (!row || row.Count() < 3)
+		if (!row || row.Count() < 4 || (row[row.Count() - 1] & 65535) == 0)
 			return true;
-		int properties = row[0];
+		int properties = row[row.Count() - 2];
 		int visibility = (properties >> 10) & 63;
 		if (visibility != 63 && visibility != factionIndex)
 			return true;
@@ -421,17 +451,18 @@ class GC_TelemetryMap
 		shape.m_fWidth = 0.5 * width * width;
 		shape.m_bClosed = width == 0;
 		shape.m_bWorldWidth = true;
+		shape.m_bDrawing = true;
 		if (shape.m_bClosed)
 			shape.m_iFillColor = packed;
 		else
 			shape.m_iLineColor = packed;
-		for (int i = 1; i < row.Count(); i++)
+		for (int i; i < row.Count() - 2; i++)
 		{
 			int pointData = row[i];
 			int pointX = (pointData >> 16) & 65535;
 			int pointZ = pointData & 65535;
-			shape.m_aPoints.Insert(pointX / 65535.0 * size[0] - offset[0]);
-			shape.m_aPoints.Insert(pointZ / 65535.0 * size[2] - offset[2]);
+			shape.m_aPoints.Insert(pointX / 65535.0 * m_vDrawingMapSize[0] - m_vDrawingMapOffset[0]);
+			shape.m_aPoints.Insert(pointZ / 65535.0 * m_vDrawingMapSize[2] - m_vDrawingMapOffset[2]);
 		}
 		result.m_aShapes.Insert(shape);
 		return true;

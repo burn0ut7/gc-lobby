@@ -288,6 +288,13 @@ projectile ID when the engine spawns a separate warhead. Optional
 scale or configured blast radius. Custom warheads using another trigger
 base can include `GC_TelemetryExplosionEffect` in their effect list.
 
+When TilW Map Drawing is loaded, `map-state` includes shared lines and
+polygons as world-space shapes with `source: "tilw"`. Dedicated servers
+initialize the map's coordinate bounds at world startup. Snapshots use the
+drawing's native global or faction visibility, with removals reflected in
+the next snapshot. The optional briefing-plan companion is independent of
+telemetry capture.
+
 The envelope requires `world`, `gameVersion`, `assetManifestId`, `startedAt`,
 `clock: "session-world-ms"`, `coordinates: "enfusion-world-metres"`, `sampleHz`,
 `fromMs`, `untilMs`, `firstSequence`, `closed`, `stopReason`, cumulative

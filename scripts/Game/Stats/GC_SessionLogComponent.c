@@ -151,6 +151,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		m_sSessionId = PersistenceIdUtils.Generate();
 		m_iStartedAt = System.GetUnixTime();
 		m_fStarted = world.GetWorldTime() * 0.001;
+		if (GC_LobbyGameMode.GetGameMode().IsPlaybackTelemetryEnabled())
+			GC_TelemetryDrawings.InitializeMap();
 		m_History = new GC_MissionHistory();
 		if (!m_History.Start(m_sSessionId))
 		{
