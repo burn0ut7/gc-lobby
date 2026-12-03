@@ -162,7 +162,7 @@ class GC_AdminMessagePopupComponent : SCR_ScriptedWidgetComponent
 		{
 			SCR_SoundManagerModule soundManager = SCR_SoundManagerModule.GetInstance(GetGame().GetWorld());
 			if (soundManager)
-				soundManager.SetVolume(sound, volume);
+				soundManager.SetVolume(sound, volume * 0.5);
 		}
 		return sound;
 	}
