@@ -44,7 +44,8 @@ class GC_AdminMissionRequest
 		}
 		if (query.Length() > 200 || offset < 0 || offset > 100000
 			|| (action != "query" && action != "detail" && action != "launch")
-			|| (action != "query" && !ValidId(mission)) || (action == "launch" && !ValidId(launchId)))
+			|| (action != "query" && !GC_MissionServerConnection.IsRequestId(mission))
+			|| (action == "launch" && !GC_MissionServerConnection.IsRequestId(launchId)))
 		{
 			Fail("Invalid mission request.");
 			return;
@@ -83,19 +84,6 @@ class GC_AdminMissionRequest
 			GC_AdminActionLogger.Log(player, "mission-launch", mission, "submitted-to-website");
 			m_Context.POST(m_Callback, "api/v1/catalog/selection/launch", json.SaveToString());
 		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected bool ValidId(string value)
-	{
-		if (value.Length() != 36)
-			return false;
-		for (int i; i < value.Length(); i++)
-		{
-			if (!"0123456789abcdefABCDEF-".Contains(value.Substring(i, 1)))
-				return false;
-		}
-		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

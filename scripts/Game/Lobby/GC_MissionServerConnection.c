@@ -1,7 +1,19 @@
 //! Private machine credentials shared by voting and authenticated admin catalogue requests.
 class GC_MissionServerConnection
 {
-	static RestContext Open(out string status)
+	static bool IsRequestId(string value)
+	{
+		if (value.Length() != 36)
+			return false;
+		for (int i; i < value.Length(); i++)
+		{
+			if (!"0123456789abcdefABCDEF-".Contains(value.Substring(i, 1)))
+				return false;
+		}
+		return true;
+	}
+
+	static RestContext Open(out string status, bool requireLinkedAdmin = false)
 	{
 		status = "#GC-Vote_NotConfigured";
 		if (!Replication.IsServer())
@@ -24,7 +36,12 @@ class GC_MissionServerConnection
 		}
 		if (!url.EndsWith("/"))
 			url += "/";
+		bool linkedAdmin;
+		if (requireLinkedAdmin && (!json.ReadValue("linkedAdmin", linkedAdmin) || !linkedAdmin))
+			return null;
 		RestContext context = GetGame().GetRestApi().GetContext(url);
+		if (!context)
+			return null;
 		context.SetHeaders("Authorization,Bearer " + key + ",Content-Type,application/json");
 		context.SetTimeout(15);
 		return context;

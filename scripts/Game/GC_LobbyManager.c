@@ -771,6 +771,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
     override void OnPlayerAuditSuccess(int playerId)
     {
         GC_AutoAdmin.OnPlayerAuditSuccess(this, playerId);
+        GC_LobbyManager.Cast(this).GC_CheckLinkedAdmin(playerId);
         GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
         if (mode && mode.GetJip())
             mode.GetJip().Register(playerId);
@@ -802,6 +803,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
     override void OnPlayerDisconnected(int playerId, KickCauseCode cause, int timeout)
     {
+		GC_LobbyManager.Cast(this).GC_StopLinkedAdmin(playerId);
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		if (mode && mode.GetJip())
 			mode.GetJip().Disconnected(playerId);
@@ -5114,6 +5116,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		m_bShutdown = true;
+		GC_LobbyManager.Cast(this).GC_StopLinkedAdmins();
 		GetGame().GetCallqueue().Remove(FinishReadyCountdown);
 		m_bStartGamePending = false;
 		GC_LobbyManager.Cast(this).GC_CancelRespawnWaves();

@@ -11,7 +11,10 @@ class GC_PlayerPlatformIdentity
 			return string.Empty;
 		// The installed API is obsolete with no replacement platform-ID accessor.
 		// A missing/malformed result stays unavailable; the website validates SteamID64 bits.
-		string steamId = GetGame().GetBackendApi().GetPlayerPlatformId(playerId);
+		BackendApi backend = GetGame().GetBackendApi();
+		if (!backend)
+			return string.Empty;
+		string steamId = backend.GetPlayerPlatformId(playerId);
 		if (steamId.Length() != 17)
 			return string.Empty;
 		for (int i; i < steamId.Length(); i++)

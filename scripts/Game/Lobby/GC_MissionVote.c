@@ -4,15 +4,19 @@ class GC_MissionVote
 	protected GC_LobbyManager m_Manager;
 	protected RestContext m_Context;
 	protected ref RestCallback m_Callback;
+	protected ref RestCallback m_LaunchCallback;
 	protected ref array<string> m_aCandidates = {};
-	protected ref array<string> m_aScenarios = {};
+	protected ref set<string> m_CandidateIds = new set<string>();
 	protected ref array<string> m_aRows = {};
 	protected ref array<int> m_aCounts = {};
 	protected ref map<string, int> m_mBallots = new map<string, int>();
 	protected string m_sRound;
+	protected string m_sWinnerId;
 	protected string m_sStatus = "#GC-Vote_NotConfigured";
 	protected int m_iOffset;
 	protected int m_iWinner = -1;
+	protected int m_iLaunchAttempts;
+	protected int m_iStatusChecks;
 	protected bool m_bFetchingCatalog;
 	protected bool m_bStarted;
 	protected bool m_bClosed;
@@ -78,16 +82,12 @@ class GC_MissionVote
 		}
 		foreach (string row : rows)
 		{
-			string scenario;
+			string id;
 			JsonLoadContext item = new JsonLoadContext(false);
-			if (row.Length() > 3800 || !item.LoadFromString(row) || !item.ReadValue("scenario", scenario)
-				|| scenario.IsEmpty() || m_aScenarios.Contains(scenario))
+			if (row.Length() > 3800 || !item.LoadFromString(row) || !item.ReadValue("id", id)
+				|| !GC_MissionServerConnection.IsRequestId(id) || m_CandidateIds.Contains(id))
 				continue;
-			// A remote catalogue entry is not proof that this server has the resource.
-			SCR_MissionHeader header = SCR_MissionHeader.Cast(MissionHeader.ReadMissionHeader(scenario));
-			if (!header || header.GetWorldPath().IsEmpty())
-				continue;
-			m_aScenarios.Insert(scenario);
+			m_CandidateIds.Insert(id);
 			m_aCandidates.Insert(row);
 		}
 		if (next >= 0)
@@ -112,6 +112,7 @@ class GC_MissionVote
 			return;
 		m_bStarted = true;
 		m_sRound = PersistenceIdUtils.Generate();
+		m_sRound.ToLower();
 		// Fetch at debrief so the ballot uses current catalogue/history data.
 		if (m_Context)
 			FetchPage();
@@ -269,11 +270,11 @@ class GC_MissionVote
 	//------------------------------------------------------------------------------------------------
 	protected int PickWinner()
 	{
-		int highest = -1;
+		int highest = 0;
 		array<int> tied = {};
 		foreach (int index, int count : m_aCounts)
 		{
-			if (!HasCandidate(index))
+			if (count <= 0 || !HasCandidate(index))
 				continue;
 			if (count > highest)
 			{
@@ -291,25 +292,102 @@ class GC_MissionVote
 	//------------------------------------------------------------------------------------------------
 	protected void LoadWinner()
 	{
-		if (!IsCurrent() || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME || m_iWinner < 0)
+		if (!IsCurrent() || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME || !m_bClosed || !HasCandidate(m_iWinner))
 			return;
 		JsonLoadContext json = new JsonLoadContext(false);
-		string scenario;
-		if (!json.LoadFromString(m_aRows[m_iWinner]) || !json.ReadValue("scenario", scenario))
-			return;
-		array<string> addons = {};
-		GameProject.GetLoadedAddons(addons);
-		string addonList;
-		foreach (string addon : addons)
+		if (!json.LoadFromString(m_aRows[m_iWinner]) || !json.ReadValue("id", m_sWinnerId)
+			|| !GC_MissionServerConnection.IsRequestId(m_sWinnerId))
 		{
-			if (GameProject.IsVanillaAddon(addon))
-				continue;
-			if (!addonList.IsEmpty())
-				addonList += ",";
-			addonList += addon;
-		}
-		if (!GameStateTransitions.RequestScenarioChangeTransition(scenario, string.Empty, addonList))
 			m_sStatus = "#GC-Vote_LoadFailed";
+			return;
+		}
+
+		m_iLaunchAttempts++;
+		m_LaunchCallback = new RestCallback();
+		m_LaunchCallback.SetOnSuccess(OnLaunchResponse);
+		m_LaunchCallback.SetOnError(OnLaunchError);
+		JsonSaveContext body = new JsonSaveContext();
+		body.WriteValue("requestId", m_sRound);
+		body.WriteValue("missionId", m_sWinnerId);
+		GC_AdminActionLogger.Log(0, "vote-launch", m_sWinnerId, "submitted round=" + m_sRound);
+		m_Context.POST(m_LaunchCallback, "api/v1/catalog/voting/launch", body.SaveToString());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLaunchResponse(RestCallback callback)
+	{
+		if (!IsCurrent() || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME)
+			return;
+		JsonLoadContext json = new JsonLoadContext(false);
+		string requestId, status;
+		int version;
+		if (callback.GetData().Length() > 1024 || !json.LoadFromString(callback.GetData())
+			|| !json.ReadValue("version", version) || version != 1 || !json.ReadValue("requestId", requestId)
+			|| requestId != m_sRound || !json.ReadValue("status", status))
+		{
+			m_sStatus = "#GC-Vote_LaunchUnknown";
+			GC_AdminActionLogger.Log(0, "vote-launch", m_sWinnerId, "invalid-response round=" + m_sRound);
+			return;
+		}
+		if (status == "queued")
+			m_sStatus = "#GC-Vote_LaunchQueued";
+		else if (status == "running" || status == "completed")
+			m_sStatus = "#GC-Vote_LaunchRunning";
+		else
+			m_sStatus = "#GC-Vote_LoadFailed";
+		if (m_iStatusChecks == 0 || (status != "queued" && status != "running"))
+			GC_AdminActionLogger.Log(0, "vote-launch", m_sWinnerId, status + " round=" + m_sRound);
+		if (status == "queued" || status == "running")
+			ScheduleStatusCheck();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ScheduleStatusCheck()
+	{
+		if (!IsCurrent() || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME)
+			return;
+		if (m_iStatusChecks >= 60)
+		{
+			m_sStatus = "#GC-Vote_LaunchUnknown";
+			return;
+		}
+		GetGame().GetCallqueue().CallLater(CheckLaunchStatus, 5000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CheckLaunchStatus()
+	{
+		if (!IsCurrent() || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME)
+			return;
+		m_iStatusChecks++;
+		m_LaunchCallback = new RestCallback();
+		m_LaunchCallback.SetOnSuccess(OnLaunchResponse);
+		m_LaunchCallback.SetOnError(OnLaunchStatusError);
+		m_Context.GET(m_LaunchCallback, "api/v1/catalog/voting/launch/" + m_sRound);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLaunchStatusError(RestCallback callback)
+	{
+		ScheduleStatusCheck();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLaunchError(RestCallback callback)
+	{
+		if (!IsCurrent() || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME)
+			return;
+		int code = callback.GetHttpCode();
+		bool uncertain = code < 400 || code >= 500;
+		if (uncertain && m_iLaunchAttempts < 2)
+		{
+			GetGame().GetCallqueue().CallLater(LoadWinner, 2000);
+			return;
+		}
+		m_sStatus = "#GC-Vote_LoadFailed";
+		if (uncertain)
+			m_sStatus = "#GC-Vote_LaunchUnknown";
+		GC_AdminActionLogger.Log(0, "vote-launch", m_sWinnerId, string.Format("http=%1 round=%2", code, m_sRound));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -320,6 +398,7 @@ class GC_MissionVote
 		{
 			GetGame().GetCallqueue().Remove(Tick);
 			GetGame().GetCallqueue().Remove(LoadWinner);
+			GetGame().GetCallqueue().Remove(CheckLaunchStatus);
 		}
 	}
 }
