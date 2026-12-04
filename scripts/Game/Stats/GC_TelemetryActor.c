@@ -142,12 +142,36 @@ class GC_TelemetryActor
 			SCR_UIInfo info = editable.GetInfo();
 			context.WriteValue("iconResource", info.GetIcon());
 			context.WriteValue("iconName", info.GetIconSetName());
+			if (kind == "ai")
+			{
+				string roleName = ResolveRoleName(info.GetName());
+				if (!roleName.IsEmpty())
+					context.WriteValue("roleName", roleName);
+			}
 		}
 		GC_TelemetryRecorder.WriteVector(context, "position", entity.GetOrigin());
 		GC_TelemetryRecorder.WriteVector(context, "anglesDegrees", GetPlaybackAngles(playerId > 0));
 		recorder.CommitRecord(context);
 		if (kind == "player")
 			TrackPlayerStatus();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string ResolveRoleName(string name)
+	{
+		if (!name.StartsWith("#"))
+			return name;
+
+		// Translation uses the process language. Keep that setting intact during recording.
+		string language;
+		WidgetManager.GetLanguage(language);
+		if (language != "en_us")
+			return string.Empty;
+
+		string translated = WidgetManager.Translate(name);
+		if (translated.StartsWith("#"))
+			return string.Empty;
+		return translated;
 	}
 
 	//------------------------------------------------------------------------------------------------
