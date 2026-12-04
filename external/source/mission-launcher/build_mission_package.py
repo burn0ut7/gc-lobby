@@ -414,6 +414,12 @@ def build(args, out, *, catalogue=None, track=None):
                     ):
                         raise ValueError(f"Unsafe resource path {hint}")
                     queue.append((match[1].upper(), hint, rel))
+                elif (out is None and file.suffix.lower() == ".layer"
+                      and index and serialized[index - 1] in {"{", "}"}
+                      and index + 1 < len(serialized) and serialized[index + 1] == "{"
+                      and not any(mark in value for mark in ("{", "/", "\\"))):
+                    # A quoted object name can precede its layer block.
+                    continue
                 elif value.lower().endswith(tuple(NATIVE)) or re.match(
                     r"^\{[A-Fa-f0-9]{16}\}.+", value
                 ):
