@@ -183,8 +183,9 @@ FrameWidgetClass {
                Slot LayoutSlot "{6A1C52E851C1A013}" {
                 HorizontalAlign 3
                 VerticalAlign 3
+                Padding 0 0 0 160
                }
-               Clipping False
+               Clipping True
                {
                 ItemPreviewWidgetClass "{6A142E93D253CDF6}" {
                  Name "playerRender"
@@ -193,12 +194,12 @@ FrameWidgetClass {
                   Alignment 0.5 0
                   PositionX 0
                   OffsetLeft 0
-                  PositionY 32
-                  OffsetTop 32
-                  SizeX 1144
-                  OffsetRight -1144
+                  PositionY -26
+                  OffsetTop -26
+                  SizeX 1716
+                  OffsetRight -1716
                   SizeY 0
-                  OffsetBottom 168
+                  OffsetBottom -380
                  }
                  "Ignore Cursor" 1
                 }
