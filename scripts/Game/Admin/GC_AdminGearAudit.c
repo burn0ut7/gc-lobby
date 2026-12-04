@@ -47,6 +47,6 @@ class GC_AdminGearAudit
 		if (added)
 			action = "gear-inventory-add";
 		string context = "inventory-owner=" + Entity(owner) + " item=" + Entity(item) + " storage=" + Storage(storage) + " quantity=1";
-		GC_AdminActionLogger.Log(playerId, action, context, "observed-native-change; input-instigator-not-reported");
+		GC_AdminActionLogger.Log(playerId, action, context, "observed-native-change; input-instigator-not-reported", printToConsole: false);
 	}
 }

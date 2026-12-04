@@ -196,17 +196,13 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	override protected void OnInit(IEntity owner)
 	{
 		super.OnInit(owner);
-		PrintFormat("GC | Phase UI Trace | player controller initialized: this=%1 player=%2 server=%3 rplMode=%4 publishedController=%5 gameMode=%6 menuManager=%7", this, GetPlayerId(), Replication.IsServer(), RplSession.Mode(), GetGame().GetPlayerController(), GC_LobbyGameMode.GetGameMode(), GetGame().GetMenuManager());
 		if (!GetGame().InPlayMode() || RplSession.Mode() == RplMode.Dedicated)
-		{
-			PrintFormat("GC | Phase UI Trace | controller presentation stopped: player=%1 inPlayMode=%2 rplMode=%3", GetPlayerId(), GetGame().InPlayMode(), RplSession.Mode());
 			return;
-		}
 
 		GC_LobbyGameMode gameMode = GC_LobbyGameMode.GetGameMode();
 		if (!gameMode)
 		{
-			PrintFormat("GC | Phase UI Trace | controller presentation stopped: player=%1 reason=no-lobby-game-mode", GetPlayerId(), level: LogLevel.ERROR);
+			PrintFormat("GC | Phase | controller initialized without GC Lobby game mode: player=%1", GetPlayerId(), level: LogLevel.ERROR);
 			return;
 		}
 
@@ -1649,12 +1645,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		GetGame().GetMenuManager().CloseMenuByPreset(ChimeraMenuPreset.GC_Lobby_PreviewMenu);
 		GetGame().GetMenuManager().CloseMenuByPreset(ChimeraMenuPreset.GC_Lobby_SlottingMenu);
 		GetGame().GetMenuManager().OpenMenu(ChimeraMenuPreset.GC_Lobby_BriefingMenu, 0, true);
-	}
-
-	override protected void OnOwnershipChanged(bool changing, bool becameOwner)
-	{
-		super.OnOwnershipChanged(changing, becameOwner);
-		PrintFormat("GC | Phase UI Trace | player controller ownership: this=%1 player=%2 changing=%3 becameOwner=%4 server=%5 publishedController=%6", this, GetPlayerId(), changing, becameOwner, Replication.IsServer(), GetGame().GetPlayerController());
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -192,10 +192,12 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	{
 		int actorId;
 		IEntity actor;
+		InstigatorType instigatorType = InstigatorType.INSTIGATOR_NONE;
 		if (context.instigator)
 		{
 			actorId = context.instigator.GetInstigatorPlayerID();
 			actor = context.instigator.GetInstigatorEntity();
+			instigatorType = context.instigator.GetInstigatorType();
 		}
 		GC_SessionEvent entry = CreateEvent("damage", actorId, 0);
 		entry.m_sTargetKind = "ai";
@@ -213,14 +215,14 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		if (victim.GetPrefabData())
 			entry.m_sTargetPrefab = victim.GetPrefabData().GetPrefabName();
 		entry.m_sActorKind = "other";
-		if (context.instigator && context.instigator.GetInstigatorType() == InstigatorType.INSTIGATOR_AI)
+		if (instigatorType == InstigatorType.INSTIGATOR_AI)
 		{
 			entry.m_sActorKind = "ai";
 			entry.m_sActorName = "AI";
 			if (actor)
 				entry.m_sActor = "ai:" + actor.GetID().ToString();
 		}
-		else if (actorId > 0 && context.instigator.GetInstigatorType() != InstigatorType.INSTIGATOR_GM)
+		else if (actorId > 0 && instigatorType != InstigatorType.INSTIGATOR_GM)
 			entry.m_sActorKind = "player";
 		if (actor)
 		{
@@ -233,8 +235,16 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		}
 		entry.m_sActorFaction = EventFaction(actor);
 		entry.m_sTargetFaction = EventFaction(victim);
-		SCR_InstigatorContextData relation = new SCR_InstigatorContextData(GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(victim), victim, actor, context.instigator);
-		entry.m_iRelation = relation.GetVictimKillerRelation();
+		// Native death classification only accepts AI, player and GM instigators.
+		// Environmental damage still records the hit and any available source details.
+		entry.m_iRelation = SCR_ECharacterDeathStatusRelations.OTHER_DEATH;
+		if (instigatorType == InstigatorType.INSTIGATOR_AI || instigatorType == InstigatorType.INSTIGATOR_PLAYER
+			|| instigatorType == InstigatorType.INSTIGATOR_GM)
+		{
+			int victimId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(victim);
+			SCR_InstigatorContextData relation = new SCR_InstigatorContextData(victimId, victim, actor, context.instigator);
+			entry.m_iRelation = relation.GetVictimKillerRelation();
+		}
 		Faction sourceFaction = GetGame().GetFactionManager().GetFactionByKey(entry.m_sActorFaction);
 		Faction targetFaction = GetGame().GetFactionManager().GetFactionByKey(entry.m_sTargetFaction);
 		entry.m_bFriendly = sourceFaction && targetFaction && sourceFaction.IsFactionFriendly(targetFaction);

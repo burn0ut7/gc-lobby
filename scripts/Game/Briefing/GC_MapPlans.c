@@ -126,6 +126,15 @@ class GC_MapPlans
 	{
 		if (!IsActive())
 			return;
+		if (!m_Drawings.IsAvailable())
+		{
+			m_bReady = true;
+			m_bRecoveryBlocked = true;
+			m_sRecoveryStatus = "Map recovery disabled: load the GC Lobby Map Drawing Plans addon.";
+			Print("GC | Map recovery | " + m_sRecoveryStatus);
+			return;
+		}
+
 		GC_MapPlanData saved;
 		// Alternating complete snapshots preserve the last committed save when a
 		// process stops during a write. Both slots belong to one recovery journal.
@@ -165,7 +174,7 @@ class GC_MapPlans
 	void Changed()
 	{
 		m_iContentRevision++;
-		if (!IsActive() || !m_bReady || m_bReplacing)
+		if (!IsActive() || !m_bReady || m_bReplacing || m_bRecoveryBlocked)
 			return;
 		GetGame().GetCallqueue().Remove(SaveChanged);
 		GetGame().GetCallqueue().CallLater(SaveChanged, 0);
@@ -314,8 +323,9 @@ class GC_MapPlans
 		string error = Validate(data);
 		if (!error.IsEmpty())
 		{
+			if (m_sRecoveryStatus != error)
+				Print("GC | Map recovery | " + error, LogLevel.ERROR);
 			m_sRecoveryStatus = error;
-			Print("GC | Map recovery | " + error, LogLevel.ERROR);
 			return;
 		}
 		data.m_iGeneration = m_iGeneration + 1;
@@ -327,8 +337,10 @@ class GC_MapPlans
 		}
 		else
 		{
-			m_sRecoveryStatus = "Recovery could not be saved. Check server storage and plan size.";
-			Print("GC | Map recovery | " + m_sRecoveryStatus, LogLevel.ERROR);
+			string failure = "Recovery could not be saved. Check server storage and plan size.";
+			if (m_sRecoveryStatus != failure)
+				Print("GC | Map recovery | " + failure, LogLevel.ERROR);
+			m_sRecoveryStatus = failure;
 		}
 	}
 

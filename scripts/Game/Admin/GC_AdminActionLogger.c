@@ -4,12 +4,15 @@
 class GC_AdminActionLogger
 {
 	//------------------------------------------------------------------------------------------------
-	static void Log(int playerId, string action, string target, string outcome, int targetId = 0, string targetIdentity = "")
+	static void Log(int playerId, string action, string target, string outcome, int targetId = 0, string targetIdentity = "", bool printToConsole = true)
 	{
-		UUID actorIdentity;
-		if (Replication.IsServer() && playerId > 0 && GetGame().GetPlayerManager().IsPlayerConnected(playerId))
-			actorIdentity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
-		PrintFormat("GC | Admin Action | player=%1 identity=%2 action=%3 target=%4 outcome=%5", playerId, actorIdentity, Clean(action), Clean(target), Clean(outcome));
+		if (printToConsole)
+		{
+			UUID actorIdentity;
+			if (Replication.IsServer() && playerId > 0 && GetGame().GetPlayerManager().IsPlayerConnected(playerId))
+				actorIdentity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
+			PrintFormat("GC | Admin Action | player=%1 identity=%2 action=%3 target=%4 outcome=%5", playerId, actorIdentity, Clean(action), Clean(target), Clean(outcome));
+		}
 		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
 		if (Replication.IsServer() && logs)
 		{

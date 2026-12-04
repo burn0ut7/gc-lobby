@@ -158,7 +158,6 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 			m_AOLimits.Start(this);
 		}
 
-		PrintFormat("GC | Phase UI Trace | game mode initialized: this=%1 state=%2 server=%3 rplMode=%4 playerController=%5 menuManager=%6", this, GC_LobbyManager.GetPhaseName(GetState()), Replication.IsServer(), RplSession.Mode(), GetGame().GetPlayerController(), GetGame().GetMenuManager());
 		string launchId;
 		if (RplSession.Mode() == RplMode.Dedicated && System.GetCLIParam("gcLaunchId", launchId))
 		{
@@ -202,7 +201,6 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 		if (freeze)
 			freeze.OnPhaseChanged();
 
-		PrintFormat("GC | Phase UI Trace | game state callback: state=%1 server=%2 playerController=%3 menuManager=%4", GC_LobbyManager.GetPhaseName(GetState()), Replication.IsServer(), GetGame().GetPlayerController(), GetGame().GetMenuManager());
 		UpdateLocalPhasePresentation(null, "game-state-changed");
 		// A countdown RPC can arrive before the phase replication that permits its HUD.
 		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
@@ -319,29 +317,17 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 		// A headed listen server owns local UI just like a connected client. Only
 		// a dedicated server has no local presentation.
 		if (RplSession.Mode() == RplMode.Dedicated)
-		{
-			PrintFormat("GC | Phase UI Trace | presentation stopped: source=%1 reason=dedicated-server state=%2", source, GC_LobbyManager.GetPhaseName(GetState()));
 			return;
-		}
 
-		PlayerController publishedController = GetGame().GetPlayerController();
+		if (!localController)
+			localController = GetGame().GetPlayerController();
+		if (!localController)
+			return;
+
 		MenuManager menuManager = GetGame().GetMenuManager();
-		MenuBase topMenu;
-		if (menuManager)
-			topMenu = menuManager.GetTopMenu();
-		PrintFormat("GC | Phase UI Trace | presentation requested: source=%1 state=%2 suppliedController=%3 publishedController=%4 menuManager=%5 top=%6", source, GC_LobbyManager.GetPhaseName(GetState()), localController, publishedController, menuManager, topMenu);
-
-		if (!localController)
-			localController = publishedController;
-		if (!localController)
-		{
-			PrintFormat("GC | Phase UI Trace | presentation stopped: source=%1 reason=no-player-controller state=%2", source, GC_LobbyManager.GetPhaseName(GetState()));
-			return;
-		}
-
 		if (!menuManager)
 		{
-			PrintFormat("GC | Phase UI Trace | presentation stopped: source=%1 reason=no-menu-manager state=%2", source, GC_LobbyManager.GetPhaseName(GetState()), level: LogLevel.ERROR);
+			PrintFormat("GC | Phase | presentation unavailable: source=%1 phase=%2 reason=no-menu-manager", source, GC_LobbyManager.GetPhaseName(GetState()), level: LogLevel.ERROR);
 			return;
 		}
 
@@ -373,28 +359,24 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 				statsController.GC_ClearDebriefCache();
 		}
 
-		PrintFormat("GC | Phase UI Trace | applying authoritative presentation: source=%1 phase=%2 controller=%3 topBefore=%4", source, GC_LobbyManager.GetPhaseName(phase), localController, menuManager.GetTopMenu());
-		MenuBase openedMenu;
 		if (phase == SCR_EGameModeState.PREGAME)
-			openedMenu = menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_PreviewMenu, 0, true);
+			menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_PreviewMenu, 0, true);
 		else if (phase == SCR_EGameModeState.SLOTTING)
-			openedMenu = menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_SlottingMenu, 0, true);
+			menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_SlottingMenu, 0, true);
 		else if (phase == SCR_EGameModeState.POSTGAME)
 		{
 			GC_LobbyPlayerController voteController = GC_LobbyPlayerController.Cast(localController);
 			if (voteController)
 				voteController.GC_BeginPostgamePresentation();
 			else
-				openedMenu = menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_DebriefMenu, 0, true);
+				menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_DebriefMenu, 0, true);
 		}
 		else if (phase == SCR_EGameModeState.BRIEFING)
 		{
 			GC_LobbyManager lobbyManager = GC_LobbyManager.Cast(FindComponent(GC_LobbyManager));
 			if (lobbyManager && lobbyManager.GetPlayerFaction(localController.GetPlayerId()))
-				openedMenu = menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_BriefingMenu, 0, true);
+				menuManager.OpenMenu(ChimeraMenuPreset.GC_Lobby_BriefingMenu, 0, true);
 		}
-
-		PrintFormat("GC | Phase UI Trace | menu open result: source=%1 phase=%2 menu=%3 top=%4", source, GC_LobbyManager.GetPhaseName(phase), openedMenu, menuManager.GetTopMenu());
 	}
 
 	override protected bool CanStartGameMode()

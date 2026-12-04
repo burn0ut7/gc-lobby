@@ -23,7 +23,7 @@ class GC_AdminNearbyVehicleRepair
 			SCR_VehicleDamageManagerComponent damage = SCR_VehicleDamageManagerComponent.Cast(vehicle.FindComponent(SCR_VehicleDamageManagerComponent));
 			if (!damage)
 				continue;
-			string target = string.Format("%1 vehicle=%2 position=%3", context, Replication.FindId(vehicle), vehicle.GetOrigin());
+			string target = string.Format("%1 vehicle=%2 position=%3", context, GC_LobbyPlayerController.GC_GearEntityId(vehicle), vehicle.GetOrigin());
 			// Native repair does not reconstruct a destroyed vehicle.
 			if (damage.GetState() == EDamageState.DESTROYED)
 			{
