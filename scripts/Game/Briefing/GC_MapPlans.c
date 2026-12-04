@@ -131,7 +131,6 @@ class GC_MapPlans
 			m_bReady = true;
 			m_bRecoveryBlocked = true;
 			m_sRecoveryStatus = "Map recovery disabled: load the GC Lobby Map Drawing Plans addon.";
-			Print("GC | Map recovery | " + m_sRecoveryStatus);
 			return;
 		}
 
