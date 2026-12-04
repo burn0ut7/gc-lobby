@@ -153,6 +153,11 @@ public static class TelemetryContract
                 Entity(data);
                 Text(data, "playerIdentity", 256);
                 break;
+            case "character-status":
+                if (version != 2) Fail();
+                Entity(data);
+                if (Text(data, "status", 16) is not ("conscious" or "unconscious" or "dead")) Fail();
+                break;
             case "appearance":
                 Entity(data);
                 Text(data, "faction", 256);
