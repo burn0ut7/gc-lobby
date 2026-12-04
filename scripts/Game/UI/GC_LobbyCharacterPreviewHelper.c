@@ -4,7 +4,6 @@ class GC_LobbyCharacterPreviewHelper : ScriptedWidgetComponent
     protected bool m_bMouseRotate;
     protected bool m_bMouseRoll;
     protected bool m_bMouseWheel;
-    protected ItemPreviewWidget m_wCharacter;
 	protected Widget m_wInteractionArea;
     protected float m_fZoomInput;
     protected vector m_vRotationInput = vector.Zero;
@@ -135,6 +134,25 @@ class GC_LobbyCharacterPreviewHelper : ScriptedWidgetComponent
 		return m_bMouseWheel;
     }
 
+	//------------------------------------------------------------------------------------------------
+	override bool OnMouseLeave(Widget w, Widget enterW, int x, int y)
+	{
+		ResetInput();
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ResetInput()
+	{
+		m_bMouseRotate = false;
+		m_bMouseRoll = false;
+		m_bMouseWheel = false;
+		m_bHasMouseSample = false;
+		m_vRotationInput = vector.Zero;
+		m_fWheelInput = 0;
+		m_fZoomInput = 0;
+	}
+
     bool Update(float timeSlice, inout PreviewRenderAttributes playerRenderAttributes)
     {
         const float rotationSensitivity = 10000;
@@ -189,24 +207,14 @@ class GC_LobbyCharacterPreviewHelper : ScriptedWidgetComponent
         if (m_wInteractionArea)
             m_wInteractionArea.RemoveHandler(this);
 
-        m_wCharacter = null;
 		m_wInteractionArea = null;
         m_InputManager = null;
     }
 
-    void GC_LobbyCharacterPreviewHelper(ItemPreviewWidget characterWidget, Widget interactionArea)
+    void GC_LobbyCharacterPreviewHelper(Widget interactionArea)
     {
-        if (!characterWidget || !interactionArea)
-            return;
-
         m_InputManager = GetGame().GetInputManager();
-        m_wCharacter = characterWidget;
 		m_wInteractionArea = interactionArea;
 		m_wInteractionArea.AddHandler(this);
-
-		float sizeX, sizeY;
-		float posX, posY;
-		m_wInteractionArea.GetScreenSize(sizeX, sizeY);
-		m_wInteractionArea.GetScreenPos(posX, posY);
     }
 };

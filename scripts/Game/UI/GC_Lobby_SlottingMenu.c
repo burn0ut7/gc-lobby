@@ -15,6 +15,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 	protected ImageWidget m_wSlotViewToggleImage;
     protected FactionKey m_SelectedFactionKey;
     protected ItemPreviewWidget m_wPlayerRender;
+    protected Widget m_wPreviewInteractionArea;
     protected Widget m_wLoadoutInventory;
 	protected GC_LobbyInventoryPreviewComponent m_InventoryPreview;
 	protected GC_LobbyInventoryDetailComponent m_InventoryDetail;
@@ -82,6 +83,9 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 			return;
 		}
 
+        if (m_wPlayerRender && m_wPlayerRender.IsVisible())
+            CenterPlayerPreview();
+
         if (!m_CharacterWidgetHelper || !m_PreviewManager || !m_PlayerRenderAttributes)
             return;
 
@@ -123,6 +127,8 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 	//------------------------------------------------------------------------------------------------
 	override void OnMenuFocusLost()
 	{
+		if (m_CharacterWidgetHelper)
+			m_CharacterWidgetHelper.ResetInput();
 		if (m_MenuChat)
 			m_MenuChat.Hide();
 		super.OnMenuFocusLost();
@@ -176,6 +182,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
         m_PlayerRenderAttributes = null;
         m_PreviewManager = null;
         m_wPlayerRender = null;
+        m_wPreviewInteractionArea = null;
 		if (m_InventoryPreview)
 			m_InventoryPreview.SetInventoryDetail(null);
 		m_InventoryPreview = null;
@@ -554,6 +561,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 		}
 
         m_wPlayerRender = ItemPreviewWidget.Cast(m_wRoot.FindAnyWidget("playerRender"));
+        m_wPreviewInteractionArea = m_wRoot.FindAnyWidget("LoadoutPreview");
         if (!m_wPlayerRender)
         {
             PrintFormat("GC | Player preview widget not found");
@@ -665,6 +673,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 		}
 
 		ResetPreviewState();
+		CenterPlayerPreview();
 		m_wPlayerRender.SetVisible(true);
 		if (m_wLoadoutInventory)
 			m_wLoadoutInventory.SetVisible(true);
@@ -700,6 +709,9 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 
 	protected void ResetPreviewState()
 	{
+		if (m_CharacterWidgetHelper)
+			m_CharacterWidgetHelper.ResetInput();
+
 		if (m_PlayerRenderAttributes)
 			m_PlayerRenderAttributes.ResetDeltaRotation();
 
@@ -709,17 +721,28 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 
 	protected void EnsurePreviewHelper()
 	{
-		if (m_PlayerRenderAttributes && !m_CharacterWidgetHelper)
-		{
-			Widget interactionArea = m_wRoot.FindAnyWidget("LoadoutPreview");
-			if (!interactionArea)
-			{
-				PrintFormat("GC | Loadout preview interaction area not found");
-				return;
-			}
+		if (m_PlayerRenderAttributes && m_wPreviewInteractionArea && !m_CharacterWidgetHelper)
+			m_CharacterWidgetHelper = GC_LobbyCharacterPreviewHelper(m_wPreviewInteractionArea);
+	}
 
-			m_CharacterWidgetHelper = GC_LobbyCharacterPreviewHelper(m_wPlayerRender, interactionArea);
-		}
+	//------------------------------------------------------------------------------------------------
+	//! The renderer and hit area live in separate layers. Follow the actual column after layout and DPI changes.
+	protected void CenterPlayerPreview()
+	{
+		if (!m_wPreviewInteractionArea)
+			return;
+
+		float columnX, columnY, columnWidth, columnHeight;
+		m_wPreviewInteractionArea.GetScreenPos(columnX, columnY);
+		m_wPreviewInteractionArea.GetScreenSize(columnWidth, columnHeight);
+		if (columnWidth <= 0)
+			return;
+
+		float layerX, layerY;
+		m_wPlayerRender.GetParent().GetScreenPos(layerX, layerY);
+		float centerX = GetGame().GetWorkspace().DPIUnscale(columnX + columnWidth * 0.5 - layerX);
+		if (!float.AlmostEqual(FrameSlot.GetPosX(m_wPlayerRender), centerX))
+			FrameSlot.SetPosX(m_wPlayerRender, centerX);
 	}
 
     protected void LoadPreviewAttributes(IEntity entity)

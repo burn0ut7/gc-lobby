@@ -40,6 +40,7 @@ FrameWidgetClass {
     SizeY 0
     OffsetBottom 0
    }
+   Clipping False
    {
     FrameWidgetClass "{6A145B248928ECED}" : "{A27941092D1EA761}UI/layouts/Lobby_MenuBar.layout" {
      Name "MenuBar"
@@ -54,6 +55,31 @@ FrameWidgetClass {
      }
      Clipping False
      {
+      FrameWidgetClass "{6A1C52E851C1A012}" {
+       Name "PreviewLayer"
+       Slot OverlayWidgetSlot "{6A1C52E851C1A011}" {
+        HorizontalAlign 3
+        VerticalAlign 3
+       }
+       Clipping False
+       "Ignore Cursor" 1
+       {
+        ItemPreviewWidgetClass "{6A142E93D253CDF6}" {
+         Name "playerRender"
+         Slot FrameWidgetSlot "{6A142E93D253C20D}" {
+          Anchor 0 0 0 1
+          Alignment 0.5 0
+          OffsetLeft 0
+          OffsetTop -132
+          SizeX 940
+          OffsetRight -940
+          OffsetBottom 62
+         }
+         "Ignore Cursor" 1
+         "Is Visible" 0
+        }
+       }
+      }
       HorizontalLayoutWidgetClass "{6A16118381DD1F08}" {
        Name "Body"
        Slot OverlayWidgetSlot "{6A1D00010000000A}" {
@@ -169,44 +195,6 @@ FrameWidgetClass {
             VerticalAlign 3
            }
            {
-            SizeLayoutWidgetClass "{6A1C52E851C1A010}" {
-             Name "PreviewFrameSize"
-             Slot OverlayWidgetSlot "{6A1C52E851C1A011}" {
-              HorizontalAlign 3
-              VerticalAlign 3
-             }
-             AllowWidthOverride 0
-             AllowHeightOverride 0
-             {
-              FrameWidgetClass "{6A1C52E851C1A012}" {
-               Name "PreviewFrame"
-               Slot LayoutSlot "{6A1C52E851C1A013}" {
-                HorizontalAlign 3
-                VerticalAlign 3
-                Padding 0 0 0 160
-               }
-               Clipping True
-               {
-                ItemPreviewWidgetClass "{6A142E93D253CDF6}" {
-                 Name "playerRender"
-                 Slot FrameWidgetSlot "{6A142E93D253C20D}" {
-                  Anchor 0.5 0 0.5 1
-                  Alignment 0.5 0
-                  PositionX 0
-                  OffsetLeft 0
-                  PositionY -26
-                  OffsetTop -26
-                  SizeX 1716
-                  OffsetRight -1716
-                  SizeY 0
-                  OffsetBottom -380
-                 }
-                 "Ignore Cursor" 1
-                }
-               }
-              }
-             }
-            }
             VerticalLayoutWidgetClass "{6A1C52E851C1A001}" {
              Name "LoadoutColumn"
              Slot OverlayWidgetSlot "{6A1C52E851C1A002}" {
