@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from server_worker import Api, Worker, receipt_matches
+from server_worker import Api, Worker, arguments, receipt_matches
 
 
 class WorkerChecks(unittest.TestCase):
@@ -13,6 +13,15 @@ class WorkerChecks(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.settings = {"stateDirectory": self.temp.name, "deployments": {}, "projects": []}
+
+    def test_workshop_launch_has_its_own_download_directory(self):
+        plan = {"mode": "workshop", "config": {"game": {"mods": [{"modId": "3333333333333333"}]}}}
+        for name in ("first", "second"):
+            run = Path(self.temp.name) / name
+            run.mkdir()
+            args, _ = arguments(plan, "server.exe", run, name)
+            self.assertEqual(args[args.index("-addonDownloadDir") + 1], str(run / "workshop"))
+            self.assertEqual(json.loads((run / "server.json").read_text()), plan["config"])
 
     def test_receipt_requires_nonce_world_and_exact_mods(self):
         plan = {"scenario": "{1111111111111111}Mission.conf", "world": "{2222222222222222}World.ent",

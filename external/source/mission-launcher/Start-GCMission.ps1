@@ -402,6 +402,11 @@ if ($WorkerDirectory) {
     }
 }
 if ($NativeScenario -and (!$knownWorldFile -or !$metadata.ownerProject)) { throw 'Native scenarios require a loose header and an addon-qualified world.' }
+if ($NativeScenario) {
+    $nativeWorldMarker = @("'$knownWorldFile'", ('@"' + $world + '"')) | ForEach-Object { [regex]::Escape($_) }
+    $nativeReadyPattern = '(?s)WORLD +: Entities load (?:' + ($nativeWorldMarker -join '|') +
+        ').*?NETWORK +: Starting RPL server, listening on address .*?DEFAULT +: Entered online game state\.'
+}
 if (!$Config) { $Config = Join-Path $ServerDirectory 'configs\new-modpack.json' }
 if (!(Test-Path -LiteralPath $Config -PathType Leaf)) {
     throw "Server config not found: $Config. Supply the server JSON with -Config."
@@ -548,6 +553,11 @@ function Get-WorkshopRelease($id) {
     [pscustomobject]@{id=$id; name=$asset.name; version=$version; deps=$deps}
 }
 
+function Test-RequiredWorkshopRoot($entry, $requiredByDefault) {
+    if ($null -eq $entry.required) { return $requiredByDefault -ne $false }
+    return $entry.required -ne $false
+}
+
 function Get-WorkshopReview($entries, $requiredByDefault) {
     $libraries = @('62D55563549DA97C','6156F2F771D5D73E')
     $core = @('623555110E2B2CA1','6A115D5DFF7ED870')
@@ -559,7 +569,7 @@ function Get-WorkshopReview($entries, $requiredByDefault) {
         try { $r = Get-WorkshopRelease $id }
         catch {
             $entry = $entries[$id]
-            $optional = $entry -and ($entry.required -eq $false -or ($null -eq $entry.required -and $requiredByDefault -eq $false))
+            $optional = $entry -and !(Test-RequiredWorkshopRoot $entry $requiredByDefault)
             if (!$optional -or $id -in ($libraries + $core)) { throw }
             Write-Warning "Optional baseline addon $id could not be reviewed. Reforger will apply its configured optional status."
             $r = [pscustomobject]@{id=$id; name=$entry.name; version=$entry.version; deps=@{}}
@@ -595,7 +605,7 @@ function Get-LaunchWorkshopReleases($entries, $requiredByDefault, $reviewed) {
             try { $release = Get-WorkshopRelease $id }
             catch {
                 $entry = $entries[$id]
-                if (!$entry -or ($entry.required -ne $false -and ($null -ne $entry.required -or $requiredByDefault -ne $false))) { throw }
+                if (!$entry -or (Test-RequiredWorkshopRoot $entry $requiredByDefault)) { throw }
                 Write-Warning "Could not check Workshop for optional addon $id."
                 $releases[$id] = $null
                 continue
@@ -615,7 +625,18 @@ function Test-CurrentWorkshopAddon($addon, $release) {
     return ($data.id -eq $release.id -and $data.revision.corrupted -ne $true -and
         [version]::TryParse($data.revision.version, [ref]$installedVersion) -and
         [version]::TryParse($release.version, [ref]$publishedVersion) -and
-        $installedVersion -ge $publishedVersion)
+        $installedVersion -eq $publishedVersion)
+}
+
+function Confirm-WorkshopFreshness($releases, $installed, $ids) {
+    foreach ($id in $ids) {
+        if ($releases[$id] -and (Test-CurrentWorkshopAddon $installed[$id] $releases[$id])) { continue }
+        # Workshop may publish again between preflight and the engine download.
+        $current = Get-WorkshopRelease $id
+        if (!(Test-CurrentWorkshopAddon $installed[$id] $current)) {
+            throw "Could not verify the latest Workshop release of mounted addon $id."
+        }
+    }
 }
 
 function Move-StaleWorkshopAddons($cache, $releases, $parked) {
@@ -756,7 +777,7 @@ $exe = (Get-Item -LiteralPath $ServerExe).FullName
 $profilePath = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProfileDirectory)).FullName
 $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AddonDownloadDirectory)
 $workshopReleases = $null
-if ($WorkerDirectory -and !$Local -and !$NativeScenario) {
+if (!$Local -and $entries.Count) {
     Write-Host 'Checking Workshop for addon updates...'
     $workshopReleases = Get-LaunchWorkshopReleases $entries $template.game.modsRequiredByDefault $review.releases
 }
@@ -861,9 +882,22 @@ try {
                 if (!(Test-Path -LiteralPath $console)) { continue }
                 $lines = Get-Content -LiteralPath $console -Raw -ErrorAction SilentlyContinue
                 if ($lines -match [regex]::Escape("-gcLaunchId $nonce") -and
-                    $lines -match ("(?s)WORLD +: Entities load '" + [regex]::Escape($knownWorldFile) + "'.*?NETWORK +: Starting RPL server, listening on address .*?DEFAULT +: Entered online game state\.")) { $ready = $true; break }
+                    $lines -match $nativeReadyPattern) { $ready = $true; break }
             }
-            if ($ready) { break }
+            if ($ready) {
+                if ($workshopReleases) {
+                    $addons = Join-Path $cache 'addons'
+                    $installed = @{}
+                    if (Test-Path -LiteralPath $addons -PathType Container) { $installed = Get-Projects @() @($addons) }
+                    $roots = foreach ($id in $entries.Keys) {
+                        if ((Test-RequiredWorkshopRoot $entries[$id] $template.game.modsRequiredByDefault) -or $installed.ContainsKey($id)) { $id }
+                    }
+                    $selected = Get-Dependencies $installed $roots
+                    Confirm-WorkshopFreshness $workshopReleases $selected $selected.Keys
+                    Complete-WorkshopRefresh $cache $parked -Verified
+                }
+                break
+            }
             Start-Sleep -Milliseconds 500
             continue
         }
@@ -878,7 +912,7 @@ try {
                 # The engine has fetched the declared Workshop mods and their native dependencies.
                 $installed = Get-Projects @() @((Join-Path $cache 'addons'))
                 $roots = foreach ($id in $entries.Keys) {
-                    if ($entries[$id].required -isnot [bool] -or $entries[$id].required -or $id -in $actual) { $id }
+                    if ((Test-RequiredWorkshopRoot $entries[$id] $template.game.modsRequiredByDefault) -or $id -in $actual) { $id }
                 }
                 $selected = Get-Dependencies $installed $roots
                 if ($metadata.githubOwner -or ($metadata.ownerId -and $coverage -eq 'reviewed mission runtime requirements')) {
@@ -893,11 +927,7 @@ try {
             Assert-RuntimeReceipt $receipt $nonce $scenario $world $knownWorldFile $selected $actual
             if ($owner) { Confirm-InstalledMission $metadata $owner $resource $actual }
             if ($workshopReleases) {
-                foreach ($id in $actual) {
-                    if (!$workshopReleases[$id] -or !(Test-CurrentWorkshopAddon $selected[$id] $workshopReleases[$id])) {
-                        throw "Could not verify the latest Workshop release of mounted addon $id."
-                    }
-                }
+                Confirm-WorkshopFreshness $workshopReleases $selected $actual
                 Complete-WorkshopRefresh $cache $parked -Verified
             }
             break

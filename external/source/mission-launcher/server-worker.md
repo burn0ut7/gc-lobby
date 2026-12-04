@@ -41,10 +41,9 @@ address. **JSON names, passwords, capacity, visibility and other server settings
 are not applied in local mode.** Use an isolated development environment. A
 non-default `bindPort` is rejected to avoid implying that it was applied.
 
-Workshop mode uses `-config`, with the requested scenario and version-pinned
-`game.mods`. Every selected addon needs installed version metadata. This path
-has not yet been verified against published GC Dev/test packages; local tests
-do not prove Workshop publishing, downloading or remote joining.
+Workshop mode uses `-config` with the requested scenario and unpinned
+`game.mods`. The deployment-based worker gives Reforger a fresh Workshop
+download directory for each launch.
 
 ## Ownership and recovery
 
@@ -95,7 +94,7 @@ To run the same Start-GCMission launcher used by the standalone batch file, keep
 
 GC Missions Dev scenarios resolve through the launcher's GitHub and Workshop flow. Other catalogue sources require an entry keyed by catalogue UUID. Register their repository in the website catalogue to obtain that UUID. A profile can specify a trusted header, alternate server JSON and supplemental required addon GUIDs. With `native: true`, supply a loose SCR_MissionHeader with its .meta, owning project and world .meta. Publish the corresponding owner on Workshop for remote hosting. For installed development sources, `startMission.local` enables the existing local mode and `addonDirectory` supplies candidate projects.
 
-Manual and managed GC launches merge every entry in the server template’s `game.mods` with the selected mission header’s requirements. Reforger resolves their native dependencies. Edit the template to change the server-wide set for the next launch. Before the server changes, the worker validates the plan, scenario and supplied world. The normal GC path waits for the launcher's verified receipt. Native scenarios instead require a fresh engine log for the launch nonce, the selected world, a listening replication server and entry into the online game state.
+Manual and managed GC launches merge every entry in the server template’s `game.mods` with the selected mission header’s requirements. Each Workshop launch checks the published releases and moves stale cached addons aside so Reforger can fetch replacements. Edit the template to change the server-wide set for the next launch. Before the server changes, the worker validates the plan, scenario and supplied world. The normal GC path waits for the launcher's verified receipt. Native scenarios instead require a fresh engine log for the launch nonce, the selected world, a listening replication server and entry into the online game state.
 
 For an existing server started by this version of Start-GCMission, use the same profile directory. The worker requests shutdown from that exact launcher. For a server supervised by Windows Services, set `startMission.dedicatedService` to its exact service name and grant the worker permission to stop it. The worker then owns replacement launches. Older standalone launchers require a one-time handoff. A stale ownership marker fails the request. Launch plans and logs stay in the worker's private state directory.
 

@@ -111,9 +111,8 @@ def arguments(plan, executable, run, nonce, local_base_project=None):
         args.extend(["-addonsDir", str(stage), "-addons", ",".join(x["id"] for x in plan["mods"])])
         args.extend(["-server", plan["scenario"]])
     else:
-        args.extend(["-config", str(config)])
-        if plan.get("requiredAddonVersions"):
-            args.extend(["-addonDownloadDir", str(run / "workshop")])
+        # A fresh per-run Workshop directory prevents reusing a stale cache.
+        args.extend(["-config", str(config), "-addonDownloadDir", str(run / "workshop")])
     return args, profile
 
 
@@ -310,12 +309,6 @@ class Worker:
                             time.sleep(0.5)  # Writer may still be closing its receipt.
                             continue
                         if receipt_matches(receipt, plan, nonce):
-                            if plan.get("requiredAddonVersions") and plan["mode"] == "workshop":
-                                archives = run / "workshop" / "addons"
-                                downloaded = projects(archives.glob("*/*.gproj"))
-                                for identity, expected in plan["requiredAddonVersions"].items():
-                                    if downloaded.get(identity, {}).get("version") != expected:
-                                        raise ValueError(f"Downloaded addon version mismatch for {identity}={expected}")
                             ready = True
                             break
                     time.sleep(0.5)
