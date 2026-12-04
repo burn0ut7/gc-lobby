@@ -720,7 +720,10 @@ class GC_SpectatorKilledFromVisualizer
 			outline.SetColor(accentColor);
 		PanelWidget labelBackground = PanelWidget.Cast(marker.FindAnyWidget("LobbySpectatorKilledFromMarkerLabel"));
 		if (labelBackground)
+		{
 			labelBackground.SetColor(accentColor);
+			labelBackground.SetVisible(!text.IsEmpty());
+		}
 		SizeMarkerLabel(marker);
 		marker.SetVisible(false);
 	}
@@ -736,13 +739,12 @@ class GC_SpectatorKilledFromVisualizer
 			m_VictimFactionColor = Color.FromInt(m_Snapshot.GetVictimFactionColor());
 		}
 
-		string markerText = "KILLED YOU";
-		if (m_Snapshot && !m_Snapshot.GetKillerDisplayName().IsEmpty())
+		string markerText;
+		if (m_Snapshot)
 		{
-			string killerDisplayName = m_Snapshot.GetKillerDisplayName();
-			if (m_Snapshot.IsKillerDisplayNameLocalized())
-				killerDisplayName = WidgetManager.Translate(killerDisplayName);
-			markerText = killerDisplayName + " KILLED YOU";
+			markerText = m_Snapshot.GetKillerDisplayName();
+			if (!markerText.IsEmpty() && m_Snapshot.IsKillerDisplayNameLocalized())
+				markerText = WidgetManager.Translate(markerText);
 		}
 
 		ConfigureMarker(m_wKillerMarker, markerText, m_KillerFactionColor);
