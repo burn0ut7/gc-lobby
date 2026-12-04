@@ -43,14 +43,18 @@ class WorldDependencyTests(unittest.TestCase):
             mission_id, world_id, model_id, material_id, owner, material_mod, override = (
                 f"{i:016X}" for i in range(1, 8)
             )
-            addon(source, owner, {"Mission.conf": mission_id, "World.ent": world_id, "Model.xob": model_id})
+            topology = "CCCCCCCCCCCCCCCC"
+            addon(source, owner, {"Mission.conf": mission_id, "World.ent": world_id,
+                                  "Model.xob": model_id, "Map.topo": topology})
             addon(stock / "Reforger", "58D0FB3206B6F859", {"Base.emat": material_id})
             addon(workshop / "Override", override, {"Override.emat": material_id}, ["58D0FB3206B6F859"])
             addon(workshop / "Materials", material_mod, {"Custom.emat": "AAAAAAAAAAAAAAAA"})
             mission = source / "Mission.conf"
             mission.write_text(f'GC_MissionHeader {{ World "{{{world_id}}}World.ent" }}')
             (source / "Mission.conf.meta").write_text(f'MetaFileClass {{ Name "{{{mission_id}}}Mission.conf" }}')
-            (source / "World.ent").write_text(f'World {{ Model "{{{model_id}}}Model.xob" }}')
+            (source / "World.ent").write_text(f'World {{ Model "{{{model_id}}}Model.xob" Map "{{{topology}}}Map.topo" }}')
+            (source / "Map.topo").write_bytes(b"")
+            (source / "Map.topo.meta").write_text(f'MetaFileClass {{ Name "{{{topology}}}Map.topo" }}')
             (source / "Model.xob").write_bytes(b"\xff")
             (source / "Model.xob.meta").write_text(
                 f'MetaFileClass {{ Name "{{{model_id}}}Model.xob" '

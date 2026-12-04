@@ -382,16 +382,17 @@ def build(args, out, *, catalogue=None, track=None):
             if out is None and file.suffix.lower() in {".edds", ".png", ".tga", ".jpg", ".wav", ".ogg"}:
                 continue
             model = out is None and file.suffix.lower() == ".xob"
-            if model:
+            empty_topology = out is None and file.suffix.lower() == ".topo" and (source / file).stat().st_size == 0
+            if model or empty_topology:
                 meta = source / (rel + ".meta")
                 meta.resolve().relative_to(source)
                 if track:
                     track(meta)
                 identity = QUALIFIED.fullmatch(field(root(meta)[1], "Name")) if meta.is_file() else None
                 if not identity or identity[1].upper() != key or identity[2].casefold() != rel.casefold():
-                    raise ValueError(f"Missing or mismatched model metadata: {rel}")
-                # Model materials are imported from these assignments. The
-                # other metadata includes platform-specific import settings.
+                    raise ValueError(f"Missing or mismatched resource metadata: {rel}")
+                # Model material assignments and empty topology metadata
+                # describe the runtime references of these owned resources.
                 text = meta.read_text(encoding="utf-8-sig")
             elif file.suffix.lower() not in (TEXT if out is None else NATIVE):
                 raise ValueError(
@@ -409,6 +410,8 @@ def build(args, out, *, catalogue=None, track=None):
             serialized = tokens(text)
             for index, token in enumerate(serialized):
                 if model and (not index or serialized[index - 1] != "AssignedMaterial"):
+                    continue
+                if empty_topology and index and serialized[index - 1] == "Name":
                     continue
                 if not token.startswith('"'):
                     used_types.add(token)
