@@ -21,12 +21,9 @@ dependency lists and flags extra dependencies declared by the shared libraries.
 On a live launch, Reforger checks for updates, downloads and mounts the addons
 from the unpinned server config. Before reporting readiness, the launcher
 checks the installed shared-library dependencies and the mounted addon IDs.
-GitHub supplies the mission selection and requirements. The playable build
-comes from Workshop. When a GitHub GC Missions Dev header has only a saved
-editor addon snapshot for the same world, manual and website launches use it
-automatically and warn that it may include extra mods. The server must still
-confirm the scenario, world and exact mounted addon set. `-UseLegacySnapshot`
-allows local or older captures explicitly.
+GitHub supplies the mission selection and verified runtime requirements.
+The playable build comes from Workshop. Launches stop when a GC Missions
+header has no verified runtime list.
 
 **Bulk authoring.** On the authoring machine, run the following from the GC Lobby
 checkout after saving changes or updating the addon cache. Keep the Missions,
@@ -50,9 +47,8 @@ invalidates the catalogue cache. The generated report and cache live under
 
 Run the same command with `--write` in place of `--check` to apply the resolved
 lists in bulk. Review the resulting header diff and rerun `--check` before
-pushing. Unresolved missions retain their saved headers and have a reason in the
-report. A successful scan replaces the matching editor capture with
-`m_aRuntimeAddonIds`. Use a repeatable `--mission` to check or refresh a subset.
+pushing. A successful scan writes `m_aRuntimeAddonIds`. An unresolved scan
+clears the launch list, and its reason stays in the report. Use a repeatable `--mission` to check or refresh a subset.
 Dedicated-server readiness and scripted or optional behavior still need runtime
 verification.
 
@@ -63,8 +59,6 @@ and scenario identity independently of the catalogue. GC Website 2 reads the
 catalogue from the same Git revision. Workbench refreshes that file for migrated
 headers. Rerun the bulk updater when the world's requirements change. To inspect
 resource provenance, use the single-mission `--runtime-roots` report.
-Unresolved missions keep their current files by default. Add `--compact-captures` to migrate their existing editor selection into `m_aCapturedAddonIds` while keeping the unresolved reason in the report. The public launcher can use the resulting world-matched snapshots. A later successful refresh replaces that capture with reviewed runtime roots.
-
 **Single-mission authoring.** From the GC Lobby checkout, refresh the selected GC header after
 saving its world or changing a referenced loadout. Pass the installed retail
 Workshop cache and stock server data. This writes the launch field into the
@@ -83,8 +77,7 @@ Use `--runtime-roots` for a read-only preview. Review the diff and test the
 world with the selected set. Dynamic script spawns, intended stock overrides,
 and classes supplied by third parties can need extra providers. Record those
 in the catalogue's `m_aRequiredAddonIds` so refreshes preserve them. A scan
-that cannot identify an asset stops before updating the header. Refresh saved
-editor snapshots as their missions are validated. Publish updated builds of the
+that cannot identify an asset stops before updating the header. Publish updated builds of the
 existing GC Lobby, Units and Missions Dev addons together and refresh GC
 Workshop for authors. A Git push updates launch metadata independently of
 Workshop publication.
@@ -105,9 +98,7 @@ Use `-AddonDirectory "D:\Reforger\addons"` to choose installed headers explicitl
 The default server directory is `C:\steamCMD\steamapps\common\Arma Reforger Server`. The launcher uses `ArmaReforgerServer.exe` from that directory and `configs\new-modpack.json` beneath it. Use `-ServerDirectory "D:\Reforger Server"` to select another installation with the same layout, or `-Config "D:\configs\event.json"` to override the server JSON. Add `-PlanOnly` to preview the scenario and mod list.
 
 Keep the header's adjacent `.conf.meta` and owning `addon.gproj` in their original layout. Use the header from the published build available to the server. For deployments that use portable metadata, `-ExportMetadata "Operation.launch.json"` can export a header and the launcher also accepts that export as input. A mission with script-selected content can declare extra Workshop GUIDs
-in its catalogue's `m_aRequiredAddonIds`. Legacy `m_aRequiredAddonVersions` entries still require each named addon by GUID. Workshop launches always request the latest published versions. Local diagnostic runs can verify explicitly pinned local packages. Schema 1 captures fewer references
-than schema 2. Inherited headers and missing snapshots require a self-contained
-metadata export for this prototype.
+in its catalogue's `m_aRequiredAddonIds`. Legacy `m_aRequiredAddonVersions` entries still require each named addon by GUID. Workshop launches always request the latest published versions. Local diagnostic runs can verify explicitly pinned local packages. Use a self-contained header with verified runtime requirements.
 
 **Live server output.** Run the batch file in Command Prompt. The dedicated server inherits that window and writes its full console output there, including Workshop downloads and mission loading. The launcher prints the verified readiness result in the same window. For troubleshooting, use the current run's engine `console.log` in the profile's `logs` folder.
 

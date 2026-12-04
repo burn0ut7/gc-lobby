@@ -109,8 +109,6 @@ class GC_MissionMetadataConfig
 			}
 			array<string> runtimeRoots = {};
 			header.Get("m_aRuntimeAddonIds", runtimeRoots);
-			if (runtimeRoots.IsEmpty())
-				header.Get("m_aCapturedAddonIds", runtimeRoots);
 			Resource summary = BaseContainerTools.CreateContainer("GC_MissionHeader");
 			if (!summary || !summary.IsValid() || !Apply(summary.GetResource().ToBaseContainer(), exporter, world, error, runtimeRoots))
 				return false;

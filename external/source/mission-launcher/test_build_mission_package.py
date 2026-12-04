@@ -6,7 +6,7 @@ import unittest
 from argparse import Namespace
 from pathlib import Path
 
-from build_mission_package import build, captured_addons, save_runtime_roots
+from build_mission_package import build, save_runtime_roots
 
 
 def addon(path, key, resources, dependencies=()):
@@ -58,6 +58,10 @@ class WorldDependencyTests(unittest.TestCase):
                 'AssignedMaterial "{AAAAAAAAAAAAAAAA}Custom.emat" }'
             )
             args = Namespace(mission=mission, assets=[], require=[], workshop=workshop, stock=stock, id=None, name=None)
+            (workshop / "Materials/addon.gproj_1.0.0_manifest.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "Custom.emat"):
+                build(args, None)
+            (workshop / "Materials/ServerData.json").write_text("{}")
             self.assertEqual(set(build(args, None)), {owner, material_mod})
             addon(workshop / "Unrelated", "BBBBBBBBBBBBBBBB", {"Other.emat": material_id})
             with self.assertRaisesRegex(ValueError, "Ambiguous resource path"):
@@ -82,29 +86,21 @@ class WorldDependencyTests(unittest.TestCase):
             (source/"Moved.et.meta").write_text(f'MetaFileClass {{ Name "{{{radio}}}Stock.et" }}')
             self.assertEqual(set(build(args, None)), {owner, gear_id})
 
-    def test_capture_migration_and_promotion(self):
+    def test_removes_legacy_capture_when_refreshing_header(self):
         with tempfile.TemporaryDirectory() as tmp:
             header = Path(tmp) / "Mission.conf"
-            owner = ("1111111111111111", "MissionsDev")
-            addon = "2222222222222222"
-            header.write_text(f'''GC_MissionHeader {{
- World "{{AAAAAAAAAAAAAAAA}}world.ent"
- m_GC_GeneratedMetadata GC_GeneratedMissionMetadata {{
-  m_iSchemaVersion 2
-  m_sWorld "{{AAAAAAAAAAAAAAAA}}world.ent"
-  m_sResourceCoverage "authored_container_graph_partial"
-  m_aLoadedAddons {{ GC_MissionMetadataAddon {{ m_sId "Gear" m_sGuid "{addon}" }} }}
-  m_aReferencedAddonIds {{ "Gear" }}
- }}
-}}''')
-            captured = captured_addons(header, owner)
-            self.assertEqual(captured, {owner[0], addon})
-            save_runtime_roots(header, header.read_bytes(), captured, compact=True, captured=True)
-            self.assertNotIn("m_aRuntimeAddonIds", header.read_text())
-            self.assertEqual(captured_addons(header, owner), captured)
-            save_runtime_roots(header, header.read_bytes(), [owner[0]], compact=True)
+            header.write_text(
+                'GC_MissionHeader { m_sCapturedWorldGuid "AAAAAAAAAAAAAAAA" '
+                'm_aCapturedAddonIds { "2222222222222222" } '
+                'World "{AAAAAAAAAAAAAAAA}World.ent" }'
+            )
+            save_runtime_roots(header, header.read_bytes(), ["1111111111111111"])
             self.assertNotIn("m_aCapturedAddonIds", header.read_text())
+            self.assertNotIn("m_sCapturedWorldGuid", header.read_text())
             self.assertIn("m_aRuntimeAddonIds", header.read_text())
+            save_runtime_roots(header, header.read_bytes(), None)
+            self.assertNotIn("m_aRuntimeAddonIds", header.read_text())
+            self.assertIn('World "{AAAAAAAAAAAAAAAA}World.ent"', header.read_text())
 
     def test_compaction_preserves_catalogue_and_header_boundaries(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -213,6 +209,12 @@ class WorldDependencyTests(unittest.TestCase):
             )
             self.assertEqual(set(build(args, None)), {original, addon_id})
             (source / "Wrapper.et").write_text(f'Entity : "{{{asset}}}Birch.et" {{}}')
+            optional_override = "5F0415B04485E3FB"
+            addon(workshop / "RadioShortage", optional_override, {"Birch.et": asset})
+            self.assertEqual(set(build(args, None)), {original, addon_id})
+            args.require = [optional_override]
+            self.assertEqual(set(build(args, None)), {original, addon_id, optional_override})
+            args.require = []
             addon(workshop / "Unrelated", "AAAAAAAAAAAAAAAA", {"Birch.et": asset})
             with self.assertRaisesRegex(ValueError, "ambiguous owner"):
                 stage("ambiguous")

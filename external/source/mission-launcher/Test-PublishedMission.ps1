@@ -72,12 +72,13 @@ $review = Get-WorkshopReview $roots $true
 if (!$review.unexpected.ContainsKey("$units/$unused") -or $review.addons.ContainsKey($unused)) { throw 'Stale optional dependency accepted' }
 foreach ($mode in @('runtime','capture','bad-capture','legacy','unavailable','bad')) {
     $failure = $null
+    $result = $null
     try { $result = Get-GitHubMission $requested } catch { $failure = $_ }
     switch ($mode) {
         'runtime' { if ($failure -or ($result.requiredAddonIds -join ',') -ne '2222222222222222,3333333333333333') { throw "Shared mission lookup failed: $failure" } }
-        'capture' { if ($failure -or $result.coverage -ne 'saved editor addon snapshot' -or ($result.requiredAddonIds -join ',') -ne '2222222222222222,3333333333333333') { throw "Captured addon set or coverage changed: $failure" } }
-        'bad-capture' { if ("$failure" -notlike '*Captured addon list belongs to a different world*') { throw 'Accepted a capture from another world' } }
-        'legacy' { if ($failure -or $result.githubOwner -ne '2222222222222222') { throw "Legacy lookup failed: $failure" } }
+        'capture' { if ("$failure" -notlike '*no verified runtime addon list*') { throw "Accepted unverified capture requirements: $failure" } }
+        'bad-capture' { if ("$failure" -notlike '*no verified runtime addon list*') { throw "Accepted unverified bad-capture requirements: $failure" } }
+        'legacy' { if ("$failure" -notlike '*no verified runtime addon list*') { throw "Accepted unverified legacy requirements: $failure" } }
         'unavailable' { if ("$failure" -notlike '*HTTP error*') { throw 'Unexpected fallback on server error' } }
         'bad' { if ($result -or $failure) { throw 'Accepted invalid registered scenario' } }
     }
@@ -89,10 +90,11 @@ try {
     $config = Join-Path $root 'server.json'
     [IO.File]::WriteAllText($config, '{"game":{"mods":[]}}')
     [IO.File]::WriteAllText((Join-Path $root 'assignment.json'), '{"scenario":"{AAAAAAAAAAAAAAAA}Missions/Test.conf","world":"{CCCCCCCCCCCCCCCC}Worlds/Test.ent"}')
-    $plan = & "$PSScriptRoot/Start-GCMission.ps1" -Mission '{AAAAAAAAAAAAAAAA}Missions/Test.conf' -Config $config -ProfileDirectory $root -WorkerDirectory $root -PlanOnly
-    if ($plan.coverage -ne 'saved editor addon snapshot' -or
-        (Compare-Object @('3333333333333333','62D55563549DA97C') @($plan.mods.modId))) {
-        throw 'Managed launch did not use the GitHub mission snapshot by default.'
+    try {
+        & "$PSScriptRoot/Start-GCMission.ps1" -Mission '{AAAAAAAAAAAAAAAA}Missions/Test.conf' -Config $config -ProfileDirectory $root -WorkerDirectory $root -PlanOnly
+        throw 'Managed launch accepted an editor snapshot.'
+    } catch {
+        if ($_.Exception.Message -notlike '*no verified runtime addon list*') { throw }
     }
 } finally {
     [IO.Directory]::Delete($root, $true)

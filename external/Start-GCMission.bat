@@ -49,7 +49,6 @@ param(
     [string]$WorkerDirectory,
     [string]$DedicatedService,
     [switch]$NativeScenario,
-    [switch]$UseLegacySnapshot,
     [switch]$Local,
     [string]$LocalBaseProject,
     [switch]$StopAfterReceipt,
@@ -358,43 +357,13 @@ function Get-HeaderMetadata($body, $scenario, $missionProject, $hash) {
     $ownerId = Get-AddonGuid $ownerProject.Text('GUID')
     $ownerName = $ownerProject.Text('ID')
     $runtime = $body.Strings('m_aRuntimeAddonIds')
-    $capture = $body.Strings('m_aCapturedAddonIds')
-    if ($NativeScenario) {
-        $coverage = 'native mission owner and declared requirements'
-    } elseif ($runtime.Count) {
+    if ($runtime.Count) {
         $coverage = 'reviewed mission runtime requirements'
         $required += $runtime
-    } elseif ($capture.Count) {
-        if ($body.Text('m_sCapturedWorldGuid') -ne $worldResource.id) { throw 'Captured addon list belongs to a different world' }
-        $coverage = 'saved editor addon snapshot'
-        $required += $capture
+    } elseif ($NativeScenario -and $ownerId -ne '62D55563549DA97C') {
+        $coverage = 'native mission owner and declared requirements'
     } else {
-        $generated = $body.Object('m_GC_GeneratedMetadata','GC_GeneratedMissionMetadata')
-        if (!$generated -or $generated.Text('m_iSchemaVersion') -notin @('1','2') -or $generated.Text('m_sWorld') -ne $world) {
-            throw 'Refresh metadata for this world with GC > Create Mission Data > Refresh metadata only'
-        }
-        $coverage = 'placed-prefab references only (schema 1)'
-        if ($generated.Text('m_iSchemaVersion') -eq '2') {
-            $coverage = $generated.Text('m_sResourceCoverage')
-            if ($coverage -ne 'authored_container_graph_partial') { throw 'Unsupported saved resource coverage' }
-        } else { Write-Warning "Legacy mission metadata: $coverage. Refresh for nested resource coverage." }
-        $table = $generated.Object('m_aLoadedAddons','')
-        $references = $generated.Object('m_aReferencedAddonIds','')
-        if (!$table -or !$references) { throw 'Incomplete saved addon evidence' }
-        $names = @{}
-        $identities = @{}
-        foreach ($row in $table.Rows('GC_MissionMetadataAddon')) {
-            $name = $row.Text('m_sId')
-            $id = Get-AddonGuid $row.Text('m_sGuid')
-            if (!$name -or $names.ContainsKey($name) -or $identities.ContainsKey($id)) { throw "Ambiguous captured addon $name/$id" }
-            $names[$name] = $id
-            $identities[$id] = $name
-        }
-        foreach ($name in $generated.Strings('m_aReferencedAddonIds')) {
-            if (!$names.ContainsKey($name)) { throw "No captured GUID for referenced addon $name" }
-            # The owner is already required by its current project GUID. Saved scans can predate a project migration.
-            if ($name -ne $ownerName) { $required += $names[$name] }
-        }
+        throw 'This mission has no verified runtime addon list. Run the saved-file dependency scanner before launching.'
     }
 
     $required = @(@($ownerId) + $required | ForEach-Object { Get-AddonGuid $_ } | Where-Object { $_ -notin $stock } | Sort-Object -Unique)
@@ -644,13 +613,10 @@ $world = $metadata.world
 $worldResource = Get-Resource $world '.ent'
 $knownWorldFile = $metadata.worldFile
 $coverage = $metadata.coverage
-if (!$Local -and $metadata.ownerId -eq '62D55563549DA97C' -and
-    $coverage -ne 'reviewed mission runtime requirements') {
-    if ($metadata.githubOwner -eq $metadata.ownerId -and $coverage -eq 'saved editor addon snapshot') {
-        Write-Warning "Using the saved editor addon snapshot for $scenario. This selection may include extra mods."
-    } elseif (!$UseLegacySnapshot) {
-        throw 'This GC Missions header needs a reviewed runtime list or a world-matched editor snapshot from GC Missions Dev. Use -UseLegacySnapshot for a local or older capture.'
-    }
+if ($coverage -ne 'reviewed mission runtime requirements' -and
+    (!$NativeScenario -or $metadata.ownerId -eq '62D55563549DA97C' -or
+     $coverage -ne 'native mission owner and declared requirements')) {
+    throw 'This mission has no verified runtime addon list. Run the saved-file dependency scanner before launching.'
 }
 $versionPins = Get-AddonVersionPins $metadata.requiredAddonVersions
 $required = @(@($metadata.requiredAddonIds) + @($versionPins.Keys) |

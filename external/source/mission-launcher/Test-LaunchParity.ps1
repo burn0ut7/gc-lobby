@@ -9,14 +9,21 @@ try {
     $metadata = @{
         format='gc-mission-launch-v1'; scenario='{AAAAAAAAAAAAAAAA}Missions/Test.conf'
         world='{BBBBBBBBBBBBBBBB}Worlds/Test.ent'; ownerId=$owner
-        coverage='authored_container_graph_partial'; requiredAddonIds=@($owner,$csi)
+        coverage='reviewed mission runtime requirements'; requiredAddonIds=@($owner,$csi)
     }
     $mission = Join-Path $root 'mission.json'
     $config = Join-Path $root 'config.json'
     $metadata | ConvertTo-Json | Set-Content -LiteralPath $mission
     @{scenario=$metadata.scenario;world=$metadata.world;requiredAddonIds=@('CCCCCCCCCCCCCCCC')} |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'assignment.json')
-    $options = @{Mission=$mission;Config=$config;PlanOnly=$true;UseLegacySnapshot=$true;ProfileDirectory=$root}
+    function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $TimeoutSec) {
+        $id = [regex]::Match($Uri, '[0-9A-F]{16}').Value
+        $asset = @{id=$id;name=$id;currentVersionNumber='1.0.0';dependencies=@()
+            versions=@(@{version='1.0.0';published=$true;dependenciesCount=0})}
+        $body = @{props=@{pageProps=@{asset=$asset}}} | ConvertTo-Json -Depth 8 -Compress
+        [pscustomobject]@{Content='<script id="__NEXT_DATA__">'+$body+'</script>'}
+    }
+    $options = @{Mission=$mission;Config=$config;PlanOnly=$true;ProfileDirectory=$root}
     foreach ($includeBlood in @($true,$false)) {
         $mods = @(@{modId=$csi;name='CSI';required=$false;version='1.2.3'})
         if ($includeBlood) { $mods += @{modId=$blood;name='Improved Blood Effect'} }

@@ -9,7 +9,7 @@ import time
 from functools import cache
 from pathlib import Path
 
-from build_mission_package import build, load_catalogue, save_runtime_roots, captured_addons, read_project
+from build_mission_package import build, load_catalogue, save_runtime_roots
 from mission_launch import field, root, unquote
 
 
@@ -33,7 +33,9 @@ def environment(sources, stock, workshop):
         folders.extend(p for p in root.iterdir() if (p / "resourceDatabase.rdb").is_file())
     for folder in folders:
         files.update(folder.glob("*.gproj"))
+        files.update(folder.glob("*.gproj_*_manifest.json"))
         files.add(folder / "resourceDatabase.rdb")
+        files.add(folder / "ServerData.json")
     for source in sources:
         files.update(source.glob("[sS]cripts/**/*.c"))
     return digest(json.dumps([(str(p), signature(p)) for p in sorted(files)]).encode())
@@ -50,7 +52,7 @@ def write_json(path, data):
         temp.unlink(missing_ok=True)
 
 
-def run(repo, assets, stock, workshop, directory, selected=(), write=False, compact=False, compact_captures=False):
+def run(repo, assets, stock, workshop, directory, selected=(), write=False, compact=False):
     start = time.monotonic()
     sources = [repo, *assets]
     identity = json.dumps(list(map(str, [*sources, stock, workshop])))
@@ -76,9 +78,8 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
     for name in sorted(set(selected) or named):
         header = named[name]
         row = rows.get(name)
-        if (row and (not write or row.get("applied") or "unresolved" in row["result"])
+        if (row and (not write or row.get("applied"))
                 and (not compact or row.get("compact"))
-                and (not compact_captures or row.get("capture_checked"))
                 and all(current(Path(p), layers) == sha for p, layers, sha in row["inputs"])):
             reused += 1
         else:
@@ -97,31 +98,35 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
             options = argparse.Namespace(mission=header, assets=assets, stock=stock, workshop=workshop,
                                          require=[], id=None, name=None)
             original = header.read_bytes() if write else None
+            applied = False
             try:
-                captured = False
-                try:
-                    roots = build(options, None, catalogue=catalogue, track=track)
-                    result = {"roots": sorted(roots)}
-                except (ValueError, FileNotFoundError) as error:
-                    result = {"unresolved": str(error)}
-                    if not compact_captures:
-                        raise
-                    roots = captured_addons(header, read_project(repo))
-                    captured = True
+                _, fields = root(header)
+                authored = field(fields, "m_GC_Catalog", True)
+                if field(authored, "m_sMissionType").upper() == "BROKEN":
+                    roots = None
+                    result = {"broken": True}
+                else:
+                    try:
+                        roots = build(options, None, catalogue=catalogue, track=track)
+                        result = {"roots": sorted(roots)}
+                    except (ValueError, FileNotFoundError) as error:
+                        result = {"unresolved": str(error)}
+                        roots = None
                 if write:
                     if any(signature(p, layers) != sha for (p, layers), sha in tracked.items()):
                         raise OSError(f"Inputs changed while scanning {name}; retry after saving.")
-                    save_runtime_roots(header, original, roots, compact, captured)
-                    if captured:
-                        result["capturedAddonIds"] = sorted(roots)
+                    if roots is not None or any(field(fields, name, True)
+                                                for name in ("m_aRuntimeAddonIds", "m_aCapturedAddonIds")):
+                        save_runtime_roots(header, original, roots, compact and roots is not None)
                     if compact:
                         tracked[sidecar, False] = signature(sidecar)
                     if header.read_bytes() != original:
                         changed += 1
                         tracked[header, False] = signature(header)
+                    applied = True
             except (ValueError, FileNotFoundError) as error:
                 result = {"unresolved": str(error)}
-            row = {"result": result, "applied": write and "roots" in result, "compact": compact, "capture_checked": compact_captures,
+            row = {"result": result, "applied": applied, "compact": compact,
                    "inputs": [(str(p), layers, sha) for (p, layers), sha in tracked.items()]}
             rows[name] = row
         results[name] = row["result"]
@@ -133,6 +138,8 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
         saved = sorted(unquote(value).upper() for value in field(fields, "m_aRuntimeAddonIds", True))
         if "unresolved" in results[name]:
             status = "unresolved"
+        elif results[name].get("broken"):
+            status = "broken"
         elif saved == row["result"]["roots"]:
             status = "current"
         else:
@@ -146,13 +153,15 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
               "resolved": sum("roots" in row for row in results.values()),
               "unresolved": sum("unresolved" in row for row in results.values()),
               "current": sum(row["status"] == "current" for row in coverage.values()),
+              "broken": sum(row["status"] == "broken" for row in coverage.values()),
               "editorCaptures": sum(row["editorCapture"] for row in coverage.values()),
               "coverage": coverage, "missions": results}
     write_json(statefile, {"environment": revision, "missions": rows})
     write_json(reportfile, report)
     print(f"{len(results)} missions, {scanned} scanned, {reused} reused, {report['resolved']} resolved, "
           f"{report['unresolved']} unresolved, {changed} headers written in {time.monotonic()-start:.1f}s\n"
-          f"{report['current']} current runtime lists, {report['editorCaptures']} editor captures\n{reportfile}")
+          f"{report['current']} current runtime lists, {report['broken']} marked broken, "
+          f"{report['editorCaptures']} editor captures\n{reportfile}")
     return report
 
 
@@ -166,13 +175,10 @@ def main():
     cli.add_argument("--cache-dir", type=Path, default=Path(os.getenv("LOCALAPPDATA", tempfile.gettempdir())) / "GC/mission-metadata")
     cli.add_argument("--mission", action="append", default=[], help="Limit refresh to this repo-relative header (repeatable)")
     mode = cli.add_mutually_exclusive_group()
-    mode.add_argument("--write", action="store_true", help="Rescan and update resolved headers; default writes only the local report and cache")
+    mode.add_argument("--write", action="store_true", help="Refresh resolved headers and clear unverified lists")
     mode.add_argument("--check", action="store_true", help="Exit unsuccessfully if any runtime list is stale, unreviewed or unresolved")
     cli.add_argument("--compact", action="store_true", help="With --write, move the website summary out of resolved mission headers")
-    cli.add_argument("--compact-captures", action="store_true", help="Also migrate unresolved missions using their original editor capture for explicit legacy launches")
     args = cli.parse_args()
-    if args.compact_captures and not args.compact:
-        cli.error("--compact-captures requires --compact and --write")
     if args.compact and not args.write:
         cli.error("--compact requires --write")
     repo = args.repo.resolve(strict=True)
@@ -180,10 +186,10 @@ def main():
               [repo.parent / "gc-reforger-units", repo.parent / "gc-reforger-core"])]
     try:
         report = run(repo, assets, args.stock.resolve(strict=True), args.workshop.resolve(strict=True),
-                     args.cache_dir.resolve(), args.mission, args.write, args.compact, args.compact_captures)
+                     args.cache_dir.resolve(), args.mission, args.write, args.compact)
     except (ValueError, OSError) as error:
         cli.exit(1, f"Refresh failed: {error}\n")
-    if args.check and report["current"] != len(report["missions"]):
+    if args.check and report["current"] + report["broken"] != len(report["missions"]):
         cli.exit(1, "Some mission runtime lists could not be confirmed current. See the report.\n")
 
 
