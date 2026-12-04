@@ -35,13 +35,14 @@ class GC_MissionVote
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Prepare()
+	protected void Prepare()
 	{
-		if (!IsCurrent())
-			return;
 		m_Context = GC_MissionServerConnection.Open(m_sStatus);
 		if (!m_Context)
+		{
+			GC_AdminActionLogger.Log(0, "vote-catalog", "", m_sStatus);
 			return;
+		}
 		m_Callback = new RestCallback();
 		m_Callback.SetOnSuccess(OnCatalog);
 		m_Callback.SetOnError(OnError);
@@ -61,7 +62,8 @@ class GC_MissionVote
 		if (IsCurrent() && !m_bClosed)
 		{
 			m_bFetchingCatalog = false;
-			m_sStatus = "#GC-Vote_Unavailable";
+			m_sStatus = GC_MissionServerConnection.GetFailureStatus(callback);
+			GC_AdminActionLogger.Log(0, "vote-catalog", "", GC_MissionServerConnection.DescribeFailure(callback, m_sStatus));
 		}
 	}
 
@@ -114,6 +116,7 @@ class GC_MissionVote
 		m_sRound = PersistenceIdUtils.Generate();
 		m_sRound.ToLower();
 		// Fetch at debrief so the ballot uses current catalogue/history data.
+		Prepare();
 		if (m_Context)
 			FetchPage();
 		GetGame().GetCallqueue().CallLater(Tick, 250, true);
@@ -378,6 +381,13 @@ class GC_MissionVote
 		if (!IsCurrent() || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME)
 			return;
 		int code = callback.GetHttpCode();
+		string failure = GC_MissionServerConnection.GetFailureStatus(callback);
+		if (failure != "#GC-Vote_Unavailable")
+		{
+			m_sStatus = failure;
+			GC_AdminActionLogger.Log(0, "vote-launch", m_sWinnerId, GC_MissionServerConnection.DescribeFailure(callback, failure));
+			return;
+		}
 		bool uncertain = code < 400 || code >= 500;
 		if (uncertain && m_iLaunchAttempts < 2)
 		{

@@ -110,7 +110,8 @@ The launcher uses `admins` in place of the base server's admin list. An empty
 The generated Reforger config receives only the native admin UID array.
 
 The dedicated game server reads `website` for voting, mission requests, and
-linked admin checks. The website grants eligibility through its configured
+linked admin checks. Set the same key as `GameControl__ApiKey` in the website's
+private deployment settings. The website grants eligibility through its configured
 Discord role. Omit the section to disable the connection. Restrict
 `GCLobby.json` to the account running the server and launcher. The website
 keeps its matching key in private deployment settings. Restart after editing.

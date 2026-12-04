@@ -226,10 +226,13 @@ StringTable {
   CustomStringTableItem "{6B02000100000009}" { Id "GC-Jip_Pending" Target_en_us "Your JIP move is already pending." }
   CustomStringTableItem "{6B0200010000000A}" { Id "GC-Jip_VehicleFull" Target_en_us "Your group's vehicle has no available seat. Double-press J to try again in a little while." }
   CustomStringTableItem "{6B0200010000000B}" { Id "GC-Jip_Retry" Target_en_us "Unable to board your group's vehicle. Double-press J to try again." }
-  CustomStringTableItem "{E37A21004D951000}" { Id "GC-Vote_NotConfigured" Target_en_us "Mission voting is not configured" }
-  CustomStringTableItem "{E37A21004D951001}" { Id "GC-Vote_InvalidConfig" Target_en_us "Mission voting configuration is invalid" }
+  CustomStringTableItem "{E37A21004D951000}" { Id "GC-Vote_NotConfigured" Target_en_us "Mission website settings are missing" }
+  CustomStringTableItem "{E37A21004D951001}" { Id "GC-Vote_InvalidConfig" Target_en_us "Mission website settings are invalid" }
   CustomStringTableItem "{E37A21004D951002}" { Id "GC-Vote_Loading" Target_en_us "Loading mission choices…" }
   CustomStringTableItem "{E37A21004D951003}" { Id "GC-Vote_Unavailable" Target_en_us "Mission catalog unavailable" }
+  CustomStringTableItem "{E37A21004D9510F4}" { Id "GC-MissionSite_AccessDenied" Target_en_us "The website rejected the game-control key" }
+  CustomStringTableItem "{E37A21004D9510F5}" { Id "GC-MissionSite_NotConfigured" Target_en_us "The website needs a game-control key" }
+  CustomStringTableItem "{E37A21004D9510F6}" { Id "GC-MissionSite_LaunchNotConfigured" Target_en_us "The website has no mission launch target" }
   CustomStringTableItem "{E37A21004D951004}" { Id "GC-Vote_InvalidResponse" Target_en_us "Mission catalog response is invalid" }
   CustomStringTableItem "{E37A21004D951005}" { Id "GC-Vote_Limit" Target_en_us "Mission catalog exceeds voting limit" }
   CustomStringTableItem "{E37A21004D951006}" { Id "GC-Vote_Choose" Target_en_us "Choose the next mission" }

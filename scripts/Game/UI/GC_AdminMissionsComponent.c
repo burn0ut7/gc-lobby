@@ -177,7 +177,7 @@ class GC_AdminMissionsComponent : SCR_ScriptedWidgetComponent
 			string state;
 			json.ReadValue("status", state);
 			if (state == "queued")
-				Status("Launch request queued. Restart execution will be added in a future update.");
+				Status("Mission launch queued.");
 			else
 				Status("Launch request: " + state);
 		}

@@ -13,10 +13,7 @@ modded class GC_LobbyManager
 	{
 		super.OnWorldPostProcess(world);
 		if (Replication.IsServer() && GetManager() == this)
-		{
 			m_GC_MissionVote = new GC_MissionVote(this);
-			m_GC_MissionVote.Prepare();
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------

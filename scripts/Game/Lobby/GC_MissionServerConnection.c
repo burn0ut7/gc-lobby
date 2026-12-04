@@ -83,4 +83,34 @@ class GC_MissionServerConnection
 		context.SetTimeout(15);
 		return context;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	static string GetFailureStatus(RestCallback callback)
+	{
+		int code = callback.GetHttpCode();
+		if (code == 401 || code == 403)
+			return "#GC-MissionSite_AccessDenied";
+
+		if (code == 503)
+		{
+			string body = callback.GetData();
+			JsonLoadContext json = new JsonLoadContext(false);
+			string reason;
+			if (body.StartsWith("{") && body.Length() <= 512 && json.LoadFromString(body) && json.ReadValue("error", reason))
+			{
+				if (reason == "game_control_not_configured" || reason == "intake_not_configured")
+					return "#GC-MissionSite_NotConfigured";
+				if (reason == "mission_launch_not_configured")
+					return "#GC-MissionSite_LaunchNotConfigured";
+			}
+		}
+
+		return "#GC-Vote_Unavailable";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string DescribeFailure(RestCallback callback, string status)
+	{
+		return string.Format("%1 http=%2 rest=%3", status, callback.GetHttpCode(), callback.GetRestResult());
+	}
 }

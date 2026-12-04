@@ -87,10 +87,12 @@ class GC_AdminMissionRequest
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Fail(string reason)
+	protected void Fail(string reason, string diagnostic = "")
 	{
 		m_bBusy = false;
-		GC_AdminActionLogger.Log(m_iPlayer, "mission-" + m_sAction, m_sMission, reason);
+		if (diagnostic.IsEmpty())
+			diagnostic = reason;
+		GC_AdminActionLogger.Log(m_iPlayer, "mission-" + m_sAction, m_sMission, diagnostic);
 		if (m_Controller && GC_LobbyManager.GetManager() == m_Manager)
 			m_Controller.GC_SendMissionPart(m_iRequest, "", reason, true);
 	}
@@ -98,10 +100,22 @@ class GC_AdminMissionRequest
 	//------------------------------------------------------------------------------------------------
 	protected void OnError(RestCallback callback)
 	{
-		if (m_sAction == "launch")
-			Fail("Launch outcome unknown. Retry Load mission without changing the selection.");
-		else
-			Fail("Website request failed. Refresh to try again.");
+		if (!HasAccess())
+		{
+			Fail("Result withheld: administrator access ended.");
+			return;
+		}
+		string status = GC_MissionServerConnection.GetFailureStatus(callback);
+		string diagnostic = GC_MissionServerConnection.DescribeFailure(callback, status);
+		int code = callback.GetHttpCode();
+		if (m_sAction == "launch" && status == "#GC-Vote_Unavailable")
+		{
+			if (code < 400 || code >= 500)
+				status = "Launch outcome unknown. Retry Load mission without changing the selection.";
+			else
+				status = "#GC-Vote_LoadFailed";
+		}
+		Fail(status, diagnostic);
 	}
 
 	//------------------------------------------------------------------------------------------------
