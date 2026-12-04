@@ -35,6 +35,15 @@ and headings that repeat the controls beneath them.
 
 Gray grants standing permission to use Reforger MCP and Arma Reforger Workbench for project development and verification. Proceed without asking again to launch or restart Workbench, open projects and worlds, reload scripts, start or stop Play, authorize development scripts, interact with the UI, capture screenshots, and run multiplayer checks. Preserve unsaved authored work before switching worlds or restarting.
 
+### Headless test cleanup
+
+After each development or verification run, including one that fails or times
+out, stop every `ArmaReforgerServer.exe` and other headless Reforger process
+launched for that run. Track their process IDs and verify they have exited before
+handing the machine back. If one is still running, use **Task Manager → Details**
+to match the executable and PID, then select **End task** for that process.
+Leave the interactive Workbench session open unless the task requires closing it.
+
 ## Addon contents
 
 - `scripts/Game`, `scripts/GameCode`: gameplay and integrations with the game.
