@@ -18,7 +18,7 @@ try {
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'assignment.json')
     $options = @{Mission=$mission;Config=$config;PlanOnly=$true;UseLegacySnapshot=$true;ProfileDirectory=$root}
     foreach ($includeBlood in @($true,$false)) {
-        $mods = @(@{modId=$csi;name='CSI';required=$false})
+        $mods = @(@{modId=$csi;name='CSI';required=$false;version='1.2.3'})
         if ($includeBlood) { $mods += @{modId=$blood;name='Improved Blood Effect'} }
         @{game=@{mods=$mods}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $config
         $manual = & $launcher @options
@@ -30,6 +30,7 @@ try {
         if ($includeBlood) { $expected += $blood }
         if (Compare-Object $expected @($managed.mods.modId)) { throw 'Unexpected mod selection.' }
         if (!($managed.mods | Where-Object modId -eq $csi).required) { throw 'Mission requirement lost on overlap.' }
+        if ($managed.mods | Where-Object { $_.PSObject.Properties['version'] }) { throw 'Workshop launch pinned a mod version.' }
     }
     Write-Output 'Manual and managed plans match before and after editing the server baseline.'
 } finally {

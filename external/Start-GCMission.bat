@@ -838,11 +838,103 @@ function Get-WorkshopReview($entries, $requiredByDefault) {
         foreach ($dep in $r.deps.Keys) {
             if ($dep -in $stock) { continue }
             if ($id -in $libraries -and !$allowed.ContainsKey($dep)) {
-                $unexpected["$id/$dep"] = "$($r.name) $($r.version) requires $($r.deps[$dep]) ($dep)"
+                $unexpected["$id/$dep"] = "$($r.name) requires $($r.deps[$dep]) ($dep)"
             } else { $wanted[$dep] = $r.deps[$dep] }
         }
     }
     [pscustomobject]@{addons=$wanted; unexpected=$unexpected; releases=$releases}
+}
+
+function Get-LaunchWorkshopReleases($entries, $requiredByDefault, $reviewed) {
+    $releases = @{}
+    $pending = [Collections.Generic.Queue[string]]::new()
+    foreach ($id in $entries.Keys) { $pending.Enqueue($id) }
+    while ($pending.Count) {
+        $id = $pending.Dequeue()
+        if ($id -in $stock -or $releases.ContainsKey($id)) { continue }
+        $release = if ($reviewed) { $reviewed[$id] }
+        if (!$release -or !$release.version) {
+            try { $release = Get-WorkshopRelease $id }
+            catch {
+                $entry = $entries[$id]
+                if (!$entry -or ($entry.required -ne $false -and ($null -ne $entry.required -or $requiredByDefault -ne $false))) { throw }
+                Write-Warning "Could not check Workshop for optional addon $id."
+                $releases[$id] = $null
+                continue
+            }
+        }
+        $releases[$id] = $release
+        foreach ($dependency in $release.deps.Keys) { $pending.Enqueue($dependency) }
+    }
+    return $releases
+}
+
+function Test-CurrentWorkshopAddon($addon, $release) {
+    $path = Join-Path $addon.directory 'ServerData.json'
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+    $data = Get-Content -LiteralPath $path -Encoding UTF8 -Raw | ConvertFrom-Json
+    $installedVersion = $publishedVersion = $null
+    return ($data.id -eq $release.id -and $data.revision.corrupted -ne $true -and
+        [version]::TryParse($data.revision.version, [ref]$installedVersion) -and
+        [version]::TryParse($release.version, [ref]$publishedVersion) -and
+        $installedVersion -ge $publishedVersion)
+}
+
+function Move-StaleWorkshopAddons($cache, $releases, $parked) {
+    $addons = Join-Path $cache 'addons'
+    if (!(Test-Path -LiteralPath $addons -PathType Container)) { return }
+    $installed = Get-Projects @() @($addons)
+    $stale = @(foreach ($id in $releases.Keys) {
+        if ($installed.ContainsKey($id) -and $releases[$id] -and
+            !(Test-CurrentWorkshopAddon $installed[$id] $releases[$id])) { $installed[$id] }
+    })
+    if (!$stale.Count) { return }
+    if ((Get-Item -LiteralPath $addons).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw "Cannot refresh a linked Workshop addon cache at $addons."
+    }
+    $defaultCache = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games\ArmaReforger'
+    $servers = Get-CimInstance Win32_Process -Filter "Name = 'ArmaReforgerServer.exe' OR Name = 'ArmaReforgerServerDiag.exe'"
+    if ($servers | Where-Object {
+        !$_.CommandLine -or
+        $_.CommandLine.Replace('/','\').IndexOf($cache,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+        ($cache -eq $defaultCache -and $_.CommandLine -notmatch '(?i)\s-(profile|addonDownloadDir)\s')
+    }) {
+        throw 'A Reforger dedicated server may still be using this Workshop cache.'
+    }
+    $holding = [IO.Directory]::CreateDirectory((Join-Path $cache ('gc-workshop-refresh-' + [guid]::NewGuid().ToString('N')))).FullName
+    foreach ($addon in $stale) {
+        $directory = Get-Item -LiteralPath $addon.directory
+        if ($directory.Parent.FullName -ne $addons -or $directory.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "Cannot refresh a linked Workshop addon at $($addon.directory)."
+        }
+        $backup = Join-Path $holding $directory.Name
+        [IO.Directory]::Move($directory.FullName,$backup)
+        $parked[$directory.FullName] = $backup
+        Write-Host "Refreshing Workshop addon $($addon.name)."
+    }
+}
+
+function Complete-WorkshopRefresh($cache, $parked, [switch]$Verified) {
+    foreach ($original in @($parked.Keys)) {
+        $backup = $parked[$original]
+        $holding = [IO.Path]::GetDirectoryName($backup)
+        if ($Verified -and [IO.Directory]::Exists($original)) {
+            if ([IO.Path]::GetDirectoryName($holding) -ne [IO.Path]::GetFullPath($cache).TrimEnd('\','/')) {
+                throw "Unexpected Workshop refresh directory $holding."
+            }
+            try { [IO.Directory]::Delete($backup,$true) }
+            catch [IO.IOException] { Write-Warning "Could not remove the replaced Workshop cache at $backup."; continue }
+            catch [UnauthorizedAccessException] { Write-Warning "Could not remove the replaced Workshop cache at $backup."; continue }
+        } elseif (![IO.Directory]::Exists($original)) {
+            [IO.Directory]::Move($backup,$original)
+        } else {
+            # Keep the original package available if Reforger left a replacement that was not verified.
+            Write-Warning "Previous Workshop addon kept at $backup."
+            continue
+        }
+        $parked.Remove($original)
+        if (![IO.Directory]::EnumerateFileSystemEntries($holding).GetEnumerator().MoveNext()) { [IO.Directory]::Delete($holding) }
+    }
 }
 
 if ($entries.Contains('6B8E05204D634FA9')) { throw 'GC Workshop is an authoring collection' }
@@ -925,6 +1017,11 @@ if (!$ServerExe) { $ServerExe = Join-Path $ServerDirectory 'ArmaReforgerServer.e
 $exe = (Get-Item -LiteralPath $ServerExe).FullName
 $profilePath = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProfileDirectory)).FullName
 $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AddonDownloadDirectory)
+$workshopReleases = $null
+if ($WorkerDirectory -and !$Local -and !$NativeScenario) {
+    Write-Host 'Checking Workshop for addon updates...'
+    $workshopReleases = Get-LaunchWorkshopReleases $entries $template.game.modsRequiredByDefault $review.releases
+}
 $generatedPath = Join-Path $profilePath 'gc-launch.generated.json'
 if ($generatedPath -eq $configFile) { throw 'Choose a base config distinct from the generated output' }
 $active = Join-Path $profilePath 'gc-launch.active'
@@ -953,6 +1050,7 @@ $lock = Enter-LaunchProfile $profilePath $exe ([bool]$WorkerDirectory)
 $child = $null
 $stage = $null
 $ownsMarker = $false
+$parked = @{}
 try {
     if (Test-Path -LiteralPath $active) { throw "Previous launcher exited without cleanup. Check its server and reconcile $active before restarting." }
     $nonce = [guid]::NewGuid().ToString()
@@ -968,6 +1066,7 @@ try {
         $localIds = foreach ($id in $selected.Keys | Sort-Object) { $selected[$id].name }
         $arguments += @('-addonsDir',$stage,'-addons',($localIds -join ','),'-server',$scenario)
     } else {
+        if ($workshopReleases) { Move-StaleWorkshopAddons $cache $workshopReleases $parked }
         $json = $template | ConvertTo-Json -Depth 100
         $tempConfig = Join-Path $profilePath "$nonce.tmp"
         [IO.File]::WriteAllText($tempConfig,$json)
@@ -1055,6 +1154,14 @@ try {
             }
             Assert-RuntimeReceipt $receipt $nonce $scenario $world $knownWorldFile $selected $actual
             if ($owner) { Confirm-InstalledMission $metadata $owner $resource $actual }
+            if ($workshopReleases) {
+                foreach ($id in $actual) {
+                    if (!$workshopReleases[$id] -or !(Test-CurrentWorkshopAddon $selected[$id] $workshopReleases[$id])) {
+                        throw "Could not verify the latest Workshop release of mounted addon $id."
+                    }
+                }
+                Complete-WorkshopRefresh $cache $parked -Verified
+            }
             break
         }
         Start-Sleep -Milliseconds 500
@@ -1079,5 +1186,5 @@ try {
         foreach ($junction in [IO.Directory]::GetDirectories($stage)) { [IO.Directory]::Delete($junction) }
         [IO.Directory]::Delete($stage)
     }
-    $lock.Dispose()
+    try { Complete-WorkshopRefresh $cache $parked } finally { $lock.Dispose() }
 }
