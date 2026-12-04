@@ -29,13 +29,17 @@ confirm the scenario, world and exact mounted addon set. `-UseLegacySnapshot`
 allows local or older captures explicitly.
 
 **Bulk authoring.** On the authoring machine, run the following from the GC Lobby
-checkout after saving changes or updating the addon cache. The default run is
-read-only with respect to the addons. It prints the path to a JSON report with
-candidate addon GUIDs or the first unresolved reference for each mission.
+checkout after saving changes or updating the addon cache. Keep the Missions,
+Units and Core Dev checkouts and the retail Workshop cache current. This checks
+every mission in one local run and leaves the addons untouched.
 
 ```powershell
-python external/source/mission-launcher/bulk_mission_metadata.py
+python external/source/mission-launcher/bulk_mission_metadata.py --check
 ```
+
+The JSON report lists each mission's current coverage, candidate addon GUIDs
+and first unresolved reference, if any. `--check` returns a nonzero exit code
+when any header has a stale, unreviewed or unresolved runtime list.
 
 The first pass shares the native resource databases across the catalogue. Later
 passes hash the saved inputs, including nested prefabs and the membership of
@@ -44,11 +48,13 @@ Changing resource databases, project declarations, source scripts or the scanner
 invalidates the catalogue cache. The generated report and cache live under
 `%LOCALAPPDATA%\GC\mission-metadata`. Alternate paths are listed in `--help`.
 
-To apply a reviewed selection, add `--write --mission Missions/Til/TrenchAssault.conf`.
-Repeat `--mission` for multiple headers. `--write` without a selection applies
-all resolved lists. Unresolved missions retain their saved headers and have a
-reason in the report. Only the native `m_aRuntimeAddonIds` field is updated.
-Workbench captures and dedicated-server readiness tests remain separate.
+Run the same command with `--write` in place of `--check` to apply the resolved
+lists in bulk. Review the resulting header diff and rerun `--check` before
+pushing. Unresolved missions retain their saved headers and have a reason in the
+report. A successful scan replaces the matching editor capture with
+`m_aRuntimeAddonIds`. Use a repeatable `--mission` to check or refresh a subset.
+Dedicated-server readiness and scripted or optional behavior still need runtime
+verification.
 
 Add `--compact` to a reviewed `--write` run to move the website roster,
 factions, start time, asset counts and mod labels into `<header>.conf.catalog`.

@@ -284,25 +284,28 @@ def build(args, out, *, catalogue=None, track=None):
                 if len({name.casefold() for name in paths}) == 1:
                     path = next(iter(paths))
                 else:
-                    # Some installed GC Units overrides moved in source while their .meta
-                    # still names the stock resource. Traverse the actual authored override
-                    # only when that project is already required and the GUID has no other
-                    # possible non-stock provider.
                     authored = [(project, name) for project, db in indices.items() for name in db.paths(key)]
-                    stock_paths = {name.casefold() for k, (_, _, db) in packages.items()
-                                   if k in STOCK for name in db.paths(key)}
-                    other = any(db.paths(key) for k, (_, _, db) in packages.items() if k not in STOCK)
-                    if len(authored) != 1 or not stock_paths or other or project_ids[authored[0][0]] not in reasons:
+                    installed = {k: db.paths(key) for k, (_, _, db) in packages.items() if db.paths(key)}
+                    owners = [k for k in installed if all(other == k or k in closure(other) for other in installed)]
+                    canonical = installed[owners[0]] if len(owners) == 1 else []
+                    resolved = None
+                    if len(canonical) == 1:
+                        if not authored:
+                            resolved = canonical[0]
+                        elif len(authored) == 1 and project_ids[authored[0][0]] in reasons:
+                            # A selected source project can move an override while its
+                            # metadata still identifies the original installed resource.
+                            project, override = authored[0]
+                            meta = (project / (override + ".meta")).resolve()
+                            meta.relative_to(project)
+                            if track:
+                                track(meta)
+                            identity = QUALIFIED.fullmatch(field(root(meta)[1], "Name")) if meta.is_file() else None
+                            if identity and identity[1].upper() == key and identity[2].casefold() == canonical[0].casefold():
+                                resolved = override
+                    if not resolved:
                         raise ValueError(f"Ambiguous resource path for {{{key}}}{path} from {origin}")
-                    project, override = authored[0]
-                    meta = (project / (override + ".meta")).resolve()
-                    meta.relative_to(project)
-                    if track:
-                        track(meta)
-                    identity = QUALIFIED.fullmatch(field(root(meta)[1], "Name")) if meta.is_file() else None
-                    if not identity or identity[1].upper() != key or identity[2].casefold() not in stock_paths:
-                        raise ValueError(f"Ambiguous resource path for {{{key}}}{path} from {origin}")
-                    path = override
+                    path = resolved
                 if any(part in ("", ".", "..") for part in path.split("/")) or ":" in path or "\\" in path:
                     raise ValueError(f"Unsafe indexed resource path: {path}")
         sources_here = []
@@ -365,20 +368,35 @@ def build(args, out, *, catalogue=None, track=None):
             (source / file).resolve(strict=True).relative_to(source)
             if out is None and file.suffix.lower() in {".edds", ".png", ".tga", ".jpg", ".wav", ".ogg"}:
                 continue
-            if file.suffix.lower() not in (TEXT if out is None else NATIVE):
+            model = out is None and file.suffix.lower() == ".xob"
+            if model:
+                meta = source / (rel + ".meta")
+                meta.resolve().relative_to(source)
+                if track:
+                    track(meta)
+                identity = QUALIFIED.fullmatch(field(root(meta)[1], "Name")) if meta.is_file() else None
+                if not identity or identity[1].upper() != key or identity[2].casefold() != rel.casefold():
+                    raise ValueError(f"Missing or mismatched model metadata: {rel}")
+                # Model materials are imported from these assignments. The
+                # other metadata includes platform-specific import settings.
+                text = meta.read_text(encoding="utf-8-sig")
+            elif file.suffix.lower() not in (TEXT if out is None else NATIVE):
                 raise ValueError(
                     f"Opaque authored asset needs its owning package: {rel}"
                 )
+            else:
+                text = (source / file).read_text(encoding="utf-8-sig")
             if out is not None:
                 stage(source, rel)
             copied[rel] = origin
-            text = (source / file).read_text(encoding="utf-8-sig")
             if rel == header_path:
                 span = native_field_span(text, "m_GC_GeneratedMetadata")
                 if span:
                     text = text[: span[0]] + "{}" + text[span[1] :]
             serialized = tokens(text)
             for index, token in enumerate(serialized):
+                if model and (not index or serialized[index - 1] != "AssignedMaterial"):
+                    continue
                 if not token.startswith('"'):
                     used_types.add(token)
                     continue

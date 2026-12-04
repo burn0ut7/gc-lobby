@@ -10,6 +10,7 @@ from functools import cache
 from pathlib import Path
 
 from build_mission_package import build, load_catalogue, save_runtime_roots, captured_addons, read_project
+from mission_launch import field, root, unquote
 
 
 def digest(data):
@@ -70,6 +71,7 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
     current = cache(signature)
     catalogue = None
     results = {}
+    coverage = {}
     scanned = reused = changed = 0
     for name in sorted(set(selected) or named):
         header = named[name]
@@ -123,13 +125,34 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
                    "inputs": [(str(p), layers, sha) for (p, layers), sha in tracked.items()]}
             rows[name] = row
         results[name] = row["result"]
+        try:
+            _, fields = root(header)
+        except (OSError, ValueError) as error:
+            fields = []
+            results[name] = {"unresolved": str(error)}
+        saved = sorted(unquote(value).upper() for value in field(fields, "m_aRuntimeAddonIds", True))
+        if "unresolved" in results[name]:
+            status = "unresolved"
+        elif saved == row["result"]["roots"]:
+            status = "current"
+        else:
+            status = "stale" if saved else "unreviewed"
+        coverage[name] = {
+            "status": status,
+            "savedRuntimeRoots": saved,
+            "editorCapture": bool(field(fields, "m_aCapturedAddonIds", True)),
+        }
     report = {"scanned": scanned, "reused": reused, "changed": changed,
               "resolved": sum("roots" in row for row in results.values()),
-              "unresolved": sum("unresolved" in row for row in results.values()), "missions": results}
+              "unresolved": sum("unresolved" in row for row in results.values()),
+              "current": sum(row["status"] == "current" for row in coverage.values()),
+              "editorCaptures": sum(row["editorCapture"] for row in coverage.values()),
+              "coverage": coverage, "missions": results}
     write_json(statefile, {"environment": revision, "missions": rows})
     write_json(reportfile, report)
     print(f"{len(results)} missions, {scanned} scanned, {reused} reused, {report['resolved']} resolved, "
-          f"{report['unresolved']} unresolved, {changed} headers written in {time.monotonic()-start:.1f}s\n{reportfile}")
+          f"{report['unresolved']} unresolved, {changed} headers written in {time.monotonic()-start:.1f}s\n"
+          f"{report['current']} current runtime lists, {report['editorCaptures']} editor captures\n{reportfile}")
     return report
 
 
@@ -137,12 +160,14 @@ def main():
     addons = Path(__file__).resolve().parents[4]
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--repo", type=Path, default=addons / "gc-reforger-missions")
-    cli.add_argument("--assets", action="append", type=Path, help="Shared asset source (default: sibling GC Units)")
+    cli.add_argument("--assets", action="append", type=Path, help="Shared asset source (default: sibling GC Units and Core)")
     cli.add_argument("--stock", type=Path, default=Path("C:/Program Files (x86)/Steam/steamapps/common/Arma Reforger Server/addons"))
     cli.add_argument("--workshop", type=Path, default=Path.home() / "Documents/My Games/ArmaReforger/addons")
     cli.add_argument("--cache-dir", type=Path, default=Path(os.getenv("LOCALAPPDATA", tempfile.gettempdir())) / "GC/mission-metadata")
     cli.add_argument("--mission", action="append", default=[], help="Limit refresh to this repo-relative header (repeatable)")
-    cli.add_argument("--write", action="store_true", help="Rescan and update resolved headers; default writes only the local report and cache")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--write", action="store_true", help="Rescan and update resolved headers; default writes only the local report and cache")
+    mode.add_argument("--check", action="store_true", help="Exit unsuccessfully if any runtime list is stale, unreviewed or unresolved")
     cli.add_argument("--compact", action="store_true", help="With --write, move the website summary out of resolved mission headers")
     cli.add_argument("--compact-captures", action="store_true", help="Also migrate unresolved missions using their original editor capture for explicit legacy launches")
     args = cli.parse_args()
@@ -151,12 +176,15 @@ def main():
     if args.compact and not args.write:
         cli.error("--compact requires --write")
     repo = args.repo.resolve(strict=True)
-    assets = [p.resolve(strict=True) for p in (args.assets or [repo.parent / "gc-reforger-units"])]
+    assets = [p.resolve(strict=True) for p in (args.assets or
+              [repo.parent / "gc-reforger-units", repo.parent / "gc-reforger-core"])]
     try:
-        run(repo, assets, args.stock.resolve(strict=True), args.workshop.resolve(strict=True),
-            args.cache_dir.resolve(), args.mission, args.write, args.compact, args.compact_captures)
+        report = run(repo, assets, args.stock.resolve(strict=True), args.workshop.resolve(strict=True),
+                     args.cache_dir.resolve(), args.mission, args.write, args.compact, args.compact_captures)
     except (ValueError, OSError) as error:
         cli.exit(1, f"Refresh failed: {error}\n")
+    if args.check and report["current"] != len(report["missions"]):
+        cli.exit(1, "Some mission runtime lists could not be confirmed current. See the report.\n")
 
 
 if __name__ == "__main__":

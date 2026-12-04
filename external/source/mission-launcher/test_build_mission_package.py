@@ -36,6 +36,33 @@ def addon(path, key, resources, dependencies=()):
 
 
 class WorldDependencyTests(unittest.TestCase):
+    def test_runtime_scan_follows_model_material_and_renamed_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            source, stock, workshop = (base / name for name in ("missions", "stock", "workshop"))
+            mission_id, world_id, model_id, material_id, owner, material_mod, override = (
+                f"{i:016X}" for i in range(1, 8)
+            )
+            addon(source, owner, {"Mission.conf": mission_id, "World.ent": world_id, "Model.xob": model_id})
+            addon(stock / "Reforger", "58D0FB3206B6F859", {"Base.emat": material_id})
+            addon(workshop / "Override", override, {"Override.emat": material_id}, ["58D0FB3206B6F859"])
+            addon(workshop / "Materials", material_mod, {"Custom.emat": "AAAAAAAAAAAAAAAA"})
+            mission = source / "Mission.conf"
+            mission.write_text(f'GC_MissionHeader {{ World "{{{world_id}}}World.ent" }}')
+            (source / "Mission.conf.meta").write_text(f'MetaFileClass {{ Name "{{{mission_id}}}Mission.conf" }}')
+            (source / "World.ent").write_text(f'World {{ Model "{{{model_id}}}Model.xob" }}')
+            (source / "Model.xob").write_bytes(b"\xff")
+            (source / "Model.xob.meta").write_text(
+                f'MetaFileClass {{ Name "{{{model_id}}}Model.xob" '
+                f'AssignedMaterial "{{{material_id}}}Old.emat" '
+                'AssignedMaterial "{AAAAAAAAAAAAAAAA}Custom.emat" }'
+            )
+            args = Namespace(mission=mission, assets=[], require=[], workshop=workshop, stock=stock, id=None, name=None)
+            self.assertEqual(set(build(args, None)), {owner, material_mod})
+            addon(workshop / "Unrelated", "BBBBBBBBBBBBBBBB", {"Other.emat": material_id})
+            with self.assertRaisesRegex(ValueError, "Ambiguous resource path"):
+                build(args, None)
+
     def test_renamed_stock_override_requires_matching_authored_meta(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
