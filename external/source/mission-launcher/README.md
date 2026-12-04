@@ -16,10 +16,11 @@ providers for authoring. Keep it and optional equipment out of the server
 baseline. GC Core currently includes the ACE Dev suite and CSI. Set any further
 always-on systems, including suppression or mortars, in `game.mods`.
 
-For reviewed GC Missions headers, the launcher reads the published Workshop
-dependency lists before starting the server. It prints the proposed set and
-identifies extra dependencies declared by the published shared libraries.
-A mismatch stops the launch before downloads. Reforger resolves the latest releases at launch, and server readiness prints the verified mounted IDs.
+For reviewed GC Missions headers, `-PlanOnly` previews the published Workshop
+dependency lists and flags extra dependencies declared by the shared libraries.
+On a live launch, Reforger checks for updates, downloads and mounts the addons
+from the unpinned server config. Before reporting readiness, the launcher
+checks the installed shared-library dependencies and the mounted addon IDs.
 GitHub supplies the mission selection and requirements. The playable build
 comes from Workshop. When a GitHub GC Missions Dev header has only a saved
 editor addon snapshot for the same world, manual and website launches use it

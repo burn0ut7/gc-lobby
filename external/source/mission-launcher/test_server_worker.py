@@ -14,13 +14,13 @@ class WorkerChecks(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.settings = {"stateDirectory": self.temp.name, "deployments": {}, "projects": []}
 
-    def test_workshop_launch_has_its_own_download_directory(self):
+    def test_workshop_launch_reuses_native_download_directory(self):
         plan = {"mode": "workshop", "config": {"game": {"mods": [{"modId": "3333333333333333"}]}}}
         for name in ("first", "second"):
             run = Path(self.temp.name) / name
             run.mkdir()
             args, _ = arguments(plan, "server.exe", run, name)
-            self.assertEqual(args[args.index("-addonDownloadDir") + 1], str(run / "workshop"))
+            self.assertEqual(args[args.index("-addonDownloadDir") + 1], str(run.parent / "workshop"))
             self.assertEqual(json.loads((run / "server.json").read_text()), plan["config"])
 
     def test_receipt_requires_nonce_world_and_exact_mods(self):

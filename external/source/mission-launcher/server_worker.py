@@ -111,8 +111,8 @@ def arguments(plan, executable, run, nonce, local_base_project=None):
         args.extend(["-addonsDir", str(stage), "-addons", ",".join(x["id"] for x in plan["mods"])])
         args.extend(["-server", plan["scenario"]])
     else:
-        # A fresh per-run Workshop directory prevents reusing a stale cache.
-        args.extend(["-config", str(config), "-addonDownloadDir", str(run / "workshop")])
+        # Reforger checks and updates the worker's shared Workshop cache at startup.
+        args.extend(["-config", str(config), "-addonDownloadDir", str(run.parent / "workshop")])
     return args, profile
 
 

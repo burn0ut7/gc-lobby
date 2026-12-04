@@ -590,110 +590,7 @@ function Get-WorkshopReview($entries, $requiredByDefault) {
             } else { $wanted[$dep] = $r.deps[$dep] }
         }
     }
-    [pscustomobject]@{addons=$wanted; unexpected=$unexpected; releases=$releases}
-}
-
-function Get-LaunchWorkshopReleases($entries, $requiredByDefault, $reviewed) {
-    $releases = @{}
-    $pending = [Collections.Generic.Queue[string]]::new()
-    foreach ($id in $entries.Keys) { $pending.Enqueue($id) }
-    while ($pending.Count) {
-        $id = $pending.Dequeue()
-        if ($id -in $stock -or $releases.ContainsKey($id)) { continue }
-        $release = if ($reviewed) { $reviewed[$id] }
-        if (!$release -or !$release.version) {
-            try { $release = Get-WorkshopRelease $id }
-            catch {
-                $entry = $entries[$id]
-                if (!$entry -or (Test-RequiredWorkshopRoot $entry $requiredByDefault)) { throw }
-                Write-Warning "Could not check Workshop for optional addon $id."
-                $releases[$id] = $null
-                continue
-            }
-        }
-        $releases[$id] = $release
-        foreach ($dependency in $release.deps.Keys) { $pending.Enqueue($dependency) }
-    }
-    return $releases
-}
-
-function Test-CurrentWorkshopAddon($addon, $release) {
-    $path = Join-Path $addon.directory 'ServerData.json'
-    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
-    $data = Get-Content -LiteralPath $path -Encoding UTF8 -Raw | ConvertFrom-Json
-    $installedVersion = $publishedVersion = $null
-    return ($data.id -eq $release.id -and $data.revision.corrupted -ne $true -and
-        [version]::TryParse($data.revision.version, [ref]$installedVersion) -and
-        [version]::TryParse($release.version, [ref]$publishedVersion) -and
-        $installedVersion -eq $publishedVersion)
-}
-
-function Confirm-WorkshopFreshness($releases, $installed, $ids) {
-    foreach ($id in $ids) {
-        if ($releases[$id] -and (Test-CurrentWorkshopAddon $installed[$id] $releases[$id])) { continue }
-        # Workshop may publish again between preflight and the engine download.
-        $current = Get-WorkshopRelease $id
-        if (!(Test-CurrentWorkshopAddon $installed[$id] $current)) {
-            throw "Could not verify the latest Workshop release of mounted addon $id."
-        }
-    }
-}
-
-function Move-StaleWorkshopAddons($cache, $releases, $parked) {
-    $addons = Join-Path $cache 'addons'
-    if (!(Test-Path -LiteralPath $addons -PathType Container)) { return }
-    $installed = Get-Projects @() @($addons)
-    $stale = @(foreach ($id in $releases.Keys) {
-        if ($installed.ContainsKey($id) -and $releases[$id] -and
-            !(Test-CurrentWorkshopAddon $installed[$id] $releases[$id])) { $installed[$id] }
-    })
-    if (!$stale.Count) { return }
-    if ((Get-Item -LiteralPath $addons).Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw "Cannot refresh a linked Workshop addon cache at $addons."
-    }
-    $defaultCache = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games\ArmaReforger'
-    $servers = Get-CimInstance Win32_Process -Filter "Name = 'ArmaReforgerServer.exe' OR Name = 'ArmaReforgerServerDiag.exe'"
-    if ($servers | Where-Object {
-        !$_.CommandLine -or
-        $_.CommandLine.Replace('/','\').IndexOf($cache,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-        ($cache -eq $defaultCache -and $_.CommandLine -notmatch '(?i)\s-(profile|addonDownloadDir)\s')
-    }) {
-        throw 'A Reforger dedicated server may still be using this Workshop cache.'
-    }
-    $holding = [IO.Directory]::CreateDirectory((Join-Path $cache ('gc-workshop-refresh-' + [guid]::NewGuid().ToString('N')))).FullName
-    foreach ($addon in $stale) {
-        $directory = Get-Item -LiteralPath $addon.directory
-        if ($directory.Parent.FullName -ne $addons -or $directory.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            throw "Cannot refresh a linked Workshop addon at $($addon.directory)."
-        }
-        $backup = Join-Path $holding $directory.Name
-        [IO.Directory]::Move($directory.FullName,$backup)
-        $parked[$directory.FullName] = $backup
-        Write-Host "Refreshing Workshop addon $($addon.name)."
-    }
-}
-
-function Complete-WorkshopRefresh($cache, $parked, [switch]$Verified) {
-    foreach ($original in @($parked.Keys)) {
-        $backup = $parked[$original]
-        $holding = [IO.Path]::GetDirectoryName($backup)
-        if ($Verified -and [IO.Directory]::Exists($original)) {
-            if ([IO.Path]::GetDirectoryName($holding) -ne [IO.Path]::GetFullPath($cache).TrimEnd('\','/')) {
-                throw "Unexpected Workshop refresh directory $holding."
-            }
-            try { [IO.Directory]::Delete($backup,$true) }
-            catch [IO.IOException] { Write-Warning "Could not remove the replaced Workshop cache at $backup."; continue }
-            catch [UnauthorizedAccessException] { Write-Warning "Could not remove the replaced Workshop cache at $backup."; continue }
-        } elseif (![IO.Directory]::Exists($original)) {
-            [IO.Directory]::Move($backup,$original)
-        } else {
-            # Keep the original package available if Reforger left a replacement that was not verified.
-            Write-Warning "Previous Workshop addon kept at $backup."
-            continue
-        }
-        $parked.Remove($original)
-        if (![IO.Directory]::EnumerateFileSystemEntries($holding).GetEnumerator().MoveNext()) { [IO.Directory]::Delete($holding) }
-    }
+    [pscustomobject]@{addons=$wanted; unexpected=$unexpected}
 }
 
 if ($entries.Contains('6B8E05204D634FA9')) { throw 'GC Workshop is an authoring collection' }
@@ -706,7 +603,7 @@ if ($Local) {
 }
 $plan = [pscustomobject]@{scenario=$scenario; world=$world; worldFile=$knownWorldFile; coverage=$coverage; mods=@($entries.Values); baseline=$baseline}
 if ($Local) { Set-Field $plan localAddonIds @($selected.Keys | Sort-Object) }
-if (!$Local -and $coverage -eq 'reviewed mission runtime requirements' -and $metadata.ownerId -eq '62D55563549DA97C') {
+if ($PlanOnly -and !$Local -and $coverage -eq 'reviewed mission runtime requirements' -and $metadata.ownerId -eq '62D55563549DA97C') {
     $review = Get-WorkshopReview $entries $template.game.modsRequiredByDefault
     Write-Host "Proposed Workshop set for $scenario ($($review.addons.Count) addons including native dependencies)"
     foreach ($id in @($review.addons.Keys | Sort-Object)) { Write-Host "$id  $($review.addons[$id])" }
@@ -776,11 +673,6 @@ if (!$ServerExe) { $ServerExe = Join-Path $ServerDirectory 'ArmaReforgerServer.e
 $exe = (Get-Item -LiteralPath $ServerExe).FullName
 $profilePath = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProfileDirectory)).FullName
 $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AddonDownloadDirectory)
-$workshopReleases = $null
-if (!$Local -and $entries.Count) {
-    Write-Host 'Checking Workshop for addon updates...'
-    $workshopReleases = Get-LaunchWorkshopReleases $entries $template.game.modsRequiredByDefault $review.releases
-}
 $generatedPath = Join-Path $profilePath 'gc-launch.generated.json'
 if ($generatedPath -eq $configFile) { throw 'Choose a base config distinct from the generated output' }
 $active = Join-Path $profilePath 'gc-launch.active'
@@ -809,7 +701,6 @@ $lock = Enter-LaunchProfile $profilePath $exe ([bool]$WorkerDirectory)
 $child = $null
 $stage = $null
 $ownsMarker = $false
-$parked = @{}
 try {
     if (Test-Path -LiteralPath $active) { throw "Previous launcher exited without cleanup. Check its server and reconcile $active before restarting." }
     $nonce = [guid]::NewGuid().ToString()
@@ -825,7 +716,6 @@ try {
         $localIds = foreach ($id in $selected.Keys | Sort-Object) { $selected[$id].name }
         $arguments += @('-addonsDir',$stage,'-addons',($localIds -join ','),'-server',$scenario)
     } else {
-        if ($workshopReleases) { Move-StaleWorkshopAddons $cache $workshopReleases $parked }
         $json = $template | ConvertTo-Json -Depth 100
         $tempConfig = Join-Path $profilePath "$nonce.tmp"
         [IO.File]::WriteAllText($tempConfig,$json)
@@ -884,20 +774,7 @@ try {
                 if ($lines -match [regex]::Escape("-gcLaunchId $nonce") -and
                     $lines -match $nativeReadyPattern) { $ready = $true; break }
             }
-            if ($ready) {
-                if ($workshopReleases) {
-                    $addons = Join-Path $cache 'addons'
-                    $installed = @{}
-                    if (Test-Path -LiteralPath $addons -PathType Container) { $installed = Get-Projects @() @($addons) }
-                    $roots = foreach ($id in $entries.Keys) {
-                        if ((Test-RequiredWorkshopRoot $entries[$id] $template.game.modsRequiredByDefault) -or $installed.ContainsKey($id)) { $id }
-                    }
-                    $selected = Get-Dependencies $installed $roots
-                    Confirm-WorkshopFreshness $workshopReleases $selected $selected.Keys
-                    Complete-WorkshopRefresh $cache $parked -Verified
-                }
-                break
-            }
+            if ($ready) { break }
             Start-Sleep -Milliseconds 500
             continue
         }
@@ -926,10 +803,6 @@ try {
             }
             Assert-RuntimeReceipt $receipt $nonce $scenario $world $knownWorldFile $selected $actual
             if ($owner) { Confirm-InstalledMission $metadata $owner $resource $actual }
-            if ($workshopReleases) {
-                Confirm-WorkshopFreshness $workshopReleases $selected $actual
-                Complete-WorkshopRefresh $cache $parked -Verified
-            }
             break
         }
         Start-Sleep -Milliseconds 500
@@ -954,5 +827,5 @@ try {
         foreach ($junction in [IO.Directory]::GetDirectories($stage)) { [IO.Directory]::Delete($junction) }
         [IO.Directory]::Delete($stage)
     }
-    try { Complete-WorkshopRefresh $cache $parked } finally { $lock.Dispose() }
+    $lock.Dispose()
 }
