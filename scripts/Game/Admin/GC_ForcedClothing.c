@@ -1,5 +1,14 @@
 modded class GC_LobbyManager
 {
+	[Attribute("0", UIWidgets.CheckBox, "Allow players to change equipped jackets, pants and boots by default. Admins can still lock or unlock clothing for selected players.", category: "GC Lobby")]
+	protected bool m_bGC_AllowClothingChangesByDefault;
+
+	//------------------------------------------------------------------------------------------------
+	bool GC_AllowsClothingChangesByDefault()
+	{
+		return m_bGC_AllowClothingChangesByDefault;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	override protected void Shutdown()
 	{

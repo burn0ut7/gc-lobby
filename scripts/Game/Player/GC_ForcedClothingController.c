@@ -1,26 +1,41 @@
-//! Per-connection permission; the controller survives character replacement and respawn.
+enum GC_EClothingPermission
+{
+	MODE_DEFAULT,
+	LOCKED,
+	ALLOWED
+}
+
+//! Per-connection override that survives character replacement and respawn.
 modded class GC_LobbyPlayerController
 {
 	[RplProp(onRplName: "GC_OnClothingPermissionChanged")]
-	protected bool m_bGC_ClothingChangesAllowed;
+	protected GC_EClothingPermission m_eGC_ClothingPermission;
 	protected GC_LobbyManager m_GC_ClothingPermissionManager;
 
 	//------------------------------------------------------------------------------------------------
 	bool GC_AreClothingChangesAllowed()
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
-		if (!manager || (Replication.IsServer() && m_GC_ClothingPermissionManager != manager))
+		if (!manager)
 			return false;
-		return m_bGC_ClothingChangesAllowed;
+
+		if (m_eGC_ClothingPermission == GC_EClothingPermission.MODE_DEFAULT
+			|| (Replication.IsServer() && m_GC_ClothingPermissionManager != manager))
+			return manager.GC_AllowsClothingChangesByDefault();
+
+		return m_eGC_ClothingPermission == GC_EClothingPermission.ALLOWED;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	bool GC_SetClothingChangesAllowed(int requesterId, bool allowed)
 	{
-		if (!Replication.IsServer() || !GC_LobbyManager.GetManager() || !SCR_Global.IsAdmin(requesterId))
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (!Replication.IsServer() || !manager || !SCR_Global.IsAdmin(requesterId))
 			return false;
-		m_bGC_ClothingChangesAllowed = allowed;
-		m_GC_ClothingPermissionManager = GC_LobbyManager.GetManager();
+		m_eGC_ClothingPermission = GC_EClothingPermission.LOCKED;
+		if (allowed)
+			m_eGC_ClothingPermission = GC_EClothingPermission.ALLOWED;
+		m_GC_ClothingPermissionManager = manager;
 		Replication.BumpMe();
 		GC_OnClothingPermissionChanged();
 		return true;
@@ -42,7 +57,7 @@ modded class GC_LobbyPlayerController
 	{
 		if (!Replication.IsServer() || !manager || m_GC_ClothingPermissionManager != manager)
 			return;
-		m_bGC_ClothingChangesAllowed = false;
+		m_eGC_ClothingPermission = GC_EClothingPermission.MODE_DEFAULT;
 		m_GC_ClothingPermissionManager = null;
 		Replication.BumpMe();
 	}
@@ -70,7 +85,7 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	override void ShutdownLobbyPresentation()
 	{
-		m_bGC_ClothingChangesAllowed = false;
+		m_eGC_ClothingPermission = GC_EClothingPermission.MODE_DEFAULT;
 		m_GC_ClothingPermissionManager = null;
 		super.ShutdownLobbyPresentation();
 	}
