@@ -1,11 +1,13 @@
 """Build an isolated, reviewable mission addon from saved world references."""
 
 import argparse
+import io
 import json
 import re
 import shutil
 import struct
 import tempfile
+import zlib
 from collections import deque
 from functools import cache
 from pathlib import Path
@@ -98,6 +100,7 @@ class Index:
     """Look up the GUID and path together in installed native RDBC v7 records."""
 
     def __init__(self, path):
+        self.archive = path.with_name("data.pak")
         self.data = path.read_bytes()
         if self.data[:4] != b"FORM" or self.data[8:16] not in (
             b"RDBC\x07\0\0\0",
@@ -150,6 +153,83 @@ class Index:
                 continue
         self.guid_paths[key] = names
         return names
+
+    @cache
+    def owns_packed_parent(self, key, path):
+        # Published terrains can export the parent .ent as a path-only
+        # placeholder. Verify its terrain payload and the full identity cited
+        # by another registered subscene from the same package.
+        terrain = Path(path)
+        terrain_path = (terrain.with_suffix("") / terrain.with_suffix(".terr").name).as_posix()
+        if not (self.record(path) and self.record(terrain_path) and self.archive.is_file()):
+            return False
+        try:
+            with self.archive.open("rb") as archive:
+                return packed_parent(archive, self, key, path, terrain_path)
+        except (ValueError, OSError, struct.error, zlib.error):
+            return False
+
+
+def packed_parent(archive, database, key, path, terrain_path):
+    if archive.read(4) != b"FORM":
+        return False
+    archive.seek(8)
+    if archive.read(4) != b"PAC1":
+        return False
+    data_start, data_end = 0, 0
+    while chunk := archive.read(8):
+        tag, size = struct.unpack(">4sI", chunk)
+        start = archive.tell()
+        if tag == b"DATA":
+            data_start, data_end = start, start + size
+        if tag == b"FILE":
+            break
+        archive.seek(start + size)
+    if not chunk or not data_start or size > 64 * 1024 * 1024:
+        return False
+    index = io.BytesIO(archive.read(size))
+    entries = {}
+
+    def read_entry(parent, depth):
+        kind, name_length = struct.unpack("BB", index.read(2))
+        name = index.read(name_length).decode()
+        name = f"{parent}/{name}" if parent else name
+        if kind == 0 and depth < 128:
+            count, = struct.unpack("<I", index.read(4))
+            for _ in range(count):
+                read_entry(name, depth + 1)
+        elif kind == 1:
+            offset, stored, length, _, _, encoding, _, _ = struct.unpack("<IIIIHBBI", index.read(24))
+            if name.casefold().endswith((".ent", ".terr")):
+                entries[name.casefold()] = offset, stored, length, encoding
+        else:
+            raise ValueError("Unknown PAC1 entry")
+
+    read_entry("", 0)
+    placeholder = entries.get(path.casefold())
+    terrain = entries.get(terrain_path.casefold())
+    if (not placeholder or placeholder[1:3] != (0, 0)
+            or not terrain or not (terrain[1] and terrain[2])
+            or not data_start <= terrain[0] <= terrain[0] + terrain[1] <= data_end):
+        return False
+    reference = f'{{{key}}}{path}'.casefold()
+    for name, (offset, stored, length, encoding) in entries.items():
+        if not (name.endswith(".ent") and 0 < stored <= 65536 and 0 < length <= 65536
+                and data_start <= offset and offset + stored <= data_end):
+            continue
+        record = database.record(name)
+        if not record or not record[5 + len(name.encode())] & 2:
+            continue
+        archive.seek(offset)
+        data = archive.read(stored)
+        if encoding == 1:
+            data = zlib.decompressobj().decompress(data, length + 1)
+        if encoding not in (0, 1) or len(data) != length:
+            continue
+        parent = re.match(rb'\s*SubScene\s*\{\s*Parent\s+"([^"]+)"', data)
+        if parent and parent[1].decode().casefold() == reference:
+            return True
+    return False
 
 
 def load_catalogue(sources, stock, workshop, package_id=None, package_name=None, runtime=True):
@@ -262,7 +342,7 @@ def build(args, out, *, catalogue=None, track=None):
         raise ValueError("Header and resource path disagree")
     if not indices[sources[0]].owns(header_id, header_path):
         raise ValueError(f"Refresh the scenario resource database for {header_path}")
-    queue = deque([(header_id, header_path, "mission header")])
+    queue = deque([(header_id, header_path, "mission header", False)])
     for key in args.require:
         require(key, "author requirement")
     header = mission.read_text(encoding="utf-8-sig")
@@ -282,10 +362,10 @@ def build(args, out, *, catalogue=None, track=None):
     used_types = set()
     visited = set()
     while queue:
-        key, path, origin = queue.popleft()
-        if (key, path) in visited:
+        key, path, origin, world_parent = queue.popleft()
+        if (key, path, world_parent) in visited:
             continue
-        visited.add((key, path))
+        visited.add((key, path, world_parent))
         if out is None:
             paths = {name for index in indices.values() for name in index.paths(key)}
             paths.update(name for _, _, index in packages.values() for name in index.paths(key))
@@ -328,6 +408,8 @@ def build(args, out, *, catalogue=None, track=None):
                 if asset.is_file():
                     sources_here.append(project)
         providers = [k for k, (_, _, db) in packages.items() if db.owns(key, path)]
+        if out is None and world_parent and not (providers or sources_here or paths):
+            providers = [k for k, (_, _, db) in packages.items() if db.owns_packed_parent(key, path)]
         if out is None and (sources_here or set(providers) - OPTIONAL_OVERRIDES):
             providers = [k for k in providers if k not in OPTIONAL_OVERRIDES]
         # A GC variant can also be present in a legacy published mission bundle.
@@ -429,7 +511,9 @@ def build(args, out, *, catalogue=None, track=None):
                         or ":" in hint
                     ):
                         raise ValueError(f"Unsafe resource path {hint}")
-                    queue.append((match[1].upper(), hint, rel))
+                    world_parent = (file.suffix.lower() == ".ent" and hint.lower().endswith(".ent")
+                                    and index == 3 and serialized[:3] == ["SubScene", "{", "Parent"])
+                    queue.append((match[1].upper(), hint, rel, world_parent))
                 elif (out is None and file.suffix.lower() == ".layer"
                       and index and serialized[index - 1] in {"{", "}"}
                       and index + 1 < len(serialized) and serialized[index + 1] == "{"

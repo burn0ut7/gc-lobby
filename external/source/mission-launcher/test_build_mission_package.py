@@ -6,7 +6,7 @@ import unittest
 from argparse import Namespace
 from pathlib import Path
 
-from build_mission_package import build, save_runtime_roots
+from build_mission_package import Index, build, save_runtime_roots
 
 
 def addon(path, key, resources, dependencies=()):
@@ -36,6 +36,40 @@ def addon(path, key, resources, dependencies=()):
 
 
 class WorldDependencyTests(unittest.TestCase):
+    def test_packed_terrain_parent_requires_identity_and_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "Terrain"
+            parent = "Worlds/Base.ent"
+            terrain = "Worlds/Base/Base.terr"
+            identity = "AAAAAAAAAAAAAAAA"
+            addon(folder, "1111111111111111", {
+                parent: None, terrain: "2222222222222222", "Worlds/GM.ent": "3333333333333333",
+            })
+
+            def archive(terrain_data):
+                data = bytearray()
+
+                def entry(name, payload):
+                    encoded = name.encode()
+                    row = bytes((1, len(encoded))) + encoded
+                    row += struct.pack("<IIIIHBBI", 20 + len(data), len(payload), len(payload), 0, 0, 0, 0, 0)
+                    data.extend(payload)
+                    return row
+
+                subscene = f'SubScene {{ Parent "{{{identity}}}{parent}" }}'.encode()
+                tree = b"\0\0" + struct.pack("<I", 1) + b"\0\x06Worlds" + struct.pack("<I", 3)
+                tree += entry("GM.ent", subscene) + entry("Base.ent", b"")
+                tree += b"\0\x04Base" + struct.pack("<I", 1) + entry("Base.terr", terrain_data)
+                body = b"PAC1DATA" + struct.pack(">I", len(data)) + data
+                body += b"FILE" + struct.pack(">I", len(tree)) + tree
+                (folder / "data.pak").write_bytes(b"FORM" + struct.pack(">I", len(body)) + body)
+                return Index(folder / "resourceDatabase.rdb")
+
+            installed = archive(b"terrain")
+            self.assertTrue(installed.owns_packed_parent(identity, parent))
+            self.assertFalse(installed.owns_packed_parent("BBBBBBBBBBBBBBBB", parent))
+            self.assertFalse(archive(b"").owns_packed_parent(identity, parent))
+
     def test_runtime_scan_follows_model_material_and_renamed_override(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
