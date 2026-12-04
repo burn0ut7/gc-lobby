@@ -108,6 +108,8 @@ class GC_TelemetryRecorder
 			return;
 		m_bRunning = false;
 		m_sStopReason = reason;
+		foreach (GC_TelemetryActor actor : m_aActors)
+			actor.ReleasePlayerStatus();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -218,7 +220,11 @@ class GC_TelemetryRecorder
 			return null;
 		GC_TelemetryActor actor = m_mActors.Get(entity.GetID());
 		if (actor && actor.GetEntity() == entity)
+		{
+			if (wasPlayer)
+				actor.TrackPlayerStatus();
 			return actor;
+		}
 		ChimeraCharacter character = ChimeraCharacter.Cast(entity);
 		// Existing tracks survive ownership loss. Never admit unused player slots
 		// through discovery, damage or target lookup merely because a body exists.

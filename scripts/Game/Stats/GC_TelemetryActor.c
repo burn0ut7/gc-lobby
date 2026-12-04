@@ -33,6 +33,8 @@ class GC_TelemetryActor
 	protected float m_fLastTurrets = -5000;
 	protected int m_iDamageEventSequence;
 	protected int m_iDamageSequence;
+	protected CharacterControllerComponent m_StatusController;
+	protected string m_sCharacterStatus;
 
 	//------------------------------------------------------------------------------------------------
 	//! Cache the session owner's retained meaningful hit for this recorded life only.
@@ -144,6 +146,66 @@ class GC_TelemetryActor
 		GC_TelemetryRecorder.WriteVector(context, "position", entity.GetOrigin());
 		GC_TelemetryRecorder.WriteVector(context, "anglesDegrees", GetPlaybackAngles(playerId > 0));
 		recorder.CommitRecord(context);
+		if (kind == "player")
+			TrackPlayerStatus();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Once observed as a player body, follow the recorded life through ownership loss.
+	void TrackPlayerStatus()
+	{
+		if (m_bEnded || m_StatusController || !m_Recorder.IsRunning())
+			return;
+		ChimeraCharacter character = ChimeraCharacter.Cast(m_Entity);
+		if (!character)
+			return;
+		m_StatusController = character.GetCharacterController();
+		if (!m_StatusController)
+			return;
+		SCR_CharacterControllerComponent controller = SCR_CharacterControllerComponent.Cast(m_StatusController);
+		if (controller)
+			controller.m_OnLifeStateChanged.Insert(OnLifeStateChanged);
+		RecordCharacterStatus(m_StatusController.GetLifeState());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ReleasePlayerStatus()
+	{
+		SCR_CharacterControllerComponent controller = SCR_CharacterControllerComponent.Cast(m_StatusController);
+		if (controller)
+			controller.m_OnLifeStateChanged.Remove(OnLifeStateChanged);
+		m_StatusController = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLifeStateChanged(ECharacterLifeState previousState, ECharacterLifeState newState, bool isJIP, SCR_CharacterControllerComponent controller)
+	{
+		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+		if (controller != m_StatusController || !Replication.IsServer() || !mode || mode.GetState() != SCR_EGameModeState.GAME)
+			return;
+		RecordCharacterStatus(newState);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RecordCharacterStatus(ECharacterLifeState state)
+	{
+		if (m_bEnded || !m_Recorder.IsRunning() || m_sCharacterStatus == "dead")
+			return;
+		string status;
+		switch (state)
+		{
+			case ECharacterLifeState.ALIVE: status = "conscious"; break;
+			case ECharacterLifeState.INCAPACITATED: status = "unconscious"; break;
+			case ECharacterLifeState.DEAD: status = "dead"; break;
+			default: return;
+		}
+		if (status == m_sCharacterStatus)
+			return;
+		JsonSaveContext context = m_Recorder.BeginRecord("character-status");
+		context.WriteValue("entity", m_sId);
+		context.WriteValue("status", status);
+		if (m_Recorder.CommitRecord(context) > 0)
+			m_sCharacterStatus = status;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -191,6 +253,9 @@ class GC_TelemetryActor
 	//------------------------------------------------------------------------------------------------
 	void Finish()
 	{
+		if (m_StatusController || !m_sCharacterStatus.IsEmpty())
+			RecordCharacterStatus(ECharacterLifeState.DEAD);
+		ReleasePlayerStatus();
 		ReportVoice(0, 0);
 		Sample(true);
 		m_bEnded = true;
@@ -209,6 +274,7 @@ class GC_TelemetryActor
 			return;
 		if (!m_Entity || m_Entity.IsDeleted())
 		{
+			ReleasePlayerStatus();
 			JsonSaveContext removed = m_Recorder.BeginRecord("despawn");
 			removed.WriteValue("entity", m_sId);
 			removed.WriteValue("reason", "deleted");
@@ -231,6 +297,8 @@ class GC_TelemetryActor
 		if (!finalState && now - m_fLastSample < 200)
 			return;
 		bool playerControlled = !finalState && SampleOwnership() > 0;
+		if (m_StatusController && !SCR_CharacterControllerComponent.Cast(m_StatusController))
+			RecordCharacterStatus(m_StatusController.GetLifeState());
 		ChimeraCharacter character = observed;
 		GC_SpectatorSample sample;
 		if (character)
@@ -405,6 +473,8 @@ class GC_TelemetryActor
 			owner.WriteValue("playerIdentity", identity);
 			m_Recorder.CommitRecord(owner);
 		}
+		if (playerId > 0)
+			TrackPlayerStatus();
 		return playerId;
 	}
 
