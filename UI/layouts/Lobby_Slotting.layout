@@ -70,10 +70,10 @@ FrameWidgetClass {
           Anchor 0 0 0 1
           Alignment 0.5 0
           OffsetLeft 0
-          OffsetTop -132
-          SizeX 940
-          OffsetRight -940
-          OffsetBottom 62
+          OffsetTop -124
+          SizeX 1081
+          OffsetRight -1081
+          OffsetBottom -120
          }
          "Ignore Cursor" 1
          "Is Visible" 0
