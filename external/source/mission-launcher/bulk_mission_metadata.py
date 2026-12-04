@@ -9,7 +9,7 @@ import time
 from functools import cache
 from pathlib import Path
 
-from build_mission_package import build, load_catalogue, save_runtime_roots
+from build_mission_package import STOCK, build, load_catalogue, read_project, save_runtime_roots
 from mission_launch import field, root, unquote
 
 
@@ -52,6 +52,27 @@ def write_json(path, data):
         temp.unlink(missing_ok=True)
 
 
+def dependency_evidence(references, dependencies):
+    """Trace verified transitive addons back to their direct resource or declaration."""
+    required_by = {}
+    visited = set()
+    pending = list(references)
+    while pending:
+        addon = pending.pop()
+        if addon in visited or addon in STOCK:
+            continue
+        visited.add(addon)
+        if addon not in dependencies:
+            raise ValueError(f"Missing addon project for runtime dependency {addon}")
+        for dependency in sorted(dependencies[addon] - STOCK):
+            required_by.setdefault(dependency, set()).add(addon)
+            pending.append(dependency)
+    return {
+        addon: {"references": references.get(addon, []), "requiredBy": sorted(required_by.get(addon, ()))}
+        for addon in sorted(visited)
+    }
+
+
 def run(repo, assets, stock, workshop, directory, selected=(), write=False, compact=False):
     start = time.monotonic()
     sources = [repo, *assets]
@@ -72,6 +93,7 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
     rows = {name: value for name, value in rows.items() if name in named}
     current = cache(signature)
     catalogue = None
+    dependencies = None
     results = {}
     coverage = {}
     scanned = reused = changed = 0
@@ -85,6 +107,9 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
         else:
             if catalogue is None:
                 catalogue = load_catalogue(sources, stock, workshop)
+                source_ids, packages, _ = catalogue
+                dependencies = {key: row[1] for key, row in packages.items()}
+                dependencies.update({key: read_project(path)[2] for path, key in source_ids.items()})
             scanned += 1
             tracked = {}
 
@@ -107,8 +132,9 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
                     result = {"broken": True}
                 else:
                     try:
-                        roots = build(options, None, catalogue=catalogue, track=track)
-                        result = {"roots": sorted(roots)}
+                        references = build(options, None, catalogue=catalogue, track=track)
+                        result = {"roots": sorted(references), "dependencyEvidence": dependency_evidence(references, dependencies)}
+                        roots = references
                     except (ValueError, FileNotFoundError) as error:
                         result = {"unresolved": str(error)}
                         roots = None

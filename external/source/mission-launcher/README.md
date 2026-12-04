@@ -34,9 +34,12 @@ every mission in one local run and leaves the addons untouched.
 python external/source/mission-launcher/bulk_mission_metadata.py --check
 ```
 
-The JSON report lists each mission's current coverage, candidate addon GUIDs
-and first unresolved reference, if any. `--check` returns a nonzero exit code
-when any header has a stale, unreviewed or unresolved runtime list.
+The JSON report lists each mission's current coverage and runtime addon GUIDs.
+`dependencyEvidence` gives each addon's saved resource reference or the addon
+that requires it. A terrain addon can supply individual props on another map.
+The report includes the first unresolved reference when a scan fails.
+`--check` returns a nonzero exit code when a launchable mission has a stale,
+unreviewed or unresolved runtime list.
 
 The first pass shares the native resource databases across the catalogue. Later
 passes hash the saved inputs, including nested prefabs and the membership of

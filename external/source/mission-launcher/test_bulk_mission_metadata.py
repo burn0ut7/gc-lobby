@@ -18,7 +18,9 @@ class BulkMetadataTests(unittest.TestCase):
             resources = {"Missions/A.conf": a, "Missions/B.conf": b, "A.ent": world_a,
                          "B.ent": world_b, "Loadout.et": loadout}
             addon(repo, owner, resources)
-            addon(workshop / "Gear", gear, {"Item.et": item})
+            transitive = "EEEEEEEEEEEEEEEE"
+            addon(workshop / "Gear", gear, {"Item.et": item}, [transitive])
+            addon(workshop / "Materials", transitive, {})
             (repo / "Missions").mkdir()
             for name in ("A", "B"):
                 path = f"Missions/{name}.conf"
@@ -40,6 +42,9 @@ class BulkMetadataTests(unittest.TestCase):
             self.assertEqual((first["scanned"], first["resolved"]), (2, 2))
             self.assertEqual(first["current"], 0)
             self.assertEqual(first["missions"]["Missions/A.conf"]["roots"], sorted([owner, gear]))
+            evidence = first["missions"]["Missions/A.conf"]["dependencyEvidence"]
+            self.assertEqual(evidence[gear]["references"], ["Loadout.et -> Item.et"])
+            self.assertEqual(evidence[transitive], {"references": [], "requiredBy": [gear]})
             self.assertEqual(header.read_bytes(), original)
             self.assertEqual(refresh()["reused"], 2)
             written = refresh(write=True)
