@@ -665,6 +665,15 @@ class GC_TelemetryRecorder
 			context.WriteValue("closed", closed);
 			context.WriteValue("stopReason", m_sStopReason);
 			context.WriteValue("droppedRecords", m_iDropped);
+			array<Faction> factions = {};
+			GetGame().GetFactionManager().GetFactionsList(factions);
+			context.StartObject("factionColors");
+			foreach (Faction faction : factions)
+			{
+				if (faction && !faction.GetFactionKey().IsEmpty())
+					context.WriteValue(faction.GetFactionKey(), faction.GetFactionColor().PackToInt());
+			}
+			context.EndObject();
 			context.StartObject("coverage");
 			context.WriteValue("actors", "players-and-ai");
 			context.WriteValue("map", "server-faction-snapshots-1s");
