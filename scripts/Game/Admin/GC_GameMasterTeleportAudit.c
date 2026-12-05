@@ -24,7 +24,8 @@ modded class SCR_PlayersManagerEditorComponent
 
 	protected IEntity GC_TeleportSubject(SCR_PlayerController controller)
 	{
-		IEntity entity = controller.GetControlledEntity();
+		// Use the same controlled entity lookup as SCR_Global.TeleportPlayer.
+		IEntity entity = GetGame().GetPlayerManager().GetPlayerControlledEntity(controller.GetPlayerId());
 		if (!entity || entity.IsDeleted())
 			return null;
 		SCR_CompartmentAccessComponent access = SCR_CompartmentAccessComponent.Cast(entity.FindComponent(SCR_CompartmentAccessComponent));
