@@ -144,11 +144,16 @@ class GC_TelemetryActor
 			SCR_UIInfo info = editable.GetInfo();
 			context.WriteValue("iconResource", info.GetIcon());
 			context.WriteValue("iconName", info.GetIconSetName());
-			if (kind == "ai")
+			if (kind == "ai" || kind == "vehicle")
 			{
-				string roleName = ResolveRoleName(info.GetName());
-				if (!roleName.IsEmpty())
-					context.WriteValue("roleName", roleName);
+				string displayName = ResolveRoleName(info.GetName());
+				if (!displayName.IsEmpty())
+				{
+					if (kind == "vehicle")
+						context.WriteValue("displayName", displayName);
+					else
+						context.WriteValue("roleName", displayName);
+				}
 			}
 		}
 		GC_TelemetryRecorder.WriteVector(context, "position", entity.GetOrigin());
