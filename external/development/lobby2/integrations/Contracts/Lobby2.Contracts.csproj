@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PackageId>Lobby2.Contracts</PackageId>
-    <Version>1.1.4</Version>
+    <Version>1.1.5</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Canonical GC Lobby data contracts and L2TB codec.</Description>
     <RepositoryUrl>https://github.com/burn0ut7/gc-lobby</RepositoryUrl>

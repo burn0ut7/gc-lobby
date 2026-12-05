@@ -138,7 +138,8 @@ public static class TelemetryContract
             case "spawn":
                 Entity(data);
                 if (Text(data, "kind", 16) is not ("player" or "ai" or "vehicle")) Fail();
-                Text(data, "prefab", 4096, false);
+                // Runtime entities can have no prefab resource. The producer records an empty name.
+                Text(data, "prefab", 4096);
                 if (data.TryGetProperty("iconResource", out _)) Text(data, "iconResource", 4096);
                 if (data.TryGetProperty("iconName", out _)) Text(data, "iconName", 256);
                 Text(data, "playerIdentity", 256);
