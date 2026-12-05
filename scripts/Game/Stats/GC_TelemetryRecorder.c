@@ -13,6 +13,65 @@ class GC_TelemetryRecorder
 	protected string m_sStopReason;
 	protected int m_iSequence;
 	protected int m_iFirstSequence = 1;
+	// Snapshot the lobby configuration once, before the first batch is sealed.
+	protected void WriteRoster(JsonSaveContext context)
+	{
+		array<Faction> available = {};
+		GetGame().GetFactionManager().GetFactionsList(available);
+		array<Faction> factions = {};
+		foreach (Faction item : available)
+		{
+			if (item && !item.GetFactionKey().IsEmpty())
+				factions.Insert(item);
+		}
+		int count = factions.Count();
+		context.StartArray("factions", count);
+		foreach (Faction faction : factions)
+		{
+			context.StartObject();
+			context.WriteValue("key", faction.GetFactionKey());
+			context.WriteValue("name", WidgetManager.Translate(faction.GetFactionName()));
+			context.WriteValue("color", faction.GetFactionColor().PackToInt());
+			context.EndObject();
+		}
+		context.EndArray();
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (!manager)
+			return;
+		array<GC_Slot> slots = {};
+		foreach (GC_Slot candidate : manager.GetSlots())
+		{
+			if (candidate)
+				slots.Insert(candidate);
+		}
+		count = slots.Count();
+		context.StartArray("slots", count);
+		foreach (GC_Slot slot : slots)
+		{
+			context.StartObject();
+			WriteSlot(context, slot);
+			context.EndObject();
+		}
+		context.EndArray();
+	}
+
+	static void WriteSlot(JsonSaveContext context, GC_Slot slot)
+	{
+		context.WriteValue("slotId", slot.GetID());
+		ResourceName prefab = slot.GetAuthoredPrefab();
+		context.WriteValue("rolePrefab", prefab);
+		SCR_UIInfo role = GC_Slot.GetPrefabRoleInfo(prefab);
+		if (role)
+			context.WriteValue("slotRole", WidgetManager.Translate(role.GetName()));
+		SCR_AIGroup group = slot.GetGroup();
+		if (!group)
+			return;
+		context.WriteValue("groupId", group.GetGroupID());
+		context.WriteValue("groupName", GC_GroupCallsignHelper.GetDisplayName(group));
+		if (group.GetFaction())
+			context.WriteValue("slotFaction", group.GetFaction().GetFactionKey());
+	}
+
 	protected int m_iRevision;
 	protected int m_iRecordCount;
 	protected int m_iColdCount;
@@ -665,15 +724,8 @@ class GC_TelemetryRecorder
 			context.WriteValue("closed", closed);
 			context.WriteValue("stopReason", m_sStopReason);
 			context.WriteValue("droppedRecords", m_iDropped);
-			array<Faction> factions = {};
-			GetGame().GetFactionManager().GetFactionsList(factions);
-			context.StartObject("factionColors");
-			foreach (Faction faction : factions)
-			{
-				if (faction && !faction.GetFactionKey().IsEmpty())
-					context.WriteValue(faction.GetFactionKey(), faction.GetFactionColor().PackToInt());
-			}
-			context.EndObject();
+			if (m_iRevision == 0)
+				WriteRoster(context);
 			context.StartObject("coverage");
 			context.WriteValue("actors", "players-and-ai");
 			context.WriteValue("map", "server-faction-snapshots-1s");

@@ -134,6 +134,8 @@ class GC_TelemetryActor
 			prefab = entity.GetPrefabData().GetPrefabName();
 		context.WriteValue("prefab", prefab);
 		context.WriteValue("playerIdentity", m_sIdentity);
+		if (playerId > 0)
+			WriteAssignment(context, playerId, FindPlayerSlot(playerId));
 		context.WriteValue("faction", FactionKey());
 		// Record the native editor presentation identity; websites choose supported artwork.
 		SCR_EditableEntityComponent editable = SCR_EditableEntityComponent.Cast(entity.FindComponent(SCR_EditableEntityComponent));
@@ -482,19 +484,55 @@ class GC_TelemetryActor
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected int m_iRecordedSlot = -1;
+
+	protected GC_Slot FindPlayerSlot(int playerId)
+	{
+		if (playerId <= 0)
+			return null;
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (manager)
+			return manager.GetSlotByPlayerId(playerId);
+		return null;
+	}
+
+	protected void WriteAssignment(JsonSaveContext context, int playerId, GC_Slot slot)
+	{
+		string name;
+		if (playerId > 0)
+			name = GetGame().GetPlayerManager().GetPlayerName(playerId);
+		context.WriteValue("playerName", name);
+		if (slot)
+		{
+			m_iRecordedSlot = slot.GetID();
+			GC_TelemetryRecorder.WriteSlot(context, slot);
+		}
+		else
+		{
+			m_iRecordedSlot = -1;
+			context.WriteValue("slotId", -1);
+		}
+	}
+
 	protected int SampleOwnership()
 	{
 		int playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(m_Entity);
 		string identity;
 		if (playerId > 0)
 			identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
-		if (identity != m_sIdentity)
+		GC_Slot slot = FindPlayerSlot(playerId);
+		int slotId = -1;
+		if (slot)
+			slotId = slot.GetID();
+		if (identity != m_sIdentity || slotId != m_iRecordedSlot)
 		{
-			ReportVoice(0, 0);
+			if (identity != m_sIdentity)
+				ReportVoice(0, 0);
 			m_sIdentity = identity;
 			JsonSaveContext owner = m_Recorder.BeginRecord("ownership");
 			owner.WriteValue("entity", m_sId);
 			owner.WriteValue("playerIdentity", identity);
+			WriteAssignment(owner, playerId, slot);
 			m_Recorder.CommitRecord(owner);
 		}
 		if (playerId > 0)
