@@ -4,7 +4,8 @@
 class GC_AdminActionLogger
 {
 	//------------------------------------------------------------------------------------------------
-	static void Log(int playerId, string action, string target, string outcome, int targetId = 0, string targetIdentity = "", bool printToConsole = true)
+	static void Log(int playerId, string action, string target, string outcome, int targetId = 0, string targetIdentity = "",
+		bool printToConsole = true, string targetLabel = "")
 	{
 		if (printToConsole)
 		{
@@ -28,6 +29,8 @@ class GC_AdminActionLogger
 				entry.m_sTarget = targetIdentity;
 			if (!entry.m_sTarget.IsEmpty())
 				entry.m_sTargetKind = "player";
+			if (!targetLabel.IsEmpty())
+				entry.m_sTargetName = Clean(targetLabel);
 			entry.m_sDetail = Clean(action) + " | " + Clean(target) + " | " + Clean(outcome);
 			if (type == "admin" && playerId > 0)
 				entry.m_sAdminSummary = GC_AdminAuditPresentation.Summary(action, target, outcome);

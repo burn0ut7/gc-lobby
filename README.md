@@ -21,12 +21,22 @@ archive retains the full event stream.
 
 New `type: "admin"` session events carry a boolean `adminVisible`. Visible
 events also carry an `adminSummary` label. The existing `detail` stays in
-`action | context | outcome` format. Earlier batches may omit both fields.
-For those batches, use the action, context and outcome rules in
+`action | context | outcome` format. Earlier batches may use `0` or `1`
+for `adminVisible` or omit both fields. When both fields are absent, use
+the action, context and outcome rules in
 [GC_AdminAuditPresentation.c](scripts/Game/Admin/GC_AdminAuditPresentation.c).
 The manual mission launch response used to record only
 `website-response-received`. New events record `website-launch-accepted`
 after the website returns a matching accepted request ID.
+Native admin role acquisition records `admin-login | source=… roles=… | applied`
+once per login. New automatic grant bookkeeping uses `native-role-granted`
+for `auto-admin` and `linked-auto-admin`. The public event is `admin-login`.
+Game Master entry records `gm-enter | mode=EDIT | applied` after the editor opens.
+Game Master context actions use `applied` for confirmed effects and provide a
+readable `targetName` alongside the detailed context. `gm-move` is a confirmed
+entity move and `gm-teleport` is the native self-teleport action.
+The `admin-tools` and `session-log` events with `view opened` appear in both
+in-game audit views. Discord delivery can skip these read-only events.
 
 All pages in the Admin Tools menu share the title, Close button and divider in
 `UI/layouts/Admin/Lobby_AdminTools.layout`. Use these normalized frame anchors

@@ -366,6 +366,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		{
 			StartPhaseClock(GetLobbyPhase());
 			StartMissionRules();
+			GC_LobbyManager.Cast(this).GC_StartGameMasterAudit();
 		}
 	}
 
@@ -771,6 +772,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
     override void OnPlayerAuditSuccess(int playerId)
     {
         GC_AutoAdmin.OnPlayerAuditSuccess(this, playerId);
+        GC_LobbyManager.Cast(this).GC_ObserveAdminLogin(playerId);
         GC_LobbyManager.Cast(this).GC_CheckLinkedAdmin(playerId);
         GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
         if (mode && mode.GetJip())
@@ -803,6 +805,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
     override void OnPlayerDisconnected(int playerId, KickCauseCode cause, int timeout)
     {
+		GC_LobbyManager.Cast(this).GC_ForgetAdminLogin(playerId);
 		GC_LobbyManager.Cast(this).GC_StopLinkedAdmin(playerId);
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		if (mode && mode.GetJip())
@@ -2198,8 +2201,11 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		bool expectedAdmin = SCR_Global.IsAdminRole(roleFlags);
-		if (!expectedAdmin)
+		if (expectedAdmin)
+			GC_LobbyManager.Cast(this).GC_ObserveAdminLogin(playerId);
+		else
 		{
+			GC_LobbyManager.Cast(this).GC_ForgetAdminLogin(playerId);
 			GC_LobbyPlayerController voiceController = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
 			if (voiceController)
 				voiceController.RevokeLobbyAdminVoice();
@@ -5116,6 +5122,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		m_bShutdown = true;
+		GC_LobbyManager.Cast(this).GC_StopGameMasterAudits();
 		GC_LobbyManager.Cast(this).GC_StopLinkedAdmins();
 		GetGame().GetCallqueue().Remove(FinishReadyCountdown);
 		m_bStartGamePending = false;

@@ -27,11 +27,17 @@ class GC_AutoAdmin
 		}
 		PlayerManager players = GetGame().GetPlayerManager();
 		if (players.HasPlayerRole(playerId, EPlayerRole.ADMINISTRATOR))
+		{
+			owner.GC_ObserveAdminLogin(playerId, "server-config");
 			return;
+		}
 
 		string outcome = "rejected-native-role";
 		if (players.GivePlayerRole(playerId, EPlayerRole.ADMINISTRATOR))
-			outcome = "accepted";
+		{
+			outcome = "native-role-granted";
+			owner.GC_ObserveAdminLogin(playerId, "server-config");
+		}
 		GC_AdminActionLogger.Log(playerId, "auto-admin", "server-config game.admins", outcome);
 	}
 }

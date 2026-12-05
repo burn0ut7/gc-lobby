@@ -137,7 +137,8 @@ class GC_LinkedAdminSession
 				Audit("rejected-native-role");
 				return;
 			}
-			Audit("accepted");
+			Audit("native-role-granted");
+			m_Manager.GC_ObserveAdminLogin(m_iPlayerId, "linked-account");
 		}
 		m_fExpires = GetGame().GetWorld().GetWorldTime() * 0.001 + 90;
 	}

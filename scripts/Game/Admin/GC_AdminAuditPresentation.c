@@ -13,6 +13,12 @@ class GC_AdminAuditPresentation
 
 		string result = outcome;
 		result.ToLower();
+		if (action == "admin-tools" || action == "session-log")
+		{
+			if (result == "view opened")
+				return label;
+			return "";
+		}
 		if (result == "rejected-not-logged-in" || result == "rejected-admin-session" || result == "rejected-not-authenticated"
 			|| result == "an active admin login is required." || result == "admin login required."
 			|| result == "rejected: not authenticated" || result == "rejected: administrator access required.")
@@ -123,6 +129,16 @@ class GC_AdminAuditPresentation
 	{
 		switch (action)
 		{
+			case "admin-login": return "Admin logged in";
+			case "admin-tools": return "Admin tools opened";
+			case "session-log": return "Admin log opened";
+			case "gm-enter": return "Game Master opened";
+			case "gm-teleport": return "Game Master teleported";
+			case "gm-move": return "Game Master moved an entity";
+			case "gm-spawn": return "Game Master spawned an entity";
+			case "gm-heal": return "Game Master healed or repaired";
+			case "gm-resupply": return "Game Master resupplied";
+			case "gm-delete": return "Game Master deleted an entity";
 			case "gm-take-control": return "Game Master control";
 			case "player-kick": return "Player kick";
 			case "player-ban": return "Player banned";

@@ -30,8 +30,10 @@ modded class GC_LobbyPlayerController
 			return;
 		}
 		if (logsView)
-			// Audit the next authorized read, once per actual view opening, not per poll.
-			m_bLogAccessAudited = false;
+		{
+			m_bLogAccessAudited = true;
+			GC_AdminActionLogger.Log(GetPlayerId(), "session-log", "current mission", "view opened");
+		}
 		else
 			GC_AdminActionLogger.Log(GetPlayerId(), "admin-tools", "workspace", "view opened");
 	}
@@ -71,7 +73,7 @@ modded class GC_LobbyPlayerController
 		m_fLogRequestTime = now;
 		if (!m_bLogAccessAudited)
 		{
-			GC_AdminActionLogger.Log(GetPlayerId(), "session-log", "current mission", "view opened");
+			GC_AdminActionLogger.Log(GetPlayerId(), "session-log", "current mission", "read");
 			m_bLogAccessAudited = true;
 		}
 		array<string> rows;

@@ -30,6 +30,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	protected ref GC_SessionEventRing m_RecentAdmin = new GC_SessionEventRing(4096);
 	protected ref GC_SessionEventRing m_RecentAdminActions = new GC_SessionEventRing(4096);
 	protected ref array<ref GC_SessionEvent> m_aQueued = {};
+	protected ref array<ref GC_SessionEvent> m_aStartupAdmin = {};
 	static const int MAX_QUEUED = 8192;
 	static const int BATCH_SIZE = 256;
 	static const string OUTBOX = "$profile:Lobby2SessionLogs";
@@ -163,6 +164,9 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		GC_SessionEvent entry = CreateEvent("session", 0, 0);
 		entry.m_sDetail = "Session opened";
 		Record(entry);
+		foreach (GC_SessionEvent startup : m_aStartupAdmin)
+			Record(startup);
+		m_aStartupAdmin.Clear();
 		GetGame().GetCallqueue().CallLater(Tick, 1000, true);
 		StartTelemetry();
 	}
@@ -263,8 +267,19 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	//! Every accepted callback gets its own sequence, even within the same engine tick.
 	void Record(GC_SessionEvent entry)
 	{
-		if (!entry || !Replication.IsServer() || GetInstance() != this || m_sSessionId.IsEmpty() || m_bClosed)
+		if (!entry || !Replication.IsServer() || GetInstance() != this || m_bClosed)
 			return;
+		if (m_sSessionId.IsEmpty())
+		{
+			if (entry.m_sType == "admin")
+			{
+				if (m_aStartupAdmin.Count() < BATCH_SIZE)
+					m_aStartupAdmin.Insert(entry);
+				else
+					m_iDropped++;
+			}
+			return;
+		}
 		entry.m_iSequence = ++m_iSequence;
 		RememberDamage(entry);
 		entry.m_fSeconds = Math.Max(0, GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted);

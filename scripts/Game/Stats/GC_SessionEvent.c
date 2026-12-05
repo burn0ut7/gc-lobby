@@ -60,7 +60,8 @@ class GC_SessionEvent
 		context.WriteValue("detail", m_sDetail);
 		if (m_sType == "admin")
 		{
-			context.WriteValue("adminVisible", !m_sAdminSummary.IsEmpty());
+			bool adminVisible = !m_sAdminSummary.IsEmpty();
+			context.WriteValue("adminVisible", adminVisible);
 			if (!m_sAdminSummary.IsEmpty())
 				context.WriteValue("adminSummary", m_sAdminSummary);
 		}
