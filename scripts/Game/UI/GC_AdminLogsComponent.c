@@ -18,7 +18,7 @@ class GC_AdminLogsComponent : SCR_ScriptedWidgetComponent
 	protected ref array<string> m_aDisplayed = {};
 	protected ref map<SCR_ButtonBaseComponent, int> m_mTableRows = new map<SCR_ButtonBaseComponent, int>();
 	protected string m_sSelectedEvent;
-	protected ref array<string> m_aTypes = {"", "shot", "grenade", "damage", "kill", "teamKill", "death", "admin", "joined", "left", "session", "aiKill", "slot"};
+	protected static const int ROW_FIELDS = 6;
 
 	//------------------------------------------------------------------------------------------------
 	override void HandlerAttached(Widget w)
@@ -28,9 +28,12 @@ class GC_AdminLogsComponent : SCR_ScriptedWidgetComponent
 		m_Players = GC_AdminSearchFilter.Cast(w.FindAnyWidget("LogPlayers").FindHandler(GC_AdminSearchFilter));
 		m_Type = GC_AdminSearchFilter.Cast(w.FindAnyWidget("LogType").FindHandler(GC_AdminSearchFilter));
 		EditBoxWidget.Cast(m_Players.GetRootWidget().FindAnyWidget("FilterInput")).SetPlaceholderText("All players");
-		EditBoxWidget.Cast(m_Type.GetRootWidget().FindAnyWidget("FilterInput")).SetPlaceholderText("All events");
-		array<string> labels = {"All events", "Shots", "Grenades", "Damage", "Player kills", "Team kills", "Deaths (all)", "Admin", "Joined", "Left", "Session", "AI kills", "Slotting"};
-		m_Type.SetChoices(labels, m_aTypes, m_aTypes);
+		string focused = WidgetManager.Translate("#GC-Audit_Actions");
+		string full = WidgetManager.Translate("#GC-Audit_Full");
+		EditBoxWidget.Cast(m_Type.GetRootWidget().FindAnyWidget("FilterInput")).SetPlaceholderText(focused);
+		array<string> labels = {focused, full, "All events", "Shots", "Grenades", "Damage", "Player kills", "Team kills", "Deaths (all)", "Joined", "Left", "Session", "AI kills", "Slotting"};
+		array<string> types = {GC_AdminAuditPresentation.FOCUSED_FILTER, "admin", "", "shot", "grenade", "damage", "kill", "teamKill", "death", "joined", "left", "session", "aiKill", "slot"};
+		m_Type.SetChoices(labels, types, types);
 		m_Players.SetChoices({"All players"}, {""}, {""});
 		m_Players.m_OnFilterChanged.Insert(FiltersChanged);
 		m_Type.m_OnFilterChanged.Insert(FiltersChanged);
@@ -151,8 +154,13 @@ class GC_AdminLogsComponent : SCR_ScriptedWidgetComponent
 			return;
 		}
 		string type = m_Type.GetFilterValue();
-		if (!m_Type.HasChoice() && !type.IsEmpty())
-			type = "~" + type;
+		if (!m_Type.HasChoice())
+		{
+			if (type.IsEmpty())
+				type = GC_AdminAuditPresentation.FOCUSED_FILTER;
+			else
+				type = "~" + type;
+		}
 		m_iRequest = m_Controller.ReserveAdminActionRequest();
 		m_fRequestedAt = now;
 		m_Controller.RequestSessionLog(m_iRequest, m_Players.GetFilterValue(), type, m_iBefore);
@@ -242,7 +250,7 @@ class GC_AdminLogsComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnRows(int requestId, array<string> rows, int next, string status)
 	{
-		if (!m_bActive || !HasAccess() || requestId != m_iRequest || rows.Count() % 5 != 0)
+		if (!m_bActive || !HasAccess() || requestId != m_iRequest || rows.Count() % ROW_FIELDS != 0)
 			return;
 		if (next < 0)
 		{
@@ -266,7 +274,7 @@ class GC_AdminLogsComponent : SCR_ScriptedWidgetComponent
 		m_wRoot.FindAnyWidget("LogEmpty").SetVisible(rows.IsEmpty());
 		Widget root = m_wRoot.FindAnyWidget("LogRows");
 		array<string> fields = {"Cell1", "Cell2", "Cell3", "Cell4"};
-		for (int i; i < rows.Count(); i += 5)
+		for (int i; i < rows.Count(); i += ROW_FIELDS)
 		{
 			Widget row = GetGame().GetWorkspace().CreateWidgets("{A81F9D3047B6E2C5}UI/layouts/Admin/Lobby_AdminLogRow.layout", root);
 			SCR_ButtonBaseComponent button = SCR_ButtonBaseComponent.Cast(row.FindHandler(SCR_ButtonBaseComponent));
@@ -274,6 +282,8 @@ class GC_AdminLogsComponent : SCR_ScriptedWidgetComponent
 			m_mTableRows.Set(button, i);
 			for (int field; field < fields.Count(); field++)
 				TextWidget.Cast(row.FindAnyWidget(fields[field])).SetText(rows[i + field + 1]);
+			if (!rows[i + 5].IsEmpty())
+				TextWidget.Cast(row.FindAnyWidget("Cell4")).SetText(rows[i + 5]);
 			if (rows[i + 2] == "teamKill")
 			{
 				TextWidget eventLabel = TextWidget.Cast(row.FindAnyWidget("Cell2"));

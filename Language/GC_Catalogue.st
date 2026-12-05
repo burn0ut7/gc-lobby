@@ -269,5 +269,7 @@ StringTable {
   CustomStringTableItem "{7E161126B2000003}" { Id "GC-Loadout_CreateChild" Target_en_us "Create child" }
   CustomStringTableItem "{7E161126B2000004}" { Id "GC-Loadout_RemoveVariant" Target_en_us "Remove variant" }
   CustomStringTableItem "{7E161126B3000001}" { Id "GC-Loadout_Search" Target_en_us "Search loadouts" }
+  CustomStringTableItem "{7E161126B3000002}" { Id "GC-Audit_Actions" Target_en_us "Admin actions" }
+  CustomStringTableItem "{7E161126B3000003}" { Id "GC-Audit_Full" Target_en_us "Full admin audit" }
  }
 }

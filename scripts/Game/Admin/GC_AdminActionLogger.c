@@ -29,6 +29,8 @@ class GC_AdminActionLogger
 			if (!entry.m_sTarget.IsEmpty())
 				entry.m_sTargetKind = "player";
 			entry.m_sDetail = Clean(action) + " | " + Clean(target) + " | " + Clean(outcome);
+			if (type == "admin" && playerId > 0)
+				entry.m_sAdminSummary = GC_AdminAuditPresentation.Summary(action, target, outcome);
 			// Match the historical event contract even when another action supplies a long context.
 			if (entry.m_sDetail.Length() > 4096)
 				entry.m_sDetail = entry.m_sDetail.Substring(0, 4000) + " [truncated]";

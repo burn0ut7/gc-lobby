@@ -22,6 +22,7 @@ class GC_SessionEvent
 	string m_sProjectile;
 	string m_sMagazine;
 	string m_sDetail;
+	string m_sAdminSummary;
 	float m_fDamage;
 	int m_iDamageType = -1;
 	int m_iRelation;
@@ -57,6 +58,12 @@ class GC_SessionEvent
 		context.WriteValue("projectile", m_sProjectile);
 		context.WriteValue("magazine", m_sMagazine);
 		context.WriteValue("detail", m_sDetail);
+		if (m_sType == "admin")
+		{
+			context.WriteValue("adminVisible", !m_sAdminSummary.IsEmpty());
+			if (!m_sAdminSummary.IsEmpty())
+				context.WriteValue("adminSummary", m_sAdminSummary);
+		}
 		context.WriteValue("reportedDamage", m_fDamage);
 		context.WriteValue("damageType", m_iDamageType);
 		context.WriteValue("relation", m_iRelation);

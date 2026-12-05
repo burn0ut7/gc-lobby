@@ -14,6 +14,20 @@ keys and the `LOBBY2` compatibility define retain their existing contracts.
 
 ## Admin Tools layout
 
+The log opens on **Admin actions**. Choose **Full admin audit** in the event
+filter to review every recent admin record, including requests, denials, and
+read-only activity. Selecting a row shows the original detail. The server
+archive retains the full event stream.
+
+New `type: "admin"` session events carry a boolean `adminVisible`. Visible
+events also carry an `adminSummary` label. The existing `detail` stays in
+`action | context | outcome` format. Earlier batches may omit both fields.
+For those batches, use the action, context and outcome rules in
+[GC_AdminAuditPresentation.c](scripts/Game/Admin/GC_AdminAuditPresentation.c).
+The manual mission launch response used to record only
+`website-response-received`. New events record `website-launch-accepted`
+after the website returns a matching accepted request ID.
+
 All pages in the Admin Tools menu share the title, Close button and divider in
 `UI/layouts/Admin/Lobby_AdminTools.layout`. Use these normalized frame anchors
 when adding a page or positioning controls at runtime.

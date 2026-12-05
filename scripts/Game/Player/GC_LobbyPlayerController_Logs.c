@@ -77,7 +77,7 @@ modded class GC_LobbyPlayerController
 		array<string> rows;
 		int next;
 		string status;
-		logs.ReadPage(GetPlayerId(), query, type, before, rows, next, status);
+		logs.ReadPage(GetPlayerId(), query, type, before, rows, next, status, true);
 		if (SCR_Global.IsAdmin(GetPlayerId()))
 			Rpc(RpcDo_SessionLog, requestId, rows, next, status);
 	}

@@ -21,15 +21,15 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	ref ScriptInvoker m_OnSpectatorCombat = new ScriptInvoker();
 	protected int m_iRevision;
 	protected int m_iDropped;
-	protected int m_iRingCursor;
 	protected int m_iPendingCount;
 	protected string m_sPendingPayload;
 	protected bool m_bWriteFailure;
 	protected bool m_bClosed;
 	protected bool m_bPendingClosed;
-	protected ref array<ref GC_SessionEvent> m_aRecent = {};
+	protected ref GC_SessionEventRing m_RecentEvents = new GC_SessionEventRing(4096);
+	protected ref GC_SessionEventRing m_RecentAdmin = new GC_SessionEventRing(4096);
+	protected ref GC_SessionEventRing m_RecentAdminActions = new GC_SessionEventRing(4096);
 	protected ref array<ref GC_SessionEvent> m_aQueued = {};
-	static const int MAX_RECENT = 4096;
 	static const int MAX_QUEUED = 8192;
 	static const int BATCH_SIZE = 256;
 	static const string OUTBOX = "$profile:Lobby2SessionLogs";
@@ -282,12 +282,12 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 				GetGame().GetCallqueue().CallLater(PublishSpectatorCombat, 1000);
 			}
 		}
-		if (m_aRecent.Count() < MAX_RECENT)
-			m_aRecent.Insert(entry);
-		else
+		m_RecentEvents.Insert(entry);
+		if (entry.m_sType == "admin")
 		{
-			m_aRecent[m_iRingCursor] = entry;
-			m_iRingCursor = (m_iRingCursor + 1) % MAX_RECENT;
+			m_RecentAdmin.Insert(entry);
+			if (!entry.m_sAdminSummary.IsEmpty())
+				m_RecentAdminActions.Insert(entry);
 		}
 		if (m_aQueued.Count() < MAX_QUEUED)
 			m_aQueued.Insert(entry);
@@ -521,7 +521,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Server-filtered bounded page. Cursor excludes that sequence and all newer records.
-	void ReadPage(int requester, string query, string type, int before, out array<string> rows, out int next, out string status)
+	void ReadPage(int requester, string query, string type, int before, out array<string> rows, out int next, out string status, bool includePreview = false)
 	{
 		rows = {};
 		next = 0;
@@ -541,25 +541,28 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		array<string> identities = {};
 		GC_LobbyManager.GetManager().GetAdminLogSearchIdentities(query, identities);
 		bool searchType = type.StartsWith("~");
+		bool focused = type == GC_AdminAuditPresentation.FOCUSED_FILTER;
 		string eventQuery;
 		if (searchType)
 		{
 			eventQuery = type.Substring(1, type.Length() - 1);
 			eventQuery.ToLower();
 		}
-		int count = m_aRecent.Count();
-		int start = count - 1;
-		if (count == MAX_RECENT)
-			start = (m_iRingCursor + count - 1) % count;
+		GC_SessionEventRing events = m_RecentEvents;
+		if (focused)
+			events = m_RecentAdminActions;
+		else if (type == "admin")
+			events = m_RecentAdmin;
+		int count = events.Count();
 		int matched;
 		bool hasMore;
 		for (int offset; offset < count; offset++)
 		{
-			GC_SessionEvent entry = m_aRecent[(start - offset + count) % count];
+			GC_SessionEvent entry = events.GetNewest(offset);
 			if (before > 0 && entry.m_iSequence >= before)
 				continue;
 			bool death = entry.m_sType == "kill" || entry.m_sType == "aiKill" || entry.m_sType == "teamKill" || entry.m_sType == "death";
-			if (!searchType && !type.IsEmpty() && entry.m_sType != type && !(type == "death" && death))
+			if (!focused && !searchType && !type.IsEmpty() && entry.m_sType != type && !(type == "death" && death))
 				continue;
 			if (searchType)
 			{
@@ -595,7 +598,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			else if (eventName == "slot")
 				eventName = "Slotting";
 			string search = FormatEventTime(entry.m_fSeconds) + " " + eventName + " " + entry.m_sType
-				+ " " + entry.m_sActor + " " + entry.m_sActorName + " " + entry.m_sTarget + " " + entry.m_sTargetName + " " + detail;
+				+ " " + entry.m_sActor + " " + entry.m_sActorName + " " + entry.m_sTarget + " " + entry.m_sTargetName + " " + detail + " " + entry.m_sAdminSummary;
 			search.ToLower();
 			if (!query.IsEmpty() && !search.Contains(query)
 				&& !identities.Contains(entry.m_sActor) && !identities.Contains(entry.m_sTarget))
@@ -613,6 +616,13 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 				people += " > " + entry.m_sTargetName;
 			rows.Insert(people);
 			rows.Insert(detail);
+			if (includePreview)
+			{
+				string summary = "";
+				if (focused)
+					summary = entry.m_sAdminSummary;
+				rows.Insert(summary);
+			}
 			next = entry.m_iSequence;
 			matched++;
 		}
@@ -620,7 +630,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			next = 0;
 		if (matched == 0)
 			status = "No matching events.";
-		if (m_iSequence > MAX_RECENT)
+		if (events.WasTruncated())
 			status += " Earlier events are in the server archive.";
 		if (m_iDropped > 0 || m_bWriteFailure)
 			status += " Server log storage is incomplete or delayed.";

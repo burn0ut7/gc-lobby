@@ -9,6 +9,8 @@ class GC_AdminMissionRequest
 	protected int m_iRequest;
 	protected string m_sAction;
 	protected string m_sMission;
+	protected string m_sLaunchId;
+	protected string m_sLastAuditedLaunchId;
 	protected string m_sIdentity;
 	protected int m_iPlayer;
 
@@ -37,6 +39,7 @@ class GC_AdminMissionRequest
 		m_iRequest = requestId;
 		m_sAction = action;
 		m_sMission = mission;
+		m_sLaunchId = launchId;
 		if (!HasAccess())
 		{
 			Fail("Rejected: administrator access required.");
@@ -147,6 +150,27 @@ class GC_AdminMissionRequest
 			m_Controller.GC_SendMissionPart(m_iRequest, chunk, "", false);
 		m_bBusy = false;
 		GC_AdminActionLogger.Log(m_iPlayer, "mission-" + m_sAction, m_sMission, "website-response-received");
+		if (m_sAction == "launch")
+			AuditAcceptedLaunch(chunks);
 		m_Controller.GC_SendMissionPart(m_iRequest, "", "", true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AuditAcceptedLaunch(array<string> chunks)
+	{
+		if (chunks.Count() != 1)
+			return;
+		JsonLoadContext reply = new JsonLoadContext(false);
+		string state, requestId;
+		if (!reply.LoadFromString(chunks[0]) || !reply.ReadValue("requestId", requestId)
+			|| !reply.ReadValue("status", state))
+			return;
+		string expected = m_sLaunchId;
+		expected.ToLower();
+		if (requestId != expected || requestId == m_sLastAuditedLaunchId
+			|| (state != "queued" && state != "running" && state != "completed"))
+			return;
+		m_sLastAuditedLaunchId = requestId;
+		GC_AdminActionLogger.Log(m_iPlayer, "mission-launch", m_sMission + " request=" + requestId, "website-launch-accepted");
 	}
 }
