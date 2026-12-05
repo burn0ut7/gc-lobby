@@ -1,0 +1,8 @@
+GameProject {
+ ID "GCPlaybackMapExportTools"
+ GUID "A1C9F03D7726011E"
+ TITLE "GC Playback Map Export Tools"
+ Dependencies {
+  "6A115D5DFF7ED870"
+ }
+}
