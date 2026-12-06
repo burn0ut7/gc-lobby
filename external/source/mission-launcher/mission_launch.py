@@ -20,7 +20,39 @@ TEXT = {".conf", ".ent", ".layer", ".et", ".emat", ".gamemat", ".layout",
 RESOURCE_EXTENSIONS = TEXT | {".xob", ".edds", ".wav", ".ogg", ".png", ".tga", ".smap", ".nmn", ".terr", ".anm"}
 # No binary extension is assumed to contain no references.
 REFERENCE = re.compile(r"\{([0-9A-Fa-f]{16})\}([^\s\"{}]+\.[A-Za-z0-9_]+)")
+STOCK = {"5614BBCCBB55ED1C", "58D0FB3206B6F859", "6566A2D70498DA6B"}
+NATIVE = {".conf", ".ent", ".et", ".layer", ".emat", ".gamemat", ".layout"}
+QUALIFIED = re.compile(r"^\{([A-Fa-f0-9]{16})\}([^{}\r\n]+\.[\w]+)$")
 TOKEN = re.compile(r'\s+|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|[{}]|[^\s{}"]+', re.S)
+
+
+def native_field_span(text, name, declaration=False):
+    """Find a named object's braces without treating quoted GUIDs as braces."""
+    # The caller supplies a single native container (including its outer braces).
+    depth = 0
+    found = None
+    pending = False
+    opening = None
+    for token in TOKEN.finditer(text):
+        value = token[0]
+        if value == "{":
+            if pending and depth == 1:
+                opening = start if declaration else token.start()
+                pending = False
+            depth += 1
+        elif value == "}":
+            depth -= 1
+            if depth == 1 and opening is not None:
+                found = opening, token.end()
+                opening = None
+        elif depth == 1 and value == name:
+            if pending or found:
+                raise ValueError(f"Duplicate {name}")
+            pending = True
+            start = token.start()
+    if depth or pending:
+        raise ValueError(f"Malformed native container for {name}")
+    return found
 
 
 def digest(path):

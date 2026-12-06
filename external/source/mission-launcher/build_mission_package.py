@@ -1,7 +1,6 @@
 """Build an isolated, reviewable mission addon from saved world references."""
 
 import argparse
-import io
 import json
 import re
 import shutil
@@ -12,44 +11,14 @@ from collections import deque
 from functools import cache
 from pathlib import Path
 
-from mission_launch import TEXT, TOKEN, block, field, guid, root, tokens, unquote
+from mission_factions import (FactionSelection, faction_config_text, faction_resources, native_closure,
+                             packed_entries, packed_faction_text, shared_factions, unit_slots)
+from mission_launch import NATIVE, QUALIFIED, STOCK, TEXT, TOKEN, block, field, guid, native_field_span, root, tokens, unquote
 
-STOCK = {"5614BBCCBB55ED1C", "58D0FB3206B6F859", "6566A2D70498DA6B"}
 # RadioShortage overrides other addons' resources with identical identities
 # while its project declares only the base game. Authored requirements still
 # select the override. Shared references resolve to their original providers.
 OPTIONAL_OVERRIDES = {"5F0415B04485E3FB"}
-NATIVE = {".conf", ".ent", ".et", ".layer", ".emat", ".gamemat", ".layout"}
-QUALIFIED = re.compile(r"^\{([A-Fa-f0-9]{16})\}([^{}\r\n]+\.[\w]+)$")
-
-
-def native_field_span(text, name, declaration=False):
-    """Find a named object's braces without treating quoted GUIDs as braces."""
-    # The caller supplies a single native container (including its outer braces).
-    depth = 0
-    found = None
-    pending = False
-    opening = None
-    for token in TOKEN.finditer(text):
-        value = token[0]
-        if value == "{":
-            if pending and depth == 1:
-                opening = start if declaration else token.start()
-                pending = False
-            depth += 1
-        elif value == "}":
-            depth -= 1
-            if depth == 1 and opening is not None:
-                found = opening, token.end()
-                opening = None
-        elif depth == 1 and value == name:
-            if pending or found:
-                raise ValueError(f"Duplicate {name}")
-            pending = True
-            start = token.start()
-    if depth or pending:
-        raise ValueError(f"Malformed native container for {name}")
-    return found
 
 
 def child_field_span(text, parent, child):
@@ -171,41 +140,7 @@ class Index:
 
 
 def packed_parent(archive, database, key, path, terrain_path):
-    if archive.read(4) != b"FORM":
-        return False
-    archive.seek(8)
-    if archive.read(4) != b"PAC1":
-        return False
-    data_start, data_end = 0, 0
-    while chunk := archive.read(8):
-        tag, size = struct.unpack(">4sI", chunk)
-        start = archive.tell()
-        if tag == b"DATA":
-            data_start, data_end = start, start + size
-        if tag == b"FILE":
-            break
-        archive.seek(start + size)
-    if not chunk or not data_start or size > 64 * 1024 * 1024:
-        return False
-    index = io.BytesIO(archive.read(size))
-    entries = {}
-
-    def read_entry(parent, depth):
-        kind, name_length = struct.unpack("BB", index.read(2))
-        name = index.read(name_length).decode()
-        name = f"{parent}/{name}" if parent else name
-        if kind == 0 and depth < 128:
-            count, = struct.unpack("<I", index.read(4))
-            for _ in range(count):
-                read_entry(name, depth + 1)
-        elif kind == 1:
-            offset, stored, length, _, _, encoding, _, _ = struct.unpack("<IIIIHBBI", index.read(24))
-            if name.casefold().endswith((".ent", ".terr")):
-                entries[name.casefold()] = offset, stored, length, encoding
-        else:
-            raise ValueError("Unknown PAC1 entry")
-
-    read_entry("", 0)
+    entries, data_start, data_end = packed_entries(archive, lambda name: name.endswith((".ent", ".terr")))
     placeholder = entries.get(path.casefold())
     terrain = entries.get(terrain_path.casefold())
     if (not placeholder or placeholder[1:3] != (0, 0)
@@ -232,7 +167,7 @@ def packed_parent(archive, database, key, path, terrain_path):
     return False
 
 
-def load_catalogue(sources, stock, workshop, package_id=None, package_name=None, runtime=True):
+def load_catalogue(sources, stock, workshop, package_id=None, package_name=None, runtime=True, faction_inputs=None):
     project_ids = {p: read_project(p)[0] for p in sources}
     source_ids = set(project_ids.values())
     release_names = {read_project(p)[1].casefold().removesuffix("dev") for p in sources}
@@ -266,10 +201,16 @@ def load_catalogue(sources, stock, workshop, package_id=None, package_name=None,
         raise ValueError(
             "Refresh authored resource databases to RDBC v7 before staging"
         )
-    return project_ids, packages, indices
+    factions = ({}, {}, {})
+    if runtime:
+        dependencies = {key: deps for key, (_, deps, _) in packages.items()}
+        dependencies.update({key: read_project(folder)[2] for folder, key in project_ids.items()})
+        factions = shared_factions(indices, packages, project_ids, dependencies,
+                                   faction_inputs if faction_inputs is not None else set())
+    return project_ids, packages, indices, factions
 
 
-def build(args, out, *, catalogue=None, track=None):
+def build(args, out, *, catalogue=None, track=None, faction_notes=None):
     mission = args.mission.resolve(strict=True)
     owner = next((p for p in mission.parents if list(p.glob("*.gproj"))), None)
     if owner is None:
@@ -279,7 +220,7 @@ def build(args, out, *, catalogue=None, track=None):
     sources = list(dict.fromkeys(sources))
     if catalogue is None:
         catalogue = load_catalogue(sources, args.stock, args.workshop, args.id, args.name, out is None)
-    project_ids, packages, indices = catalogue
+    project_ids, packages, indices, factions = catalogue
     source_ids = set(project_ids.values())
 
     @cache
@@ -321,6 +262,13 @@ def build(args, out, *, catalogue=None, track=None):
                     )
                 records[rel] = record
 
+    dependencies = {key: deps for key, (_, deps, _) in packages.items()}
+    dependencies.update({key: read_project(folder)[2] for folder, key in project_ids.items()})
+
+    @cache
+    def mounted(key):
+        return native_closure(key, dependencies)
+
     def require(key, reason):
         closure(key)
         reasons.setdefault(key, set()).add(reason)
@@ -342,7 +290,7 @@ def build(args, out, *, catalogue=None, track=None):
         raise ValueError("Header and resource path disagree")
     if not indices[sources[0]].owns(header_id, header_path):
         raise ValueError(f"Refresh the scenario resource database for {header_path}")
-    queue = deque([(header_id, header_path, "mission header", False)])
+    queue = deque([(header_id, header_path, "mission header", "asset")])
     for key in args.require:
         require(key, "author requirement")
     header = mission.read_text(encoding="utf-8-sig")
@@ -361,11 +309,19 @@ def build(args, out, *, catalogue=None, track=None):
     declared = read_project(owner)[2] if out is None else set()
     used_types = set()
     visited = set()
-    while queue:
-        key, path, origin, world_parent = queue.popleft()
-        if (key, path, world_parent) in visited:
+    selection = FactionSelection(factions, header_path)
+    slot_prefabs = set()
+    while queue or selection.pending:
+        if not queue:
+            active = STOCK.union(*(mounted(addon) for addon in reasons))
+            if not selection.expand(active, require, queue):
+                break
+            if not queue:
+                continue
+        key, path, origin, mode = queue.popleft()
+        if (key, path, mode) in visited:
             continue
-        visited.add((key, path, world_parent))
+        visited.add((key, path, mode))
         if out is None:
             paths = {name for index in indices.values() for name in index.paths(key)}
             paths.update(name for _, _, index in packages.values() for name in index.paths(key))
@@ -408,7 +364,7 @@ def build(args, out, *, catalogue=None, track=None):
                 if asset.is_file():
                     sources_here.append(project)
         providers = [k for k, (_, _, db) in packages.items() if db.owns(key, path)]
-        if out is None and world_parent and not (providers or sources_here or paths):
+        if out is None and mode == "terrain-parent" and not (providers or sources_here or paths):
             providers = [k for k, (_, _, db) in packages.items() if db.owns_packed_parent(key, path)]
         if out is None and (sources_here or set(providers) - OPTIONAL_OVERRIDES):
             providers = [k for k in providers if k not in OPTIONAL_OVERRIDES]
@@ -418,6 +374,44 @@ def build(args, out, *, catalogue=None, track=None):
         # Rally can override a resource already supplied by the base game.
         if out is None and "58D0FB3206B6F859" in stock:
             stock = ["58D0FB3206B6F859"]
+        if mode in {"faction", "roster"} and providers:
+            active = STOCK.union(*(mounted(addon) for addon in reasons))
+            sources_here = [source for source in sources_here if project_ids[source] in active]
+        if mode == "faction":
+            # Include selected shared-library overlays even when stock owns the GUID.
+            # Walk the original packed definition as well as its authored changes.
+            original = stock or [addon for addon in providers if addon not in OPTIONAL_OVERRIDES and
+                                 all(other == addon or addon in closure(other) for other in providers)]
+            if len(original) > 1 or len(sources_here) > 1:
+                raise ValueError(f"Ambiguous faction resource {path} from {origin}")
+            definitions = [(source, project_ids[source], True) for source in sources_here]
+            selected = set(providers) & active if providers else set()
+            if not original and not sources_here and len(selected) > 1:
+                raise ValueError(f"Ambiguous faction providers for {path} from {origin}: {sorted(selected)}")
+            if original and (not sources_here or original[0] in selected):
+                selected.add(original[0])
+            for addon in sorted(selected):
+                definitions.append((packages[addon][2].archive.parent, addon, False))
+            if not definitions:
+                raise ValueError(f"Unresolved faction resource {{{key}}}{path} from {origin}")
+            for folder, addon, loose in definitions:
+                require(addon, f"{origin} -> {path}")
+                text = faction_config_text(folder, path, loose)
+                # World-local manager registrations can point at a packed
+                # definition whose key is absent from its inline instance.
+                if key in selection.local_configs:
+                    values = tokens(text)
+                    opening = values.index("{")
+                    local_key = field(block(values, opening)[0], "FactionKey")
+                    if local_key:
+                        selection.local_keys.add(local_key)
+                    elif ":" in values[:opening]:
+                        parent = QUALIFIED.fullmatch(unquote(values[values.index(":") + 1]))
+                        if parent:
+                            selection.local_configs.add(parent[1].upper())
+                for child, hint in faction_resources(text, path):
+                    queue.append((child, hint, path, "faction" if hint.lower().endswith(".conf") else "asset"))
+            continue
         if stock or not sources_here:
             candidates = stock or [
                 k
@@ -435,6 +429,28 @@ def build(args, out, *, catalogue=None, track=None):
                     f"Unresolved/ambiguous owner of {{{key}}}{path} from {origin}: {candidates}"
                 )
             require(candidates[0], f"{origin} -> {path}")
+            # Packed rosters can inherit affiliation through several character
+            # or group parents, including prefabs outside conventional folders.
+            parts = "/" + path.casefold()
+            if (out is None and parts.endswith(".et") and
+                    (mode == "roster" or key in slot_prefabs or "/prefabs/groups/" in parts or
+                     "/characters/factions/" in parts)):
+                packed = packages[candidates[0]][2].archive.parent
+                values = tokens(packed_faction_text(packed, path))
+                selection.record(values, path)
+                slot_prefabs.update(unit_slots(values))
+                declaration = values[:values.index("{")]
+                if ":" in declaration:
+                    parent = QUALIFIED.fullmatch(unquote(declaration[declaration.index(":") + 1]))
+                    if not parent:
+                        raise ValueError(f"Unresolved roster parent in {path}")
+                    queue.append((parent[1].upper(), parent[2], path, "roster"))
+                # Slot templates embedded in a packed group can themselves
+                # select a different faction from that group.
+                for token in values:
+                    ref = QUALIFIED.fullmatch(unquote(token)) if token.startswith('"') else None
+                    if ref and ref[1].upper() in slot_prefabs:
+                        queue.append((ref[1].upper(), ref[2], path, "roster"))
             if len(providers) + len(sources_here) > 1:
                 overrides[path] = [
                     packages[k][0] for k in providers if k != candidates[0]
@@ -490,6 +506,9 @@ def build(args, out, *, catalogue=None, track=None):
                 if span:
                     text = text[: span[0]] + "{}" + text[span[1] :]
             serialized = tokens(text)
+            if out is None:
+                selection.record(serialized, rel)
+                slot_prefabs.update(unit_slots(serialized))
             for index, token in enumerate(serialized):
                 if model and (not index or serialized[index - 1] != "AssignedMaterial"):
                     continue
@@ -513,7 +532,13 @@ def build(args, out, *, catalogue=None, track=None):
                         raise ValueError(f"Unsafe resource path {hint}")
                     world_parent = (file.suffix.lower() == ".ent" and hint.lower().endswith(".ent")
                                     and index == 3 and serialized[:3] == ["SubScene", "{", "Parent"])
-                    queue.append((match[1].upper(), hint, rel, world_parent))
+                    if out is None and match[1].upper() in selection.local_configs:
+                        queue.append((match[1].upper(), hint, rel, "faction"))
+                    child_mode = "terrain-parent" if world_parent else "asset"
+                    if out is None and (match[1].upper() in slot_prefabs or (
+                            mode == "roster" and index < serialized.index("{") and hint.lower().endswith(".et"))):
+                        child_mode = "roster"
+                    queue.append((match[1].upper(), hint, rel, child_mode))
                 elif (out is None and file.suffix.lower() == ".layer"
                       and index and serialized[index - 1] in {"{", "}"}
                       and index + 1 < len(serialized) and serialized[index + 1] == "{"
@@ -526,6 +551,7 @@ def build(args, out, *, catalogue=None, track=None):
                     raise ValueError(
                         f"Unresolved resource expression in {rel}: {value}"
                     )
+    selection.check(faction_notes)
     # Assets which reference project-owned script classes require a separate packaging decision.
     for source in sources:
         for script in source.glob("[sS]cripts/**/*.c"):

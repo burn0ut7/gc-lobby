@@ -23,11 +23,13 @@ def signature(path, layers=False):
     return digest(path.read_bytes()) if path.is_file() else "missing"
 
 
-def environment(sources, stock, workshop):
+def environment(sources, stock, workshop, faction_inputs):
     # Changes in project identity, resource ownership, or class declarations
     # can change a previously ambiguous or missing provider for any mission.
     files = set(Path(__file__).with_name(name) for name in
-                ("bulk_mission_metadata.py", "build_mission_package.py", "mission_launch.py"))
+                ("bulk_mission_metadata.py", "build_mission_package.py", "mission_factions.py", "mission_launch.py"))
+    files.update(faction_inputs)
+    archives = []
     folders = list(sources)
     for root in (stock, workshop):
         folders.extend(p for p in root.iterdir() if (p / "resourceDatabase.rdb").is_file())
@@ -36,9 +38,12 @@ def environment(sources, stock, workshop):
         files.update(folder.glob("*.gproj_*_manifest.json"))
         files.add(folder / "resourceDatabase.rdb")
         files.add(folder / "ServerData.json")
+        for archive in sorted(folder.glob("*.pak")):
+            stat = archive.stat()
+            archives.append((str(archive), stat.st_size, stat.st_mtime_ns))
     for source in sources:
         files.update(source.glob("[sS]cripts/**/*.c"))
-    return digest(json.dumps([(str(p), signature(p)) for p in sorted(files)]).encode())
+    return digest(json.dumps([sorted(archives), [(str(p), signature(p)) for p in sorted(files)]]).encode())
 
 
 def write_json(path, data):
@@ -80,7 +85,9 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
     directory = directory / digest(identity.encode())[:20]
     statefile = directory / "cache.json"
     reportfile = directory / "report.json"
-    revision = environment(sources, stock, workshop)
+    faction_inputs = set()
+    catalogue = load_catalogue(sources, stock, workshop, faction_inputs=faction_inputs)
+    revision = environment(sources, stock, workshop, faction_inputs)
     state = json.loads(statefile.read_text(encoding="utf-8")) if statefile.exists() else {}
     rows = state.get("missions", {}) if state.get("environment") == revision else {}
     header_dir = repo / "Missions"
@@ -92,7 +99,6 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
         raise ValueError(f"Unknown mission paths: {sorted(set(selected) - named.keys())}")
     rows = {name: value for name, value in rows.items() if name in named}
     current = cache(signature)
-    catalogue = None
     dependencies = None
     results = {}
     coverage = {}
@@ -105,9 +111,8 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
                 and all(current(Path(p), layers) == sha for p, layers, sha in row["inputs"])):
             reused += 1
         else:
-            if catalogue is None:
-                catalogue = load_catalogue(sources, stock, workshop)
-                source_ids, packages, _ = catalogue
+            if dependencies is None:
+                source_ids, packages, _, _ = catalogue
                 dependencies = {key: row[1] for key, row in packages.items()}
                 dependencies.update({key: read_project(path)[2] for path, key in source_ids.items()})
             scanned += 1
@@ -132,8 +137,11 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
                     result = {"broken": True}
                 else:
                     try:
-                        references = build(options, None, catalogue=catalogue, track=track)
+                        notes = {}
+                        references = build(options, None, catalogue=catalogue, track=track, faction_notes=notes)
                         result = {"roots": sorted(references), "dependencyEvidence": dependency_evidence(references, dependencies)}
+                        if notes:
+                            result["unmatchedFactionKeys"] = notes
                         roots = references
                     except (ValueError, FileNotFoundError) as error:
                         result = {"unresolved": str(error)}
