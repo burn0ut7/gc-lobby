@@ -11,7 +11,7 @@ from collections import deque
 from functools import cache
 from pathlib import Path
 
-from mission_factions import (FactionSelection, faction_config_text, faction_resources, native_closure,
+from mission_factions import (FactionSelection, MissionRoster, faction_config_text, faction_resources, native_closure,
                              packed_entries, packed_faction_text, shared_factions, unit_slots)
 from mission_launch import NATIVE, QUALIFIED, STOCK, TEXT, TOKEN, block, field, guid, native_field_span, root, tokens, unquote
 
@@ -201,7 +201,7 @@ def load_catalogue(sources, stock, workshop, package_id=None, package_name=None,
         raise ValueError(
             "Refresh authored resource databases to RDBC v7 before staging"
         )
-    factions = ({}, {}, {})
+    factions = ({}, {}, {}, None)
     if runtime:
         dependencies = {key: deps for key, (_, deps, _) in packages.items()}
         dependencies.update({key: read_project(folder)[2] for folder, key in project_ids.items()})
@@ -309,10 +309,14 @@ def build(args, out, *, catalogue=None, track=None, faction_notes=None):
     declared = read_project(owner)[2] if out is None else set()
     used_types = set()
     visited = set()
-    selection = FactionSelection(factions, header_path)
+    selection = FactionSelection(factions)
     slot_prefabs = set()
-    while queue or selection.pending:
+    roster = MissionRoster()
+    while True:
         if not queue:
+            if out is not None:
+                break
+            roster.select(selection)
             active = STOCK.union(*(mounted(addon) for addon in reasons))
             if not selection.expand(active, require, queue):
                 break
@@ -397,18 +401,6 @@ def build(args, out, *, catalogue=None, track=None, faction_notes=None):
             for folder, addon, loose in definitions:
                 require(addon, f"{origin} -> {path}")
                 text = faction_config_text(folder, path, loose)
-                # World-local manager registrations can point at a packed
-                # definition whose key is absent from its inline instance.
-                if key in selection.local_configs:
-                    values = tokens(text)
-                    opening = values.index("{")
-                    local_key = field(block(values, opening)[0], "FactionKey")
-                    if local_key:
-                        selection.local_keys.add(local_key)
-                    elif ":" in values[:opening]:
-                        parent = QUALIFIED.fullmatch(unquote(values[values.index(":") + 1]))
-                        if parent:
-                            selection.local_configs.add(parent[1].upper())
                 for child, hint in faction_resources(text, path):
                     queue.append((child, hint, path, "faction" if hint.lower().endswith(".conf") else "asset"))
             continue
@@ -438,6 +430,7 @@ def build(args, out, *, catalogue=None, track=None, faction_notes=None):
                 packed = packages[candidates[0]][2].archive.parent
                 values = tokens(packed_faction_text(packed, path))
                 selection.record(values, path)
+                slot_prefabs.update(roster.inspect(values, path, key))
                 slot_prefabs.update(unit_slots(values))
                 declaration = values[:values.index("{")]
                 if ":" in declaration:
@@ -507,7 +500,9 @@ def build(args, out, *, catalogue=None, track=None, faction_notes=None):
                     text = text[: span[0]] + "{}" + text[span[1] :]
             serialized = tokens(text)
             if out is None:
+                serialized = selection.declarations(serialized, project_ids[source], track)
                 selection.record(serialized, rel)
+                slot_prefabs.update(roster.inspect(serialized, rel, key))
                 slot_prefabs.update(unit_slots(serialized))
             for index, token in enumerate(serialized):
                 if model and (not index or serialized[index - 1] != "AssignedMaterial"):
@@ -532,8 +527,6 @@ def build(args, out, *, catalogue=None, track=None, faction_notes=None):
                         raise ValueError(f"Unsafe resource path {hint}")
                     world_parent = (file.suffix.lower() == ".ent" and hint.lower().endswith(".ent")
                                     and index == 3 and serialized[:3] == ["SubScene", "{", "Parent"])
-                    if out is None and match[1].upper() in selection.local_configs:
-                        queue.append((match[1].upper(), hint, rel, "faction"))
                     child_mode = "terrain-parent" if world_parent else "asset"
                     if out is None and (match[1].upper() in slot_prefabs or (
                             mode == "roster" and index < serialized.index("{") and hint.lower().endswith(".et"))):

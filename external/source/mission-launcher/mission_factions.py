@@ -4,6 +4,7 @@ import io
 import struct
 import zlib
 from functools import cache
+from dataclasses import dataclass
 
 from mission_launch import RESOURCE_EXTENSIONS, QUALIFIED, STOCK, block, field, native_field_span, tokens, unquote
 
@@ -100,15 +101,34 @@ def faction_config_text(folder, path, loose):
     return packed_faction_text(folder, path)
 
 
-def faction_entries(values):
-    """Read each direct member of the manager's Factions array."""
-    entries = field(block(values, values.index("{"))[0], "Factions", True)
+def faction_entries(entries):
     i = 0
     while i < len(entries):
         opening = entries.index("{", i)
         declaration = entries[i:opening]
         settings, i = block(entries, opening)
         yield declaration, settings
+
+
+def add_entry(registry, slots, overlays, declaration, settings, owner, get_keys):
+    slot = declaration[1]
+    key = field(settings, "FactionKey")
+    ref = None
+    if ":" in declaration:
+        ref = QUALIFIED.fullmatch(unquote(declaration[declaration.index(":") + 1]))
+        if not ref:
+            raise ValueError(f"Invalid registration for faction slot {slot}")
+    keys = {key} if key else set()
+    if ref and not keys:
+        keys = get_keys(ref[1].upper())
+    refs = {unquote(v) for v in settings if v.startswith('"') and QUALIFIED.fullmatch(unquote(v))}
+    if ref:
+        refs.add(ref[0])
+    elif not key and refs:
+        overlays.setdefault(slot, {}).setdefault(owner, set()).update(refs)
+    for key in keys:
+        registry.setdefault(key, {}).setdefault(slot, {}).setdefault(owner, set()).update(refs)
+        slots.setdefault(slot, set()).add(key)
 
 
 def native_closure(key, dependencies):
@@ -135,7 +155,7 @@ def shared_factions(indices, packages, project_ids, dependencies, inputs):
             inputs.add(folder / name)
         return faction_config_text(folder, name, loose)
 
-    def config_keys(guid, owners, seen):
+    def config_keys(guid, owners, seen, track=None):
         if guid in seen:
             raise ValueError(f"Cyclic faction config inheritance at {guid}")
         keys = set()
@@ -146,7 +166,9 @@ def shared_factions(indices, packages, project_ids, dependencies, inputs):
         preferred = [row for row in providers if row[2] in owners]
         for folder, db, owner, loose in preferred or providers:
             for name in db.paths(guid):
-                values = tokens(read(folder, name, loose))
+                if loose and track:
+                    track(folder / name)
+                values = tokens(faction_config_text(folder, name, loose) if track else read(folder, name, loose))
                 opening = values.index("{")
                 key = field(block(values, opening)[0], "FactionKey")
                 if key:
@@ -157,7 +179,7 @@ def shared_factions(indices, packages, project_ids, dependencies, inputs):
                         parents.add(parent[1].upper())
         if not keys:
             for parent in parents:
-                keys.update(config_keys(parent, owners, seen | {guid}))
+                keys.update(config_keys(parent, owners, seen | {guid}, track))
         return keys
 
     for folder, db, owner, loose in databases:
@@ -165,27 +187,15 @@ def shared_factions(indices, packages, project_ids, dependencies, inputs):
             owners = set(project_ids.values()) | STOCK
             owners.update(native_closure(owner, dependencies))
             values = tokens(read(folder, manager, loose))
-            for declaration, settings in faction_entries(values):
-                key = field(settings, "FactionKey")
-                ref = None
-                if ":" in declaration:
-                    ref = QUALIFIED.fullmatch(unquote(declaration[declaration.index(":") + 1]))
-                    if not ref:
-                        raise ValueError(f"Invalid faction registration in {folder / manager}")
-                keys = {key} if key else set()
-                if ref and not keys:
-                    keys = config_keys(ref[1].upper(), owners, set())
-                refs = [unquote(v) for v in settings if v.startswith('"') and QUALIFIED.fullmatch(unquote(v))]
-                if ref:
-                    refs.append(ref[0])
-                elif not key and len(declaration) >= 2 and refs:
-                    overlays.setdefault(declaration[1], {}).setdefault(owner, set()).update(refs)
-                for key in keys:
-                    identity = declaration[1] if len(declaration) >= 2 else f"{manager}:{key}"
-                    registry.setdefault(key, {}).setdefault(identity, {}).setdefault(owner, set()).update(refs)
-                    if len(declaration) >= 2:
-                        slots.setdefault(declaration[1], set()).add(key)
-    return registry, slots, overlays
+            entries = field(block(values, values.index("{"))[0], "Factions", True)
+            for declaration, settings in faction_entries(entries):
+                add_entry(registry, slots, overlays, declaration, settings, owner,
+                          lambda guid: config_keys(guid, owners, set()))
+
+    def local_config_keys(guid, owner, track):
+        return config_keys(guid, set(project_ids.values()) | STOCK | native_closure(owner, dependencies), set(), track)
+
+    return registry, slots, overlays, local_config_keys
 
 
 FACTION_ARRAYS = {"m_aFactionKeys", "m_aVisibleFactionKeys", "m_factionKeys", "m_aJipFactions",
@@ -236,55 +246,216 @@ def unit_slots(values):
                     yield ref[1].upper()
 
 
+ACTORS = {"SCR_ChimeraCharacter", "ChimeraCharacter", "SCR_AIGroup", "AIGroup"}
+
+
+@dataclass(frozen=True)
+class RosterEntry:
+    kind: str
+    parent: str
+    faction: str
+    slots: tuple | None
+    append: bool
+    origin: str
+    variants: tuple
+    default_variant: bool | None
+
+
+def roster_entry(kind, parent, body, origin):
+    faction = field(body, "m_faction") if kind.endswith("Group") else ""
+    if not faction:
+        faction = next((key for key, prop in faction_usage(body)
+                        if prop in AFFILIATION_FIELDS and key), "")
+    slots = None
+    append = False
+    if "m_aUnitPrefabSlots" in body:
+        start = body.index("m_aUnitPrefabSlots")
+        append = body[start + 1] == "+"
+        slots = tuple(unit_slots(body[start:]))
+    variants = []
+    default = None
+    for i, token in enumerate(body):
+        if token == "m_bRandomizeDefaultVariant":
+            default = body[i + 1] != "0"
+        if token == "SCR_EditableEntityVariant":
+            row, _ = block(body, body.index("{", i))
+            ref = field(row, "m_sVariantPrefab")
+            target = None
+            if "m_sVariantPrefab" in row:
+                match = QUALIFIED.fullmatch(ref)
+                if ref and not match:
+                    raise ValueError(f"Unresolved roster variant {ref} in {origin}")
+                target = match[1].upper() if match else ""
+            enabled = row[row.index("m_bEnabled") + 1] != "0" if "m_bEnabled" in row else None
+            variants.append((body[i + 1], target, enabled))
+    return RosterEntry(kind, parent, faction, slots, append, origin, tuple(variants), default)
+
+
+class MissionRoster:
+    """Apply placed-instance and prefab overrides before selecting character identities."""
+
+    def __init__(self):
+        self.prefabs = {}
+        self.placements = set()
+        self.spawn_prefabs = {}
+
+    def inspect(self, values, path, resource_id):
+        referenced = set()
+        for i, kind in enumerate(values):
+            if kind in {"GC_SpawnCrewStation", "GC_SpawnCrewGroup", "GC_PrefabSpawn", "GC_AIGroupSpawn",
+                        "GC_StagingPlayableGroupSpawn", "GC_AreaSpawnEntry"}:
+                body, _ = block(values, values.index("{", i))
+                characters = field(body, "m_aCharacters", True)
+                prefab = field(body, "m_sPrefab")
+                refs = [unquote(v) for v in characters if v.startswith('"')]
+                if prefab:
+                    refs.append(prefab)
+                for name in refs:
+                    ref = QUALIFIED.fullmatch(name)
+                    if ref:
+                        key = ref[1].upper()
+                        referenced.add(key)
+                        self.spawn_prefabs[key] = path
+            if kind == "m_sVariantPrefab" and values[i + 1].startswith('"'):
+                ref = QUALIFIED.fullmatch(unquote(values[i + 1]))
+                if ref:
+                    referenced.add(ref[1].upper())
+            if kind not in ACTORS:
+                continue
+            opening = values.index("{", i)
+            declaration = values[i:opening]
+            parent = ""
+            if ":" in declaration:
+                ref = QUALIFIED.fullmatch(unquote(declaration[declaration.index(":") + 1]))
+                if not ref:
+                    raise ValueError(f"Unresolved roster prefab in {path}")
+                parent = ref[1].upper()
+                referenced.add(parent)
+            body, _ = block(values, opening)
+            if i == 0 and path.lower().endswith(".et"):
+                self.prefabs[resource_id] = roster_entry(kind, parent, body, path)
+            elif i > 0 and values[i - 1] == "$grp":
+                for _, instance in faction_entries(body):
+                    self.placements.add(roster_entry(kind, parent, instance, path))
+            else:
+                self.placements.add(roster_entry(kind, parent, body, path))
+        return referenced
+
+    def select(self, selection):
+        @cache
+        def effective(entry, seen):
+            faction, slots = entry.faction, entry.slots
+            variants = {}
+            default = entry.default_variant
+            if entry.parent:
+                if entry.parent in seen:
+                    raise ValueError(f"Cyclic roster inheritance in {entry.origin}")
+                parent = self.prefabs.get(entry.parent)
+                if parent:
+                    inherited, base_slots, base_variants, base_default = effective(parent, seen | {entry.parent})
+                    variants.update(base_variants)
+                    if default is None:
+                        default = base_default
+                    faction = faction or inherited
+                    if slots is None or entry.append:
+                        slots = base_slots + (slots or ())
+            for variant, target, enabled in entry.variants:
+                base_target, base_enabled = variants.get(variant, ("", True))
+                variants[variant] = (base_target if target is None else target,
+                                     base_enabled if enabled is None else enabled)
+            return faction, slots or (), variants, default is not False
+
+        def visit(entry, group_faction, seen, randomize=False):
+            faction, slots, variants, default = effective(entry, frozenset())
+            if entry.kind.endswith("Group"):
+                for key in slots:
+                    if key in seen:
+                        raise ValueError(f"Cyclic roster slots in {entry.origin}")
+                    member = self.prefabs.get(key)
+                    if not member:
+                        raise ValueError(f"Unresolved roster member {key} in {entry.origin}")
+                    visit(member, faction, seen | {key}, randomize=True)
+            else:
+                if randomize:
+                    targets = {target for target, enabled in variants.values() if target and enabled}
+                    for key in sorted(targets):
+                        member = self.prefabs.get(key)
+                        if not member:
+                            raise ValueError(f"Unresolved roster variant {key} in {entry.origin}")
+                        visit(member, group_faction, seen)
+                    if targets and not default:
+                        return
+                selection.character(faction or group_faction, entry.origin)
+
+        for key in sorted(self.spawn_prefabs):
+            entry = self.prefabs.get(key)
+            if entry:  # Generic spawn actions can also create vehicles and props.
+                visit(entry, "", {key})
+        for entry in sorted(self.placements, key=lambda e: (e.origin, e.parent, e.faction, e.slots or ())):
+            visit(entry, "", set())
+
+
 class FactionSelection:
-    def __init__(self, registry, header_path):
-        self.factions, self.slots, self.overlays = registry
-        self.header = header_path
+    def __init__(self, registry):
+        self.factions, self.slots, self.overlays, self.lookup = registry
+        self.local = {}
+        self.local_slots = {}
+        self.local_overlays = {}
+        self.aliases = {}
         self.pending = {}
         self.bindings = {}
-        self.local_keys = set()
-        self.local_configs = set()
         self.unmatched = {}
         self.selected = set()
 
+    def declarations(self, values, owner, track):
+        """Remove manager entries from the unconditional resource walk."""
+        filtered = []
+        i = 0
+        while i < len(values):
+            if values[i] == "Factions":
+                opening = i + 1 + (values[i + 1:i + 2] == ["+"])
+                if values[opening:opening + 1] == ["{"] and opening + 1 < len(values) and values[opening + 1].endswith("Faction"):
+                    entries, i = block(values, opening)
+                    for declaration, settings in faction_entries(entries):
+                        slot = declaration[1]
+                        alias = field(settings, "FactionKey")
+                        if alias and ":" not in declaration and slot in self.slots:
+                            # Renaming or restating an inherited entry retains its
+                            # supplying config and any local property overrides.
+                            self.aliases[alias] = slot
+                            refs = {unquote(v) for v in settings if v.startswith('"') and QUALIFIED.fullmatch(unquote(v))}
+                            self.local_overlays.setdefault(slot, {}).setdefault(owner, set()).update(refs)
+                        else:
+                            add_entry(self.local, self.local_slots, self.local_overlays, declaration, settings,
+                                      owner, lambda guid: self.lookup(guid, owner, track))
+                    continue
+            filtered.append(values[i])
+            i += 1
+        return filtered
+
     def record(self, serialized, rel):
         for faction, prop in faction_usage(serialized):
-            if not faction:
-                continue
-            if prop not in FACTION_ARRAYS and rel != self.header:
-                self.pending.setdefault(faction, rel)
-            if prop in AFFILIATION_FIELDS:
-                self.bindings.setdefault(faction, rel)
-            if faction not in self.factions:
+            if faction and faction not in self.factions:
                 self.unmatched.setdefault(faction, set()).add(f"{rel} ({prop})")
-        for i, token in enumerate(serialized):
-            if token != "SCR_Faction":
-                continue
-            opening = serialized.index("{", i)
-            body, _ = block(serialized, opening)
-            declaration = serialized[i:opening]
-            if ":" in declaration:
-                ref = QUALIFIED.fullmatch(unquote(declaration[declaration.index(":") + 1]))
-                if ref:
-                    self.local_configs.add(ref[1].upper())
-            local = field(body, "FactionKey")
-            if local:
-                self.local_keys.add(local)
-                # An instance can rename an inherited manager entry by stable
-                # object ID without repeating its config or its original key.
-                if ":" not in serialized[i:opening] and i + 1 < opening:
-                    for inherited in self.slots.get(serialized[i + 1], ()):
-                        self.pending.setdefault(inherited, rel)
+
+    def character(self, faction, rel):
+        if faction:
+            self.pending.setdefault(faction, rel)
+            self.bindings.setdefault(faction, rel)
 
     def expand(self, active, require, queue):
         # Add assets of active overrides of the same manager entry. An
         # installed override alone must not activate a new optional addon.
         ambiguous = []
         changed = False
-        for faction, rel in sorted(self.pending.items()):
-            if faction not in self.factions:
+        requests = dict(self.pending)
+        for key, rel in self.pending.items():
+            for inherited in self.slots.get(self.aliases.get(key), ()):
+                requests.setdefault(inherited, rel)
+        for faction, rel in sorted(requests.items()):
+            candidates = self.local.get(faction) or self.factions.get(faction)
+            if not candidates:
                 continue
-            candidates = self.factions[faction]
             live = {slot: {owner: refs for owner, refs in owners.items() if owner in active}
                     for slot, owners in candidates.items()}
             live = {slot: owners for slot, owners in live.items() if owners}
@@ -295,6 +466,7 @@ class FactionSelection:
             slot, owners = next(iter(choices.items()))
             registrations = list(owners.items())
             registrations.extend((addon, refs) for addon, refs in self.overlays.get(slot, {}).items() if addon in active)
+            registrations.extend(self.local_overlays.get(slot, {}).items())
             for addon, references in registrations:
                 registration = (faction, slot, addon, frozenset(references))
                 if registration in self.selected:
@@ -314,8 +486,8 @@ class FactionSelection:
     def check(self, faction_notes):
         if faction_notes is not None:
             for key, reasons in self.unmatched.items():
-                if key not in self.local_keys:
+                if key not in self.local and key not in self.aliases:
                     faction_notes[key] = sorted(reasons)
         for faction, rel in sorted(self.bindings.items()):
-            if faction not in self.local_keys and faction not in self.factions:
+            if faction not in self.local and faction not in self.aliases and faction not in self.factions:
                 raise ValueError(f"Unresolved faction affiliation {faction} from {rel}")

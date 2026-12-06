@@ -37,15 +37,18 @@ python external/source/mission-launcher/bulk_mission_metadata.py --check
 The JSON report lists each mission's current coverage and runtime addon GUIDs.
 `dependencyEvidence` gives each addon's saved resource reference or the addon
 that requires it. A terrain addon can supply individual props on another map.
-For faction dependencies, the scanner follows character affiliations, group factions
-and configured unit slots through saved worlds, authored prefabs and packed rosters.
-It reads the editor faction manager's registrations, matches their configured
-keys, and follows world-local definitions and inherited identity configs. This
+For faction dependencies, placed characters and the members of placed groups
+select the identity providers. The scanner applies prefab inheritance and
+placement overrides, including replaced, appended and empty unit-slot arrays.
+Enabled roster variants and configured GC spawn actions, including vehicle crew,
+also contribute their character prefabs.
+It looks up the resulting affiliations in shared and world-local manager
+registrations, then follows the selected definitions and identity configs. This
 covers head and body variants, faction flags, callsigns and other linked assets.
 Map-marker visibility and briefing filters alone do not require a faction addon.
 A spawn catalogue entry contributes its loadout when the mission references it.
 
-An unknown group or character affiliation or an ambiguous active registration
+An unknown character affiliation or an ambiguous active registration
 makes the scan unresolved. The report's optional `unmatchedFactionKeys` field
 lists other unmatched keys with their source field and path for author review.
 Runtime-created factions and script-selected loadouts still need an explicit
