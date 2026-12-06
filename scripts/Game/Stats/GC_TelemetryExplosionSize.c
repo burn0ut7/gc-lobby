@@ -1,4 +1,4 @@
-//! Resolve one optional, game-defined display size per explosive resource.
+//! Resolve the configured explosive damage radius in metres per explosive resource.
 class GC_TelemetryExplosionSize
 {
 	protected ref map<ResourceName, float> m_Sizes = new map<ResourceName, float>();
@@ -14,7 +14,7 @@ class GC_TelemetryExplosionSize
 			return size;
 		if (m_Sizes.Count() >= 256)
 			m_Sizes.Clear();
-		size = Math.Min(ReadPrefab(prefab, 2), 256);
+		size = ReadPrefab(prefab, 2);
 		m_Sizes.Insert(prefab, size);
 		return size;
 	}
@@ -30,16 +30,12 @@ class GC_TelemetryExplosionSize
 			return -1;
 		BaseContainerList components = source.GetObjectArray("components");
 		float size = -1;
-		float decalScale;
 		for (int i; components && i < components.Count(); i++)
 		{
 			BaseContainerList effects = components.Get(i).GetObjectArray("PROJECTILE_EFFECTS");
 			for (int j; effects && j < effects.Count(); j++)
 			{
 				BaseContainer effect = effects.Get(j);
-				float scale;
-				if (effect.GetClassName() == "SpawnDecalEffect" && effect.Get("Scale", scale))
-					decalScale = Math.Max(decalScale, scale);
 				if (effect.GetClassName() == "ExplosionEffect" && remainingLinks > 0)
 				{
 					ResourceName warhead;
@@ -65,9 +61,6 @@ class GC_TelemetryExplosionSize
 				}
 			}
 		}
-		// Prefer the authored visual scale. The radius is a fallback for effects without a decal.
-		if (size >= 0 && decalScale > 0)
-			return 10 * decalScale;
 		return size;
 	}
 }

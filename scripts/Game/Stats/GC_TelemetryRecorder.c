@@ -456,8 +456,8 @@ class GC_TelemetryRecorder
 	{
 		if (!m_bRunning)
 			return;
-		float size = m_ExplosionSize.Read(source);
-		if (size < 0)
+		float blastRadius = m_ExplosionSize.Read(source);
+		if (blastRadius < 0)
 			return;
 		// Damage containers may belong to independent warheads with no recorded shooter.
 		string identity = ProjectileId(source, true);
@@ -470,8 +470,8 @@ class GC_TelemetryRecorder
 		WriteVector(context, "position", position);
 		WriteVector(context, "normal", normal);
 		context.WriteValue("evidence", "engine-event");
-		if (size > 0)
-			context.WriteValue("visualSize", size);
+		if (blastRadius > 0)
+			context.WriteValue("blastRadiusM", blastRadius);
 		CommitRecord(context);
 	}
 

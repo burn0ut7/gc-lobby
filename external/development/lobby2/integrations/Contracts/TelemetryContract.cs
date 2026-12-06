@@ -255,6 +255,8 @@ public static class TelemetryContract
                 if (Text(data, "evidence", 32) != "engine-event") Fail();
                 if (type == "detonation" && data.TryGetProperty("visualSize", out _))
                     Number(data, "visualSize", 0, 256);
+                if (type == "detonation" && data.TryGetProperty("blastRadiusM", out _))
+                    Number(data, "blastRadiusM", 0);
                 break;
             case "damage":
                 Entity(data);
