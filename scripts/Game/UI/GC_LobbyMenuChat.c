@@ -71,7 +71,7 @@ class GC_LobbyMenuChat
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void OnToggleRequested()
+	void OnToggleRequested()
 	{
 		GetGame().GetCallqueue().Remove(Toggle);
 		GetGame().GetCallqueue().CallLater(Toggle, 0);

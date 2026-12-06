@@ -496,9 +496,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			GetGame().GetPlayerManager().GetPlayers(connectedPlayers);
 			foreach (int playerId : connectedPlayers)
 			{
-				GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
-				if (controller && controller.GetLobbyPlayerState() == GC_ELobbyPlayerState.SPECTATOR)
-					controller.SetLobbySpectatorState(false);
+				EnterDebriefVoice(playerId);
 			}
 		}
 
@@ -964,6 +962,13 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		PrintFormat("GC | Lifecycle | slot reservation expired: slot=%1", slot.GetID());
 	}
 
+	protected void EnterDebriefVoice(int playerId)
+	{
+		SetSpectator(playerId, true);
+		SetPlayerVoiceChannel(playerId, GC_VoiceChannelType.GLOBAL, "", RplId.Invalid(), "", true);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void CatchUpPlayer(int playerId)
 	{
 		if (!Replication.IsServer() || playerId <= 0)
@@ -986,6 +991,11 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (!slot)
 		{
 			PrintFormat("GC | Lifecycle | catch-up unassigned spectator: player=%1", playerId);
+			if (phase == SCR_EGameModeState.POSTGAME)
+			{
+				EnterDebriefVoice(playerId);
+				return;
+			}
 			SetPlayerVoiceChannel(playerId, GC_VoiceChannelType.GLOBAL);
 			SetSpectator(playerId, true);
 			return;
@@ -1008,6 +1018,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (group && !group.GetPlayerIDs().Contains(playerId))
 			group.AddPlayer(playerId);
 		SynchronizePlayerNativeMembership(playerId);
+
+		if (phase == SCR_EGameModeState.POSTGAME)
+		{
+			EnterDebriefVoice(playerId);
+			return;
+		}
 
 		if (group && group.GetFaction() && phase == SCR_EGameModeState.BRIEFING)
 			AssignPlayerToBriefingVoiceChannel(playerId);

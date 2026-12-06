@@ -3,6 +3,10 @@ FrameWidgetClass {
  {
  FrameWidgetClass : "{E37A21004D950004}UI/layouts/Lobby_PostmatchBackground.layout" { Name "PostmatchBackground" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  FrameWidgetClass : "{A27941092D1EA761}UI/layouts/Lobby_MenuBar.layout" { Name "MenuBar" Slot FrameWidgetSlot { Anchor 0 0 1 0.065 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ FrameWidgetClass {
+  Name "ReportContent"
+  Slot FrameWidgetSlot { Anchor 0 0 .75 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+  {
 VerticalLayoutWidgetClass { Name "DebriefSelections" Slot FrameWidgetSlot { Anchor .025 .10 .18 .80 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 TextWidgetClass {
  Name "DebriefPlayer"
@@ -336,7 +340,18 @@ ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.la
 ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" { Name "ActivityNewer" Slot FrameWidgetSlot { Anchor .025 .84 .095 .885 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" { Name "ActivityOlder" Slot FrameWidgetSlot { Anchor .105 .84 .18 .885 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 
+  }
+ }
+ SizeLayoutWidgetClass : "{6A35000000000001}UI/layouts/Voice/Lobby_Voice_Channel_List.layout" {
+  Name "VoiceChannelList"
+  Slot FrameWidgetSlot { Anchor .75 .075 .99 .90 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+  AllowWidthOverride 0
+  AllowHeightOverride 0
+ }
+ ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "DebriefChat" Slot FrameWidgetSlot { Anchor .75 .915 .99 .975 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  FrameWidgetClass : "{D89BBA18F99053D6}UI/layouts/HUD/Chat/ChatHud.layout" {
+  "Is Visible" 1
+  "Z Order" 110
   Name "Chat"
   Slot FrameWidgetSlot {
    Anchor 0 0 1 1
