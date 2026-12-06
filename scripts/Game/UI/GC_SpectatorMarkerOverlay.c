@@ -730,10 +730,12 @@ class GC_SpectatorGroupEditableEntityUIComponent : SCR_GroupEditableEntityUIComp
 //! allocated while the entity is inside the spectator overlay's draw distance.
 class GC_SpectatorEditableEntityMarker
 {
+	protected static const float DEAD_CHARACTER_MAX_DISTANCE = 200.0;
 	protected static const float VIEWPORT_ACTIVATION_MARGIN = 160.0;
 	protected static const float VIEWPORT_DEACTIVATION_MARGIN = 240.0;
 
 	protected SCR_EditableEntityComponent m_Entity;
+	protected CharacterControllerComponent m_CharacterController;
 	protected SCR_EditableEntitySceneSlotUIComponent m_Slot;
 	protected Widget m_wSlotWidget;
 	protected GC_SpectatorCharacterEditableEntityUIComponent m_CharacterUI;
@@ -752,6 +754,9 @@ class GC_SpectatorEditableEntityMarker
 	{
 		m_Entity = entity;
 		m_eType = entity.GetEntityType();
+		ChimeraCharacter character = ChimeraCharacter.Cast(entity.GetOwner());
+		if (character)
+			m_CharacterController = character.GetCharacterController();
 		m_fMaxDistance = maxDistance;
 		m_fMaxDistanceSq = maxDistance * maxDistance;
 	}
@@ -769,7 +774,13 @@ class GC_SpectatorEditableEntityMarker
 
 		vector worldPosition;
 		if (m_eType == EEditableEntityType.CHARACTER)
-			worldPosition = m_Entity.GetOwner().GetOrigin() + "0 2.1 0";
+		{
+			worldPosition = m_Entity.GetOwner().GetOrigin();
+			if (m_CharacterController && m_CharacterController.IsDead() && vector.DistanceSq(worldPosition, cameraPosition) > DEAD_CHARACTER_MAX_DISTANCE * DEAD_CHARACTER_MAX_DISTANCE)
+				return false;
+
+			worldPosition += "0 2.1 0";
+		}
 		else if (!m_Entity.GetPos(worldPosition))
 			return false;
 
