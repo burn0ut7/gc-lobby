@@ -12,6 +12,12 @@ ID/mount is `GlobalConflictsLobbyDev`; its addon GUID remains `6A115D5DFF7ED870`
 Existing resource GUIDs, profile paths, database schema, `Lobby2` tool argument
 keys and the `LOBBY2` compatibility define retain their existing contracts.
 
+## Player-aware capture
+
+With collection enabled, a dedicated server writes mission lifecycle history and the observed connected-player count. A new player count or phase produces a history snapshot. An empty mission skips periodic performance and statistics snapshots. Player statistics start with a connected player and retain cumulative counters across disconnects. The final departure and the actual mission end are saved.
+
+Playback also requires gameplay and a connected player. A disconnect leaves the current segment open for two minutes. After that, the recorder seals it, records the pause in the session events and starts a fresh segment if a player returns. Automatic segments share the mission replay quota. Session time continues across the gap. The closing header carries `captureStopReason=server_empty` alongside the existing protocol value `stopReason=disabled`.
+
 ## Admin Tools layout
 
 The log opens on **Admin actions**. Choose **Full admin audit** in the event

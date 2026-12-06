@@ -117,14 +117,14 @@ class GC_TelemetryRecorder
 	static const int TICK_BUDGET_MS = 2;
 
 	//------------------------------------------------------------------------------------------------
-	void Start(GC_SessionLogComponent logs, int quotaMiB)
+	void Start(GC_SessionLogComponent logs, int quotaMiB, float previousBytes = 0)
 	{
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		if (!Replication.IsServer() || !mode || mode.GetState() != SCR_EGameModeState.GAME
 			|| !logs || GC_SessionLogComponent.GetInstance() != logs || !m_sRecordingId.IsEmpty())
 			return;
 		m_Logs = logs;
-		m_fByteLimit = quotaMiB * 1048576.0;
+		m_fByteLimit = quotaMiB * 1048576.0 - previousBytes;
 		m_sRecordingId = PersistenceIdUtils.Generate();
 		m_fFrom = logs.GetSessionMilliseconds();
 		m_fLastFlush = m_fFrom;
@@ -137,6 +137,12 @@ class GC_TelemetryRecorder
 	bool IsRunning()
 	{
 		return m_bRunning;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	float GetWrittenBytes()
+	{
+		return m_fBytes;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -722,7 +728,14 @@ class GC_TelemetryRecorder
 			bool closed = !m_bRunning;
 			m_bPendingClosed = closed;
 			context.WriteValue("closed", closed);
-			context.WriteValue("stopReason", m_sStopReason);
+			// Existing schema-2 readers accept "disabled" for a deliberate capture stop.
+			if (m_sStopReason == "server_empty")
+			{
+				context.WriteValue("stopReason", "disabled");
+				context.WriteValue("captureStopReason", m_sStopReason);
+			}
+			else
+				context.WriteValue("stopReason", m_sStopReason);
 			context.WriteValue("droppedRecords", m_iDropped);
 			if (m_iRevision == 0)
 				WriteRoster(context);

@@ -21,6 +21,8 @@ class GC_MissionHistory
 	protected int m_iRevision;
 	protected float m_fStarted;
 	protected float m_fObserved;
+	protected int m_iConnectedPlayers = -1;
+	protected bool m_bHistoryChanged;
 	protected float m_fLastSample = -10;
 	protected float m_fLastFlush = -30;
 	protected bool m_bFinished;
@@ -114,6 +116,7 @@ class GC_MissionHistory
 		record.m_fSeconds = GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted;
 		record.m_iAt = System.GetUnixTime();
 		m_aPhases.Insert(record);
+		m_bHistoryChanged = true;
 		m_fObserved = Math.Max(m_fObserved, record.m_fSeconds);
 		if (!m_bFinished && mode.GetState() == SCR_EGameModeState.GAME)
 			m_sStatus = "running";
@@ -127,26 +130,35 @@ class GC_MissionHistory
 			return;
 		float seconds = GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted;
 		m_fObserved = seconds;
-		if (!m_bFinished)
+		int count = GetGame().GetPlayerManager().GetPlayerCount();
+		if (count != m_iConnectedPlayers)
+		{
+			m_iConnectedPlayers = count;
+			m_bHistoryChanged = true;
+			if (count == 0)
+				CloseCommand();
+		}
+		if (!m_bFinished && count > 0)
 		{
 			SampleCommand(seconds);
 			if (seconds - m_fLastSample >= 10)
 			{
 				m_fLastSample = seconds;
-				array<int> players = {};
-				GetGame().GetPlayerManager().GetPlayers(players);
 				int activeAI;
 				if (GetGame().GetAIWorld())
 					activeAI = Math.Max(0, GetGame().GetAIWorld().GetCurrentNumOfActiveAIs());
 				float fps = Math.Max(0, System.GetFPS());
-				m_SessionPerformance.Sample(seconds, fps, players.Count(), activeAI);
+				m_SessionPerformance.Sample(seconds, fps, count, activeAI);
 				if (GC_LobbyGameMode.GetGameMode().GetState() == SCR_EGameModeState.GAME)
-					m_GamePerformance.Sample(seconds, fps, players.Count(), activeAI);
+					m_GamePerformance.Sample(seconds, fps, count, activeAI);
 			}
 		}
-		if (seconds - m_fLastFlush >= 30)
+		bool periodicSnapshot = !m_bFinished && count > 0 && seconds - m_fLastFlush >= 30;
+		if (seconds - m_fLastFlush >= 1 && (m_bHistoryChanged || !m_sPending.IsEmpty() || periodicSnapshot))
 		{
 			m_fLastFlush = seconds;
+			if (m_sPending.IsEmpty())
+				m_bHistoryChanged = false;
 			Flush();
 		}
 	}
@@ -302,6 +314,7 @@ class GC_MissionHistory
 		context.WriteValue("startedAt", m_iStartedAt);
 		context.WriteValue("endedAt", m_iEndedAt);
 		context.WriteValue("observedSeconds", m_fObserved);
+		context.WriteValue("connectedPlayers", m_iConnectedPlayers);
 		context.WriteValue("status", m_sStatus);
 		context.WriteValue("outcome", m_sOutcome);
 		context.WriteValue("endReason", m_iEndReason);

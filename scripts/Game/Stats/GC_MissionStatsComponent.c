@@ -23,6 +23,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected float m_fLastFlush;
 	protected int m_iDeathSequence;
 	protected bool m_bCollecting;
+	protected bool m_bFlushEmptyPopulation;
+	protected int m_iLastPopulation = -1;
 	protected bool m_bWriteFailureLogged;
 	protected string m_sPendingPayload;
 	protected int m_iPendingDeathCount;
@@ -300,7 +302,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	bool IsCollecting()
 	{
-		return m_bCollecting && Replication.IsServer() && GetInstance() == this;
+		return m_bCollecting && Replication.IsServer() && GetInstance() == this && GetGame().GetPlayerManager().GetPlayerCount() > 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -334,15 +336,21 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	override void OnGameModeStart()
 	{
 		super.OnGameModeStart();
+		StartForPlayers();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void StartForPlayers()
+	{
 		if (!Replication.IsServer() || GetInstance() != this || m_Batch
-			|| GC_LobbyGameMode.GetGameMode().GetState() != SCR_EGameModeState.GAME)
+			|| GC_LobbyGameMode.GetGameMode().GetState() == SCR_EGameModeState.POSTGAME || GetGame().GetPlayerManager().GetPlayerCount() == 0)
 			return;
 		m_Manager = GC_LobbyManager.GetManager();
-		if (!m_Manager)
+		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
+		if (!m_Manager || (logs && logs.GetSessionId().IsEmpty()))
 			return;
 		m_Batch = new GC_MissionStatsBatch();
 		m_Batch.m_sMissionId = PersistenceIdUtils.Generate();
-		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
 		if (logs && !logs.GetSessionId().IsEmpty())
 			m_Batch.m_sMissionId = logs.GetSessionId();
 		m_Batch.m_sWorld = GetGame().GetWorldFile();
@@ -370,7 +378,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	protected void Sample()
 	{
-		if (!IsCollecting())
+		if (!m_bCollecting || !Replication.IsServer() || GetInstance() != this)
 			return;
 		float now = GetGame().GetWorld().GetWorldTime() * 0.001;
 		float elapsed = Math.Max(0, now - m_fLastSample);
@@ -409,7 +417,15 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			if (id > 0 && (!connected.Contains(id) || SCR_PlayerIdentityUtils.GetPlayerIdentityId(id) != m_mTrackers.GetKey(i)))
 				tracked.Disconnect(GetDuration());
 		}
-		if (now - m_fLastFlush >= 30)
+		if (m_bFlushEmptyPopulation)
+		{
+			// An older immutable revision must drain before writing the departure.
+			if (!m_sPendingPayload.IsEmpty() && !Flush())
+				return;
+			m_bFlushEmptyPopulation = !Flush();
+			m_fLastFlush = now;
+		}
+		else if (!connected.IsEmpty() && now - m_fLastFlush >= 30)
 		{
 			m_fLastFlush = now;
 			Flush();
@@ -421,8 +437,11 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected void RecordPopulation(int count)
 	{
 		int size = m_Batch.m_aPopulation.Count();
-		if (size > 0 && m_Batch.m_aPopulation[size - 1].m_iPlayers == count)
+		if (m_iLastPopulation == count)
 			return;
+		if (count == 0 && m_iLastPopulation > 0)
+			m_bFlushEmptyPopulation = true;
+		m_iLastPopulation = count;
 		if (size >= 4096)
 		{
 			MarkIncomplete();
@@ -452,6 +471,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	override void OnPlayerRegistered(int playerId)
 	{
 		super.OnPlayerRegistered(playerId);
+		StartForPlayers();
 		if (IsCollecting())
 			OnPlayerCharacterChanged(playerId, GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId));
 	}
@@ -465,7 +485,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			if (tracker.GetPlayerId() == playerId)
 				tracker.Disconnect(GetDuration());
 		}
-		if (IsCollecting())
+		if (m_bCollecting && Replication.IsServer() && GetInstance() == this)
 		{
 			array<int> connected = {};
 			GetGame().GetPlayerManager().GetPlayers(connected);
@@ -791,7 +811,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	override void OnGameModeEnd(SCR_GameModeEndData data)
 	{
 		super.OnGameModeEnd(data);
-		if (!IsCollecting())
+		if (!m_bCollecting || !Replication.IsServer() || GetInstance() != this)
 			return;
 		m_EndData = data;
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
@@ -860,7 +880,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	override void OnGameEnd()
 	{
-		if (IsCollecting())
+		if (m_bCollecting)
 			Sample();
 		if (m_bAwaitingFinal)
 			Finalize();

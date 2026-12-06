@@ -8,6 +8,11 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	protected ref GC_MissionHistory m_History;
 	protected ref GC_TelemetryRecorder m_Telemetry;
 	protected bool m_bTelemetryEnabled = true;
+	protected int m_iEmptySince;
+	protected bool m_bObservedEmpty;
+	static const int EMPTY_REPLAY_GRACE_MS = 120000;
+	protected bool m_bResumeAfterEmpty;
+	protected float m_fPreviousSegmentBytes;
 	protected int m_iTelemetryQuotaMiB = 1024;
 	protected string m_sSessionId;
 	protected int m_iStartedAt;
@@ -71,7 +76,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		if (m_Telemetry)
 			return m_Telemetry.Report();
 		if (m_bTelemetryEnabled && !m_bClosed)
-			return "Telemetry armed; recording starts at GAME.";
+			return "Telemetry armed; waiting for gameplay with a connected player.";
 		return "Telemetry disabled; no recording created.";
 	}
 
@@ -113,6 +118,9 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			}
 			m_bTelemetryEnabled = true;
 			m_iTelemetryQuotaMiB = quotaMiB;
+			m_fPreviousSegmentBytes = 0;
+			m_Telemetry = null;
+			m_bResumeAfterEmpty = false;
 			StartTelemetry();
 		}
 		else
@@ -132,8 +140,24 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		if (!Replication.IsServer() || GetInstance() != this || !mode || mode.GetState() != SCR_EGameModeState.GAME
 			|| !mode.IsPlaybackTelemetryEnabled() || !m_bTelemetryEnabled || m_bClosed || m_sSessionId.IsEmpty() || (m_Telemetry && !m_Telemetry.IsSealed()))
 			return;
+		if (GetGame().GetPlayerManager().GetPlayerCount() == 0)
+			return;
+		bool resuming = m_bResumeAfterEmpty;
+		if (resuming && m_Telemetry)
+			m_fPreviousSegmentBytes += m_Telemetry.GetWrittenBytes();
+		m_bResumeAfterEmpty = false;
+		float remaining = m_iTelemetryQuotaMiB * 1048576.0 - m_fPreviousSegmentBytes;
+		if (remaining <= 0)
+			return;
+		m_bObservedEmpty = false;
 		m_Telemetry = new GC_TelemetryRecorder();
-		m_Telemetry.Start(this, m_iTelemetryQuotaMiB);
+		m_Telemetry.Start(this, m_iTelemetryQuotaMiB, m_fPreviousSegmentBytes);
+		if (resuming && m_Telemetry.IsRunning())
+		{
+			GC_SessionEvent resumed = CreateEvent("session", 0, 0);
+			resumed.m_sDetail = "Replay resumed after server was empty";
+			Record(resumed);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -280,6 +304,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			}
 			return;
 		}
+		if (IsSpectatorCombat(entry) && GetGame().GetPlayerManager().GetPlayerCount() == 0)
+			return;
 		entry.m_iSequence = ++m_iSequence;
 		RememberDamage(entry);
 		entry.m_fSeconds = Math.Max(0, GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted);
@@ -428,6 +454,30 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	{
 		if (GetInstance() != this || !Replication.IsServer() || m_bClosed)
 			return;
+		int players = GetGame().GetPlayerManager().GetPlayerCount();
+		if (players == 0 && !m_bObservedEmpty)
+		{
+			m_iEmptySince = System.GetTickCount();
+			m_bObservedEmpty = true;
+		}
+		if (m_bObservedEmpty && m_Telemetry && m_Telemetry.IsRunning()
+			&& System.GetTickCount(m_iEmptySince) >= EMPTY_REPLAY_GRACE_MS)
+		{
+			m_Telemetry.Stop("server_empty");
+			m_bResumeAfterEmpty = true;
+			GC_SessionEvent paused = CreateEvent("session", 0, 0);
+			paused.m_sDetail = "Replay paused after server was empty for two minutes";
+			Record(paused);
+		}
+		if (players > 0)
+		{
+			m_bObservedEmpty = false;
+			if (!m_Telemetry || m_bResumeAfterEmpty)
+				StartTelemetry();
+			GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
+			if (stats)
+				stats.StartForPlayers();
+		}
 		if (m_History)
 			m_History.Tick();
 		// Bounded catch-up for bursts; callbacks themselves never perform disk I/O.
