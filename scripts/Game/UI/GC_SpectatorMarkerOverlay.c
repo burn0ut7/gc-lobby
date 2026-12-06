@@ -874,6 +874,7 @@ class GC_SpectatorEditableEntityMarker
 
 		if (m_CharacterUI)
 		{
+			m_CharacterUI.RefreshCharacterState();
 			m_CharacterUI.SetFocused(focused);
 			m_CharacterUI.UpdateDistancePresentation(m_fVisibilityDistance, m_fMaxDistance);
 		}
