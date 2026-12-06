@@ -109,13 +109,8 @@ class GC_HeaderComponent : SCR_ScriptedWidgetComponent
 		if (mission)
 		{
 			missionName = mission.m_sName;
-			missionDescription = WidgetManager.Translate(mission.m_sGameMode);
 			if (!mission.m_sDescription.IsEmpty())
-			{
-				if (!missionDescription.IsEmpty())
-					missionDescription += " · ";
-				missionDescription += WidgetManager.Translate(mission.m_sDescription);
-			}
+				missionDescription = WidgetManager.Translate(mission.m_sDescription);
 		}
 
 		if (title)
