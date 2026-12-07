@@ -131,34 +131,30 @@ FrameWidgetClass {
           VerticalAlign 3
           SizeMode Fill
           FillWeight 1.4
-          Padding 0 0 8 0
+          Padding 0 8 8 0
          }
          AllowWidthOverride 0
          AllowHeightOverride 0
          {
-          OverlayWidgetClass "{6A1A4BD1725683EB}" {
+          VerticalLayoutWidgetClass "{6A1A4BD1725683EB}" {
            Name "Slots"
            Slot AlignableSlot "{6A1D000100000006}" {
             HorizontalAlign 3
             VerticalAlign 3
            }
+           components { GC_AllSlotLocksComponent "{6A73000000000002}" {} }
            {
-            VerticalLayoutWidgetClass "{6A1A4D19A90D36F4}" {
-             Name "VerticalLayout0"
-             Slot OverlayWidgetSlot "{6A1A4D19A90D370E}" {
+            HorizontalLayoutWidgetClass "{6A1A4D19A90D36F4}" {
+             Name "SlotsRow"
+             Slot LayoutSlot "{6A1A4D19A90D370E}" {
               HorizontalAlign 3
-              VerticalAlign 3
+              SizeMode Fill
              }
              {
-              SizeLayoutWidgetClass : "{6A73000000000001}UI/layouts/Admin/Lobby_AllSlotLocks.layout" {
-               Name "SlotsHeader"
-               Slot LayoutSlot {
-                HorizontalAlign 3
-               }
-              }
               ScrollLayoutWidgetClass "{6A1B462DF999F787}" {
                Name "ScrollLayout0"
                Slot LayoutSlot "{6A1B462DF999F7A2}" {
+                VerticalAlign 3
                 SizeMode Fill
                }
                Color 1 1 1 1
@@ -172,7 +168,21 @@ FrameWidgetClass {
                 }
                }
               }
+              SizeLayoutWidgetClass : "{6A73000000000001}UI/layouts/Admin/Lobby_AllSlotLocks.layout" {
+               Name "SlotControls"
+               Slot LayoutSlot { VerticalAlign 0 Padding 8 0 0 0 }
+              }
              }
+            }
+            TextWidgetClass {
+             Name "AllSlotLocksStatus"
+             Slot LayoutSlot { HorizontalAlign 3 Padding 0 4 0 0 }
+             "Is Visible" 0
+             Text ""
+             "Font Size" 18
+             Wrap 1
+             FontProperties FontProperties { OutlineSize 1 OutlineColor 0 0 0 1 }
+             "Ignore Cursor" 1
             }
            }
           }

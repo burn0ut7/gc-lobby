@@ -1,18 +1,17 @@
 SizeLayoutWidgetClass {
- Name "SlotsHeader"
- Slot LayoutSlot { HorizontalAlign 3 Padding 0 0 0 8 }
- components { GC_AllSlotLocksComponent "{6A73000000000002}" {} }
+ Name "SlotControls"
+ Slot LayoutSlot { VerticalAlign 0 }
  {
   VerticalLayoutWidgetClass {
    Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 0 }
    {
-    HorizontalLayoutWidgetClass {
+    VerticalLayoutWidgetClass {
      Name "SlotToolbar"
      Slot LayoutSlot { HorizontalAlign 3 }
      {
       ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" {
        Name "ToggleAllSlotsButton"
-       Slot LayoutSlot { Padding 0 0 6 0 }
+       Slot LayoutSlot {}
        components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_sText "" m_bCanBeToggled 1 } }
        {
         SizeLayoutWidgetClass "{7C41F8A018B24C01}" {
@@ -39,20 +38,20 @@ SizeLayoutWidgetClass {
         }
        }
       }
-      HorizontalLayoutWidgetClass {
+      VerticalLayoutWidgetClass {
        Name "SlotAdminControls"
-       Slot LayoutSlot { Padding 12 0 0 0 }
+       Slot LayoutSlot { Padding 0 8 0 0 }
        "Is Visible" 0
        {
         ImageWidgetClass {
-         Slot LayoutSlot { VerticalAlign 3 Padding 0 8 18 8 }
+         Slot LayoutSlot { HorizontalAlign 3 Padding 8 0 8 8 }
          Color 1 1 1 0.25
          Size 1 1
          "Ignore Cursor" 1
         }
         ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" {
          Name "AllSlotLocksButton"
-         Slot LayoutSlot { Padding 0 0 6 0 }
+         Slot LayoutSlot { Padding 0 0 0 6 }
          components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_sText "" m_bCanBeToggled 0 } }
          {
           SizeLayoutWidgetClass "{7C41F8A018B24C01}" {
@@ -81,7 +80,7 @@ SizeLayoutWidgetClass {
         }
         ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" {
          Name "FactionRatioButton"
-         Slot LayoutSlot { Padding 0 0 6 0 }
+         Slot LayoutSlot {}
          components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_sText "" m_bCanBeToggled 0 } }
          {
           SizeLayoutWidgetClass "{7C41F8A018B24C01}" {
@@ -111,16 +110,6 @@ SizeLayoutWidgetClass {
        }
       }
      }
-    }
-    TextWidgetClass {
-     Name "AllSlotLocksStatus"
-     Slot LayoutSlot { HorizontalAlign 3 Padding 0 4 0 0 }
-     "Is Visible" 0
-     Text ""
-     "Font Size" 18
-     Wrap 1
-     FontProperties FontProperties { OutlineSize 1 OutlineColor 0 0 0 1 }
-     "Ignore Cursor" 1
     }
    }
   }
