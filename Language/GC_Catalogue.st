@@ -277,9 +277,14 @@ StringTable {
   CustomStringTableItem "{AF1301B40DAA0004}" { Id "GC-Loadout_TipSave" Target_en_us "Save the gear your character is wearing under the chosen name and destination." }
   CustomStringTableItem "{AF1301B40DAA0005}" { Id "GC-Loadout_TipInherit" Target_en_us "Create a loadout that follows changes to the selected loadout except where you override it." }
   CustomStringTableItem "{AF1301B40DAA0006}" { Id "GC-Loadout_TipDuplicate" Target_en_us "Copy the selected loadout under a new name while keeping the same parent." }
-  CustomStringTableItem "{AF1301B40DAA0007}" { Id "GC-Loadout_TipAddVariant" Target_en_us "Add an equipment choice to this loadout, then select which prefab it uses." }
+  CustomStringTableItem "{AF1301B40DAA0007}" { Id "GC-Loadout_TipAddVariant" Target_en_us "Add a loadout variant that can be picked at random when this unit spawns." }
   CustomStringTableItem "{AF1301B40DAA0008}" { Id "GC-Loadout_TipDeleteVariant" Target_en_us "Remove this choice from the loadout when you save, keeping its prefab file." }
   CustomStringTableItem "{AF1301B40DAA0009}" { Id "GC-Loadout_TipVariantLoad" Target_en_us "Equip your character with the selected variant." }
   CustomStringTableItem "{AF1301B40DAA000A}" { Id "GC-Loadout_TipVariantSave" Target_en_us "Save the list of variants for this loadout." }
+  CustomStringTableItem "{AF1301B40DAA000B}" { Id "GC-Loadout_TipDestination" Target_en_us "Choose a GC Units faction or select World to save alongside the current world." }
+  CustomStringTableItem "{AF1301B40DAA000C}" { Id "GC-Loadout_TipBranch" Target_en_us "Choose an existing folder or type a new branch under the selected destination." }
+  CustomStringTableItem "{AF1301B40DAA000D}" { Id "GC-Loadout_TipName" Target_en_us "Enter the name to use when saving this loadout." }
+  CustomStringTableItem "{AF1301B40DAA000E}" { Id "GC-Loadout_TipRole" Target_en_us "Choose the icon that represents this unit's role." }
+  CustomStringTableItem "{AF1301B40DAA000F}" { Id "GC-Loadout_TipRequiredMods" Target_en_us "Shows the mods the editor detected for the selected saved loadout." }
  }
 }

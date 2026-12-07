@@ -15,6 +15,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 	protected Widget m_ActionTooltip;
 	protected TextWidget m_ActionTooltipText;
 	protected Widget m_HelpTarget;
+	protected ref map<Widget, string> m_mFieldTips = new map<Widget, string>();
 	protected float m_fHelpHoverTime;
 	protected ItemPreviewWidget m_Preview;
 	protected ItemPreviewManagerEntity m_PreviewManager;
@@ -62,6 +63,16 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		}
 		Widget root = GetRootWidget();
 		m_ActionTooltip = root.FindAnyWidget("ActionTooltip");
+		m_mFieldTips.Insert(root.FindAnyWidget("FactionLabel"), "Destination");
+		m_mFieldTips.Insert(root.FindAnyWidget("Faction"), "Destination");
+		m_mFieldTips.Insert(root.FindAnyWidget("GroupLabel"), "Branch");
+		m_mFieldTips.Insert(root.FindAnyWidget("Group"), "Branch");
+		m_mFieldTips.Insert(root.FindAnyWidget("NameLabel"), "Name");
+		m_mFieldTips.Insert(root.FindAnyWidget("Name"), "Name");
+		m_mFieldTips.Insert(root.FindAnyWidget("IconLabel"), "Role");
+		m_mFieldTips.Insert(root.FindAnyWidget("RoleSelector"), "Role");
+		m_mFieldTips.Insert(root.FindAnyWidget("DependencyHeading"), "RequiredMods");
+		m_mFieldTips.Insert(root.FindAnyWidget("DependencyScroll"), "RequiredMods");
 		m_ActionTooltipText = TextWidget.Cast(m_ActionTooltip.FindAnyWidget("ActionTooltipText"));
 		m_Faction = GC_LoadoutScopeSelector.Cast(root.FindAnyWidget("Faction").FindHandler(GC_LoadoutScopeSelector));
 		m_Group = GC_LoadoutScopeSelector.Cast(root.FindAnyWidget("Group").FindHandler(GC_LoadoutScopeSelector));
@@ -912,6 +923,15 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			hit = WidgetManager.GetWidgetUnderCursor();
 		while (hit)
 		{
+			if (m_mFieldTips.Contains(hit))
+				return hit;
+			// Native combo lists live outside the field's widget tree.
+			if (hit == m_Faction.GetListRoot())
+				return m_Faction.GetRootWidget();
+			if (hit == m_Group.GetListRoot())
+				return m_Group.GetRootWidget();
+			if (hit == m_Icon.GetListRoot())
+				return m_Icon.GetRootWidget();
 			SCR_ButtonBaseComponent button = SCR_ButtonBaseComponent.Cast(hit.FindHandler(SCR_ButtonBaseComponent));
 			if (button && m_aButtons.Contains(button))
 				return hit;
@@ -954,7 +974,10 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		if (m_fHelpHoverTime < 0.35)
 			return;
 
-		string action = target.GetName();
+		string action;
+		bool field = m_mFieldTips.Find(target, action);
+		if (!field)
+			action = target.GetName();
 		if (action == "Save" && m_bVariantsDirty)
 			action = "VariantSave";
 		m_ActionTooltipText.SetText("#GC-Loadout_Tip" + action);
@@ -969,6 +992,11 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		float top = workspace.DPIUnscale(y - rootY) - 76;
 		if (top < 8)
 			top = workspace.DPIUnscale(y + height - rootY) + 6;
+		if (field)
+		{
+			left = Math.Max(8, workspace.DPIUnscale(x - rootX) - tipWidth - 8);
+			top = Math.Clamp(workspace.DPIUnscale(y - rootY), 8, workspace.DPIUnscale(rootHeight) - 78);
+		}
 		FrameSlot.SetPos(m_ActionTooltip, left, top);
 		FrameSlot.SetSize(m_ActionTooltip, tipWidth, 70);
 		m_ActionTooltip.SetVisible(true);
@@ -1386,6 +1414,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		foreach (SCR_ButtonBaseComponent variantRow : m_aVariantRows)
 			variantRow.m_OnClicked.Remove(OnVariantSelect);
 		m_aVariantRows.Clear();
+		m_mFieldTips.Clear();
 		super.OnMenuClose();
 	}
 #else

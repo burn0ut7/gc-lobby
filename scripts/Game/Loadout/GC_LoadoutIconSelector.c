@@ -5,6 +5,12 @@ class GC_LoadoutIconSelector : SCR_ComboBoxComponent
 	protected static const ResourceName ROLE_ICONS = "{EE0B4CDEA86FC24A}UI/Textures/DeployMenu/LoadoutIcons/LoadoutIcons.imageset";
 
 	//------------------------------------------------------------------------------------------------
+	Widget GetListRoot()
+	{
+		return m_wElementsRoot;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OpenList()
 	{
 		super.OpenList();

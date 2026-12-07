@@ -50,6 +50,12 @@ class GC_LoadoutScopeSelector : GC_AdminSearchFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
+	Widget GetListRoot()
+	{
+		return m_wElementsRoot;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OpenList()
 	{
 		super.OpenList();
