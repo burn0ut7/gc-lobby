@@ -31,11 +31,14 @@ class GC_TelemetryTurrets
 	//------------------------------------------------------------------------------------------------
 	bool Capture(IEntity entity)
 	{
-		m_aTurrets.Clear();
+		int count;
 		SCR_BaseCompartmentManagerComponent manager = SCR_BaseCompartmentManagerComponent.Cast(entity.FindComponent(SCR_BaseCompartmentManagerComponent));
 		m_bAvailable = manager != null;
 		if (!manager)
+		{
+			m_aTurrets.Clear();
 			return true;
+		}
 		array<BaseCompartmentSlot> slots = {};
 		manager.GetCompartments(slots);
 		array<TurretControllerComponent> seen = {};
@@ -47,9 +50,17 @@ class GC_TelemetryTurrets
 			if (!controller || seen.Contains(controller))
 				continue;
 			seen.Insert(controller);
-			if (m_aTurrets.Count() >= 64)
+			if (count >= 64)
 				return false;
-			GC_TelemetryTurretState state = new GC_TelemetryTurretState();
+			GC_TelemetryTurretState state;
+			if (count < m_aTurrets.Count())
+				state = m_aTurrets[count];
+			else
+			{
+				state = new GC_TelemetryTurretState();
+				m_aTurrets.Insert(state);
+			}
+			count++;
 			state.m_iManager = slot.GetCompartmentMgrID();
 			state.m_iSlot = slot.GetCompartmentSlotID();
 			state.m_iType = slot.GetType();
@@ -62,6 +73,7 @@ class GC_TelemetryTurrets
 				weapons.GetWeaponsList(weaponEntities);
 			state.m_bHasWeapon = !weaponEntities.IsEmpty();
 			TurretComponent turret = controller.GetTurretComponent();
+			state.m_bAvailable = false;
 			if (turret)
 			{
 				state.m_vDirection = turret.GetAimingDirectionWorld();
@@ -69,8 +81,8 @@ class GC_TelemetryTurrets
 				if (state.m_bAvailable)
 					state.m_vDirection.Normalize();
 			}
-			m_aTurrets.Insert(state);
 		}
+		m_aTurrets.Resize(count);
 		return true;
 	}
 

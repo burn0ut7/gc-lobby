@@ -799,8 +799,14 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		}
 		m_bWriteFailureLogged = false;
 		m_Batch.m_iRevision++;
-		for (int i = 0; i < m_iPendingDeathCount; i++)
-			m_Batch.m_aDeaths.RemoveOrdered(0);
+		// A retry can accumulate later deaths behind the immutable revision.
+		if (m_iPendingDeathCount > 0)
+		{
+			int remaining = m_Batch.m_aDeaths.Count() - m_iPendingDeathCount;
+			for (int index; index < remaining; index++)
+				m_Batch.m_aDeaths[index] = m_Batch.m_aDeaths[index + m_iPendingDeathCount];
+			m_Batch.m_aDeaths.Resize(remaining);
+		}
 		m_sPendingPayload = string.Empty;
 		if (m_Batch.m_bFinal && !m_bPendingFinal)
 			return Flush();

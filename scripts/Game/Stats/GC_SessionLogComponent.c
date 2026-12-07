@@ -29,6 +29,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	protected int m_iPendingCount;
 	protected string m_sPendingPayload;
 	protected bool m_bWriteFailure;
+	protected bool m_bPublishScheduled;
+	protected int m_iPublishStage;
 	protected bool m_bClosed;
 	protected bool m_bPendingClosed;
 	protected ref GC_SessionEventRing m_RecentEvents = new GC_SessionEventRing(4096);
@@ -336,7 +338,11 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 				m_RecentAdminActions.Insert(entry);
 		}
 		if (m_aQueued.Count() < MAX_QUEUED)
+		{
 			m_aQueued.Insert(entry);
+			if (!m_bPublishScheduled)
+				SchedulePublication(1000);
+		}
 		else
 		{
 			if (m_iDropped == 0)
@@ -482,17 +488,33 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		}
 		if (m_History)
 			m_History.Tick();
-		// Bounded catch-up for bursts; callbacks themselves never perform disk I/O.
-		for (int batch; batch < 4 && (!m_aQueued.IsEmpty() || !m_sPendingPayload.IsEmpty()); batch++)
-		{
-			if (!Flush())
-				break;
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void SchedulePublication(int delay)
+	{
+		m_bPublishScheduled = true;
+		GetGame().GetCallqueue().CallLater(PublishQueued, delay);
+	}
+
+	protected void PublishQueued()
+	{
+		m_bPublishScheduled = false;
+		if (m_bClosed || !Replication.IsServer() || GetInstance() != this)
+			return;
+		bool advanced = Flush(false);
+		if (!m_aQueued.IsEmpty())
+		{
+			int delay = 1;
+			// Coalesce a fresh partial batch. Full batches can drain immediately.
+			if (!advanced || (m_iPublishStage == 0 && m_aQueued.Count() < BATCH_SIZE))
+				delay = 1000;
+			SchedulePublication(delay);
+		}
+	}
+
 	//! Retry the identical payload until published; new callbacks remain queued behind it.
-	protected bool Flush()
+	protected bool Flush(bool drain)
 	{
 		if (m_sPendingPayload.IsEmpty())
 		{
@@ -523,13 +545,38 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 				return false;
 		}
 		string path = string.Format("%1/%2-events-%3.json", OUTBOX, m_sSessionId, m_iRevision);
-		if (!GC_StatsOutbox.WriteVerified(path, m_sPendingPayload) || !GC_StatsOutbox.WriteReady(path + ".ready"))
+		// Each normal callback performs at most one filesystem stage. Shutdown
+		// completes the same frozen revision synchronously before sealing.
+		bool success = true;
+		if (m_iPublishStage == 0)
+		{
+			success = GC_StatsOutbox.WritePayload(path, m_sPendingPayload);
+			if (success)
+			{
+				m_iPublishStage = 1;
+				if (!drain)
+					return true;
+			}
+		}
+		if (success && m_iPublishStage == 1)
+		{
+			success = GC_StatsOutbox.VerifyPayload(path, m_sPendingPayload);
+			if (success)
+			{
+				m_iPublishStage = 2;
+				if (!drain)
+					return true;
+			}
+		}
+		if (!success || !GC_StatsOutbox.WriteReady(path + ".ready"))
 		{
 			if (!m_bWriteFailure)
 				PrintFormat("GC | Session logs | write failed path=%1; pending records retained", path, level: LogLevel.ERROR);
+			m_iPublishStage = 0;
 			m_bWriteFailure = true;
 			return false;
 		}
+		m_iPublishStage = 0;
 		m_bWriteFailure = false;
 		m_iRevision++;
 		DrainPublishedEvents();
@@ -883,6 +930,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		ClearDamageCredit();
 		if (m_Telemetry)
 			m_Telemetry.Close();
+		GetGame().GetCallqueue().Remove(PublishQueued);
 		GetGame().GetCallqueue().Remove(Tick);
 		GetGame().GetCallqueue().Remove(PublishSpectatorCombat);
 		if (m_History)
@@ -891,7 +939,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		{
 			m_bClosed = true;
 			// At most 32 data batches plus a seal after an already encoded retry.
-			while (Flush() && !m_bPendingClosed)
+			while (Flush(true) && !m_bPendingClosed)
 			{
 			}
 		}
@@ -903,6 +951,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	{
 		if (GetGame())
 		{
+			GetGame().GetCallqueue().Remove(PublishQueued);
 			GetGame().GetCallqueue().Remove(Tick);
 			GetGame().GetCallqueue().Remove(PublishSpectatorCombat);
 		}

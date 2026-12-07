@@ -5,11 +5,12 @@ class GC_TelemetryRecorder
 	protected GC_SessionLogComponent m_Logs;
 	protected ref GC_TelemetryMap m_Map = new GC_TelemetryMap();
 	protected string m_sRecordingId;
-	protected string m_sRecords;
+	protected ref array<string> m_aColdRecords = {};
 	protected string m_sPending;
 	protected string m_sPendingRecords;
 	protected ref GC_TelemetryBinaryBatch m_PendingBinary;
 	protected bool m_bPublicationFailed;
+	protected bool m_bPendingVerified;
 	protected string m_sStopReason;
 	protected int m_iSequence;
 	protected int m_iFirstSequence = 1;
@@ -74,7 +75,7 @@ class GC_TelemetryRecorder
 
 	protected int m_iRevision;
 	protected int m_iRecordCount;
-	protected int m_iColdCount;
+	protected int m_iQueuedBytes;
 	protected ref GC_TelemetryBinaryBatch m_Binary = new GC_TelemetryBinaryBatch();
 	protected int m_iDropped;
 	protected float m_fBytes;
@@ -244,12 +245,13 @@ class GC_TelemetryRecorder
 		int size = 56;
 		if (sample)
 			size = 96;
-		if (m_sRecords.Length() + m_Binary.GetNumericBytes() + size > MAX_QUEUED_BYTES || m_iRecordCount >= 512)
+		if (m_iQueuedBytes + size > MAX_QUEUED_BYTES || m_iRecordCount >= 512)
 		{
 			m_iDropped++;
 			Stop("overflow");
 			return 0;
 		}
+		m_iQueuedBytes += size;
 		m_Binary.Add(m_iSequence + 1, Now(), entity, position, angles, velocity, sample, discontinuity, previousSampleMs);
 		m_iRecordCount++;
 		if (!m_bInsideTick && BatchDue(Now()))
@@ -262,16 +264,16 @@ class GC_TelemetryRecorder
 	{
 		if (!m_bRunning)
 			return 0;
-		if (record.Length() < 2 || m_sRecords.Length() + m_Binary.GetNumericBytes() + record.Length() + 1 > MAX_QUEUED_BYTES || m_iRecordCount >= 512)
+		if (record.Length() < 2 || m_iQueuedBytes + record.Length() + 1 > MAX_QUEUED_BYTES || m_iRecordCount >= 512)
 		{
 			m_iDropped++;
 			Stop("overflow");
 			return 0;
 		}
-		if (m_iColdCount > 0)
-			m_sRecords += ",";
-		m_sRecords += record;
-		m_iColdCount++;
+		m_iQueuedBytes += record.Length();
+		if (!m_aColdRecords.IsEmpty())
+			m_iQueuedBytes++;
+		m_aColdRecords.Insert(record);
 		m_iRecordCount++;
 		if (!m_bInsideTick && BatchDue(Now()))
 			ScheduleTick(Now());
@@ -397,6 +399,7 @@ class GC_TelemetryRecorder
 			m_iGrenadeCursor++;
 			if (now < entry.m_fNextSample)
 				continue;
+			entry.m_fNextSample = now + 150;
 			vector position = grenade.GetOrigin();
 			// The throw callback may still see the release transform. Wait for observed motion.
 			if (!entry.m_bSampled && vector.Distance(position, entry.m_vReleasePosition) < 0.25)
@@ -413,7 +416,6 @@ class GC_TelemetryRecorder
 			WriteVector(context, "velocity", velocity);
 			CommitRecord(context);
 			entry.m_bSampled = true;
-			entry.m_fNextSample = now + 150;
 		}
 	}
 
@@ -650,7 +652,7 @@ class GC_TelemetryRecorder
 
 	protected bool BatchDue(float now)
 	{
-		return !m_bRunning || m_sRecords.Length() + m_Binary.GetNumericBytes() >= 65536
+		return !m_bRunning || m_iQueuedBytes >= 65536
 			|| m_iRecordCount >= 384 || (m_iRecordCount > 0 && now - m_fLastFlush >= 5000);
 	}
 
@@ -794,11 +796,11 @@ class GC_TelemetryRecorder
 			m_sPending = context.SaveToString();
 			// Freeze the publication payload. Event callbacks can keep recording
 			// into the next bounded batch while this one is written and verified.
-			m_sPendingRecords = "[" + m_sRecords + "]";
+			m_sPendingRecords = "[" + string.Join(",", m_aColdRecords, false) + "]";
 			m_PendingBinary = m_Binary;
-			m_sRecords = string.Empty;
+			m_aColdRecords.Clear();
 			m_iRecordCount = 0;
-			m_iColdCount = 0;
+			m_iQueuedBytes = 0;
 			m_Binary = new GC_TelemetryBinaryBatch();
 			m_iFirstSequence = m_iSequence + 1;
 			m_fFrom = Now();
@@ -809,7 +811,9 @@ class GC_TelemetryRecorder
 		int started = System.GetTickCount();
 		string path = string.Format("%1/%2-telemetry-%3.l2t", OUTBOX, m_sRecordingId, m_iRevision);
 		int result;
-		if (drain)
+		if (m_bPendingVerified)
+			result = 1;
+		else if (drain)
 		{
 			if (m_PendingBinary.SaveVerified(path, m_sPending, m_sPendingRecords))
 				result = 1;
@@ -822,12 +826,20 @@ class GC_TelemetryRecorder
 			while (result == 0 && System.GetTickCount(started) < TICK_BUDGET_MS)
 				result = m_PendingBinary.SaveVerifiedStep(path, m_sPending, m_sPendingRecords);
 		}
+		// A native file call can exhaust the budget on its own. Publish the
+		// marker on the next callback if readback used the remaining time.
+		if (result > 0 && !m_bPendingVerified && !drain && System.GetTickCount(started) >= TICK_BUDGET_MS)
+		{
+			m_bPendingVerified = true;
+			result = 0;
+		}
 		bool saved = result > 0 && GC_StatsOutbox.WriteReady(path + ".ready");
 		int elapsed = System.GetTickCount(started);
 		m_iWriteMs += elapsed;
 		m_iMaxWriteMs = Math.Max(m_iMaxWriteMs, elapsed);
 		if (result == 0)
 			return;
+		m_bPendingVerified = false;
 		if (!saved)
 		{
 			m_bPublicationFailed = true;

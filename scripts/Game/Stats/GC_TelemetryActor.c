@@ -17,6 +17,9 @@ class GC_TelemetryActor
 	protected float m_fLastAppearance = -5000;
 	protected bool m_bEnded;
 	protected ref GC_SpectatorSample m_LastState;
+	protected ref GC_SpectatorSample m_ScratchState;
+	protected ref CharacterMovementState m_Movement;
+	protected float m_fNextAttempt;
 	protected vector m_vWrittenPosition;
 	protected vector m_vWrittenAngles;
 	protected vector m_vWrittenVelocity;
@@ -30,6 +33,7 @@ class GC_TelemetryActor
 	protected int m_iVoicePlayer;
 	protected float m_fVoiceUntil;
 	protected ref GC_TelemetryTurrets m_Turrets;
+	protected ref GC_TelemetryTurrets m_ScratchTurrets;
 	protected float m_fLastTurrets = -5000;
 	protected int m_iDamageEventSequence;
 	protected int m_iDamageSequence;
@@ -274,7 +278,7 @@ class GC_TelemetryActor
 	{
 		if (m_bEnded)
 			return 0;
-		return m_fLastSample + 200;
+		return m_fNextAttempt;
 	}
 
 	bool IsDue(float now)
@@ -298,6 +302,10 @@ class GC_TelemetryActor
 		Sample(true);
 		m_bEnded = true;
 		m_LastState = null;
+		m_ScratchState = null;
+		m_Movement = null;
+		m_ScratchTurrets = null;
+		m_Turrets = null;
 		m_sLoadout = string.Empty;
 		m_sWeapon = string.Empty;
 	}
@@ -305,9 +313,12 @@ class GC_TelemetryActor
 	//------------------------------------------------------------------------------------------------
 	void Sample(bool finalState = false)
 	{
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (m_iVoiceMask && (m_Recorder.Now() >= m_fVoiceUntil || !mode || mode.GetState() != SCR_EGameModeState.GAME || !m_Entity || GetGame().GetPlayerManager().GetPlayerControlledEntity(m_iVoicePlayer) != m_Entity))
-			ReportVoice(0, 0);
+		if (m_iVoiceMask)
+		{
+			GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+			if (m_Recorder.Now() >= m_fVoiceUntil || !mode || mode.GetState() != SCR_EGameModeState.GAME || !m_Entity || GetGame().GetPlayerManager().GetPlayerControlledEntity(m_iVoicePlayer) != m_Entity)
+				ReportVoice(0, 0);
+		}
 		if (m_bEnded)
 			return;
 		if (!m_Entity || m_Entity.IsDeleted())
@@ -332,8 +343,9 @@ class GC_TelemetryActor
 			return;
 		}
 		float now = m_Recorder.Now();
-		if (!finalState && now - m_fLastSample < 200)
+		if (!finalState && now < m_fNextAttempt)
 			return;
+		m_fNextAttempt = now + 200;
 		bool playerControlled = !finalState && SampleOwnership() > 0;
 		if (m_StatusController && !SCR_CharacterControllerComponent.Cast(m_StatusController))
 			RecordCharacterStatus(m_StatusController.GetLifeState());
@@ -341,8 +353,13 @@ class GC_TelemetryActor
 		GC_SpectatorSample sample;
 		if (character)
 		{
-			sample = new GC_SpectatorSample();
-			if (!sample.CaptureCharacter(character))
+			if (!m_ScratchState)
+				m_ScratchState = new GC_SpectatorSample();
+			if (!m_Movement)
+				m_Movement = new CharacterMovementState();
+			sample = m_ScratchState;
+			sample.m_iFlags = 0;
+			if (!sample.CaptureCharacter(character, m_Movement))
 				return;
 			CharacterControllerComponent controller = character.GetCharacterController();
 			if (controller.IsWeaponADS() || controller.GetInputContext().IsWeaponADS())
@@ -367,6 +384,7 @@ class GC_TelemetryActor
 		if (changed)
 		{
 			m_Recorder.CommitState(m_iId, position, angles, velocity, sample, discontinuity, previousSample);
+			m_ScratchState = m_LastState;
 			m_LastState = sample;
 			m_vWrittenPosition = position;
 			m_vWrittenAngles = angles;
@@ -391,7 +409,9 @@ class GC_TelemetryActor
 	//------------------------------------------------------------------------------------------------
 	protected void SampleTurrets(float now)
 	{
-		GC_TelemetryTurrets snapshot = new GC_TelemetryTurrets();
+		if (!m_ScratchTurrets)
+			m_ScratchTurrets = new GC_TelemetryTurrets();
+		GC_TelemetryTurrets snapshot = m_ScratchTurrets;
 		if (!snapshot.Capture(m_Entity))
 		{
 			m_Recorder.Stop("overflow");
@@ -404,6 +424,7 @@ class GC_TelemetryActor
 		snapshot.Write(context);
 		if (m_Recorder.CommitRecord(context) > 0)
 		{
+			m_ScratchTurrets = m_Turrets;
 			m_Turrets = snapshot;
 			m_fLastTurrets = now;
 		}

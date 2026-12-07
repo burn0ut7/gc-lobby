@@ -93,7 +93,7 @@ class GC_SpectatorSample
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool CaptureCharacter(ChimeraCharacter character)
+	bool CaptureCharacter(ChimeraCharacter character, CharacterMovementState scratchMovement = null)
 	{
 		if (!character)
 			return false;
@@ -110,7 +110,9 @@ class GC_SpectatorSample
 		if (physics)
 			m_vVelocity = physics.GetVelocity();
 
-		CharacterMovementState movement = new CharacterMovementState();
+		CharacterMovementState movement = scratchMovement;
+		if (!movement)
+			movement = new CharacterMovementState();
 		controller.GetAnimationComponent().GetMovementState(movement);
 		m_fSampleTime = character.GetWorld().GetWorldTime();
 		m_iStance = controller.GetStance();

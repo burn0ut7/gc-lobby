@@ -20,8 +20,15 @@ class GC_PerformanceRecorderProbe : GC_TelemetryRecorder
 			record.WriteValue("index", index);
 			CommitRecord(record);
 		}
+		// Exercise both numeric row layouts alongside cold records.
+		CommitState(1, vector.Zero, vector.Zero, vector.Zero, null, false, 0);
+		GC_SpectatorSample character = new GC_SpectatorSample();
+		CommitState(2, vector.Zero, vector.Zero, vector.Zero, character, false, 0);
+		int queuedBytes = m_iQueuedBytes;
 		Flush();
-		if (!m_PendingBinary || m_sPending.IsEmpty() || m_iRecordCount != 0)
+		if (!m_PendingBinary || m_iQueuedBytes != 0 || m_sPendingRecords.Length() - 2 + m_PendingBinary.GetNumericBytes() != queuedBytes)
+			return "FAIL mixed batch byte accounting";
+		if (m_sPending.IsEmpty() || m_iRecordCount != 0)
 			return "FAIL freeze";
 		// Production event callbacks remain accepted while publication is pending.
 		for (int next; next < 4; next++)
@@ -32,7 +39,7 @@ class GC_PerformanceRecorderProbe : GC_TelemetryRecorder
 		}
 		CommitMapSnapshot("{\"faction\":\"test\",\"shapes\":[],\"markers\":[]}");
 		Close();
-		if (!m_bSealed || m_iRevision != 2 || m_iSequence != 8 || m_bPublicationFailed)
+		if (!m_bSealed || m_iRevision != 2 || m_iSequence != 10 || m_bPublicationFailed)
 			return "FAIL close " + Report();
 		return "PASS " + m_sRecordingId + " " + Report();
 	}

@@ -16,18 +16,30 @@ class GC_StatsOutbox
 	//------------------------------------------------------------------------------------------------
 	static bool WriteVerified(string path, string value)
 	{
+		return WritePayload(path, value) && VerifyPayload(path, value);
+	}
+
+	static bool WritePayload(string path, string value)
+	{
 		FileHandle file = FileIO.OpenFile(path, FileMode.WRITE);
 		if (!file)
 			return false;
 		int written = file.Write(value);
 		file.Close();
-		if (written != value.Length())
-			return false;
-		file = FileIO.OpenFile(path, FileMode.READ);
+		return written == value.Length();
+	}
+
+	static bool VerifyPayload(string path, string value)
+	{
+		FileHandle file = FileIO.OpenFile(path, FileMode.READ);
 		if (!file)
 			return false;
 		string actual;
-		int read = file.Read(actual, value.Length());
+		int read;
+		if (file.GetLength() == value.Length())
+			read = file.Read(actual, value.Length());
+		else
+			read = -1;
 		file.Close();
 		return read == value.Length() && actual == value;
 	}

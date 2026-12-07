@@ -143,13 +143,16 @@ class GC_TelemetryBinaryBatch
 	//------------------------------------------------------------------------------------------------
 	protected int VerifyInts(FileHandle file, array<int> expected)
 	{
+		if (expected.IsEmpty())
+			return 1;
 		if (!m_aReadInts)
 		{
 			m_aReadInts = {};
 			if (file.ReadArray(m_aReadInts, 4, expected.Count()) != expected.Count() * 4 || m_aReadInts.Count() != expected.Count())
 				return -1;
 			m_iCompared = 0;
-			return 0;
+			if (expected.Count() > 256)
+				return 0;
 		}
 		int end = Math.Min(expected.Count(), m_iCompared + 256);
 		for (; m_iCompared < end; m_iCompared++)
@@ -166,13 +169,16 @@ class GC_TelemetryBinaryBatch
 	//------------------------------------------------------------------------------------------------
 	protected int VerifyFloats(FileHandle file, array<float> expected)
 	{
+		if (expected.IsEmpty())
+			return 1;
 		if (!m_aReadFloats)
 		{
 			m_aReadFloats = {};
 			if (file.ReadArray(m_aReadFloats, 4, expected.Count()) != expected.Count() * 4 || m_aReadFloats.Count() != expected.Count())
 				return -1;
 			m_iCompared = 0;
-			return 0;
+			if (expected.Count() > 256)
+				return 0;
 		}
 		int end = Math.Min(expected.Count(), m_iCompared + 256);
 		for (; m_iCompared < end; m_iCompared++)
