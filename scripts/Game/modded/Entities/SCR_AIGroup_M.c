@@ -65,7 +65,7 @@ modded class SCR_AIGroup : ChimeraAIGroup
 
 	//------------------------------------------------------------------------------------------------
 	//! Blank (and legacy -1) means automatic; never turn malformed text into zero.
-	protected bool GC_ParseCallsignIndex(string value, out int index)
+	static bool GC_ParseCallsignIndex(string value, out int index)
 	{
 		value.TrimInPlace();
 		index = -1;

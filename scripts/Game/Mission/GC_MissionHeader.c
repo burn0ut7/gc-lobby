@@ -169,6 +169,14 @@ class GC_MissionMetadataSlot
 	[Attribute()]
 	string m_sCallsign;
 	[Attribute()]
+	string m_sCallsignCompanyIndex;
+	[Attribute()]
+	string m_sCallsignPlatoonIndex;
+	[Attribute()]
+	string m_sCallsignSquadIndex;
+	[Attribute()]
+	string m_sGroupDescription;
+	[Attribute()]
 	string m_sRoleDescription;
 	[Attribute()]
 	int m_iIndex;

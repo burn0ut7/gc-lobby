@@ -217,6 +217,25 @@ class GC_MissionMetadataExport
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Resolve authored indexes using the same faction table and format as the callsign component.
+	protected string ResolveGroupCallsign(string faction, string company, string platoon, string squad)
+	{
+		int c, p, s;
+		if (!SCR_AIGroup.GC_ParseCallsignIndex(company, c) || !SCR_AIGroup.GC_ParseCallsignIndex(platoon, p) || !SCR_AIGroup.GC_ParseCallsignIndex(squad, s))
+			return string.Empty;
+		FactionManager manager = GetGame().GetFactionManager();
+		if (!manager || c < 0 || p < 0 || s < 0)
+			return string.Empty;
+		SCR_Faction side = SCR_Faction.Cast(manager.GetFactionByKey(faction));
+		if (!side || !side.GetCallsignInfo())
+			return string.Empty;
+		SCR_FactionCallsignInfo info = side.GetCallsignInfo();
+		string label = WidgetManager.Translate(info.GetCallsignFormat(false), info.GetCompanyCallsignName(c), info.GetPlatoonCallsignName(p), info.GetSquadCallsignName(s));
+		label.TrimInPlace();
+		return label;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Read exactly the authored entries used by GC_LobbyManager.RegisterGroupMembers.
 	//! This never spawns characters or chooses a random variant.
 	protected void CollectPlayerSlots(IEntitySource source)
@@ -232,8 +251,15 @@ class GC_MissionMetadataExport
 		string callsign;
 		source.Get("m_sGC_ManualCallsign", callsign);
 		callsign.TrimInPlace();
+		string companyIndex, platoonIndex, squadIndex, description;
+		source.Get("m_iGC_CallsignCompany", companyIndex);
+		source.Get("m_iGC_CallsignPlatoon", platoonIndex);
+		source.Get("m_iGC_CallsignSquad", squadIndex);
+		source.Get("m_sGC_Description", description);
 		string faction;
 		source.Get("m_faction", faction);
+		if (callsign.IsEmpty())
+			callsign = ResolveGroupCallsign(faction, companyIndex, platoonIndex, squadIndex);
 		AddUnique(m_aFactions, faction);
 		array<ResourceName> prefabs = {};
 		source.Get("m_aUnitPrefabSlots", prefabs);
@@ -247,6 +273,10 @@ class GC_MissionMetadataExport
 			GC_MissionMetadataSlot slot = new GC_MissionMetadataSlot();
 			slot.m_sGroup = groupName;
 			slot.m_sCallsign = callsign;
+			slot.m_sCallsignCompanyIndex = companyIndex;
+			slot.m_sCallsignPlatoonIndex = platoonIndex;
+			slot.m_sCallsignSquadIndex = squadIndex;
+			slot.m_sGroupDescription = description;
 			slot.m_iIndex = index;
 			slot.m_sFaction = faction;
 			slot.m_sPrefab = prefab;
