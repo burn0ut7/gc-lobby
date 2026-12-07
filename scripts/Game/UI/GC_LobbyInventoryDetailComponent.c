@@ -169,11 +169,16 @@ class GC_LobbyInventoryDetailComponent : ScriptedWidgetComponent
 		}
 
 		array<IEntity> groupedItems = {};
+		array<string> groupedDisplayNames = {};
 		array<ResourceName> groupedPrefabNames = {};
 		array<int> groupedItemCounts = {};
 		array<int> groupedItemCategories = {};
 		foreach (IEntity item : uniqueItems)
 		{
+			string itemName = GetItemDisplayName(item).Trim();
+			if (itemName.IsEmpty())
+				continue;
+
 			ResourceName prefabName = GetItemPrefabName(item);
 
 			int groupIndex = -1;
@@ -183,6 +188,7 @@ class GC_LobbyInventoryDetailComponent : ScriptedWidgetComponent
 			if (groupIndex == -1)
 			{
 				groupedItems.Insert(item);
+				groupedDisplayNames.Insert(itemName);
 				groupedPrefabNames.Insert(prefabName);
 				groupedItemCounts.Insert(1);
 				groupedItemCategories.Insert(GetItemCategory(item));
@@ -210,7 +216,7 @@ class GC_LobbyInventoryDetailComponent : ScriptedWidgetComponent
 				if (!row)
 					break;
 
-				CreateItemCell(row, groupedItems[i], groupedItemCounts[i]);
+				CreateItemCell(row, groupedItems[i], groupedItemCounts[i], groupedDisplayNames[i]);
 				categoryItemCount++;
 			}
 		}
@@ -272,7 +278,7 @@ class GC_LobbyInventoryDetailComponent : ScriptedWidgetComponent
 		return "OTHER";
 	}
 
-	protected void CreateItemCell(Widget row, IEntity item, int itemCount)
+	protected void CreateItemCell(Widget row, IEntity item, int itemCount, string itemName)
 	{
 		if (!row || !item)
 			return;
@@ -293,13 +299,6 @@ class GC_LobbyInventoryDetailComponent : ScriptedWidgetComponent
 		TextWidget nameText = TextWidget.Cast(cell.FindAnyWidget("ItemName"));
 		if (!nameText)
 			return;
-
-		string itemName = GetItemDisplayName(item);
-		if (itemName.IsEmpty())
-		{
-			PrintFormat("GC | Lobby inventory detail found unnamed visible item: prefab=%1 entity=%2", GetItemPrefabName(item), item);
-			itemName = "UNNAMED ITEM";
-		}
 
 		nameText.SetText(itemName);
 
