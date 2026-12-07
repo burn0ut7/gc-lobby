@@ -68,7 +68,7 @@ FrameWidgetClass {
          Name "playerRender"
          Slot FrameWidgetSlot "{6A142E93D253C20D}" {
           Anchor 0 0 0 1
-          Alignment 0.5 0
+          Alignment 0.466 0
           OffsetLeft 0
           OffsetTop -124
           SizeX 1081
