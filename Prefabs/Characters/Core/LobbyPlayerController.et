@@ -8,6 +8,7 @@ GC_LobbyPlayerController : "{225E51284CC95CFA}Prefabs/Characters/Core/DefaultPla
   GC_LobbyHUDManagerComponent "{2FDC275D9EBCDB8B}" {
    InfoDisplays {
     SCR_NotificationsLogDisplay "{5D48A2D375D2BB6D}" {
+     m_LayoutPath "{8726F4DD76FA4DB8}UI/layouts/Common/Lobby_Notifications.layout"
      m_bIsEnabled 1
     }
     SCR_InfoDisplay "{6A115D5DFF7ED901}" {

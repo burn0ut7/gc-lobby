@@ -1,0 +1,62 @@
+FrameWidgetClass {
+ Name "NotificationsLog"
+ Slot FrameWidgetSlot "{5D44B7C56EBEFDB6}" {
+  PositionX 0
+  OffsetLeft 0
+  PositionY 17
+  OffsetTop 17
+  SizeX 1920
+  OffsetRight -1920
+  SizeY 1080
+  OffsetBottom -1097
+ }
+ Color 1 1 1 1
+ components {
+  SCR_FadeUIComponent "{5878BB6DAB80F026}" {
+   m_fFadeInAnimationSpeed 4
+   m_fFadeOutAnimationSpeed 4
+  }
+  GC_LobbyNotificationsLogComponent "{5D7C85B7BFBEF81E}" {
+   m_fNotificationDisplayTime 10
+  }
+ }
+ {
+  VerticalLayoutWidgetClass "{586AB611D4E07521}" {
+   Name "VerticalLayout0"
+   Slot FrameWidgetSlot "{586AB611D4E07572}" {
+    Anchor 1 1 1 1
+    PositionX -8
+    OffsetLeft -8
+    OffsetTop 0
+    SizeX 200
+    OffsetRight -192
+    SizeY 324
+    OffsetBottom -324
+    Alignment 1 1
+    SizeToContent 1
+   }
+   {
+    VerticalLayoutWidgetClass "{00000000429CE56B}" {
+     Name "NotificationHolder"
+     Slot LayoutSlot "{586AB611D48FD660}" {
+      Padding 0 0 0 0
+     }
+     Color 1 1 1 1
+     "Fill Origin" Bottom
+    }
+    VerticalLayoutWidgetClass "{5D54BD019B7217CC}" {
+     Name "PriorityNotificationHolder"
+     Slot LayoutSlot "{5D54BD019B7217AB}" {
+     }
+     "Fill Origin" Bottom
+    }
+    SizeLayoutWidgetClass "{66C6CCBE5DAECC0C}" : "{13E3CB2277C46F85}UI/layouts/HUD/Notifications/Notifications_SaveWarning.layout" {
+     Name "SaveWarning"
+     Slot LayoutSlot "{66C6CCBA59DAEAB6}" {
+     }
+     "Is Visible" 0
+    }
+   }
+  }
+ }
+}
