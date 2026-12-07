@@ -33,8 +33,10 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	bool GC_SetupActive()
 	{
+		if (!m_GC_SetupCharacter)
+			return false;
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (!mode || mode.GetState() != SCR_EGameModeState.GAME || !m_GC_SetupCharacter
+		if (!mode || mode.GetState() != SCR_EGameModeState.GAME
 			|| GetControlledEntity() != m_GC_SetupCharacter || !SCR_AIDamageHandling.IsAlive(m_GC_SetupCharacter))
 			return false;
 		float now = GetGame().GetWorld().GetWorldTime();
@@ -95,7 +97,7 @@ modded class GC_LobbyPlayerController
 	override void OnUpdate(float timeSlice)
 	{
 		super.OnUpdate(timeSlice);
-		if (GetGame().GetPlayerController() != this || !GC_IsAuthoredStagingInputRestricted(GC_LobbyFreezeComponent.GetInstance()))
+		if (Replication.IsServer() || GetGame().GetPlayerController() != this || !GC_IsAuthoredStagingInputRestricted(GC_LobbyFreezeComponent.GetInstance()))
 			return;
 
 		ActionManager actions = GetActionManager();

@@ -48,10 +48,10 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	static GC_LobbyFreezeComponent GetInstance()
 	{
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (!mode || !GC_LobbyManager.GetManager())
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (!manager)
 			return null;
-		GC_LobbyFreezeComponent component = GC_LobbyFreezeComponent.Cast(mode.FindComponent(GC_LobbyFreezeComponent));
+		GC_LobbyFreezeComponent component = GC_LobbyFreezeComponent.Cast(manager.GetOwner().FindComponent(GC_LobbyFreezeComponent));
 		if (!component || component.m_bShutdown)
 			return null;
 		return component;
@@ -60,6 +60,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnStateChanged()
 	{
+		WakeCountdown();
 		m_OnChanged.Invoke();
 	}
 
@@ -212,13 +213,14 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//! Called from the owning game-mode transition, including native mission end.
 	void OnPhaseChanged()
 	{
+		WakeCountdown();
 		if (GetInstance() != this || !Replication.IsServer())
 			return;
 		m_mSafePositions.Clear();
 		m_fSecondElapsed = 0;
 		m_iRemainingSeconds = 0;
 		m_bClosedStagingEditors = false;
-		if (GC_LobbyGameMode.GetGameMode().GetState() == SCR_EGameModeState.GAME && HasStagingAreas())
+		if (m_iConfiguredSeconds > 0 && GC_LobbyGameMode.GetGameMode().GetState() == SCR_EGameModeState.GAME && HasStagingAreas())
 			m_iRemainingSeconds = m_iConfiguredSeconds;
 		m_iRevision++;
 		Replication.BumpMe();
@@ -229,7 +231,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//! Admin scope is independent of setup-zone enrollment.
 	bool AffectsPlayer(int playerId)
 	{
-		if (GetInstance() != this || !IsFreezeActive())
+		if (m_iRemainingSeconds <= 0 || GetInstance() != this || !IsFreezeActive())
 			return false;
 		if (!m_bSelectedPlayersOnly)
 			return true;
@@ -497,12 +499,31 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	override protected void EOnFrame(IEntity owner, float timeSlice)
 	{
-		UpdateCountdownPresentation();
+		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		bool active;
+		if (mode == owner && manager)
+		{
+			SCR_EGameModeState phase = mode.GetState();
+			if (phase == SCR_EGameModeState.BRIEFING)
+				active = RplSession.Mode() != RplMode.Dedicated && manager.HasReadyDeadline();
+			else if (phase == SCR_EGameModeState.GAME)
+			{
+				active = m_iRemainingSeconds > 0 || (Replication.IsServer() && m_bLockLimitedEditorAfterStaging && !m_bClosedStagingEditors);
+				if (!active && RplSession.Mode() != RplMode.Dedicated && GetAuthoredDuration() > 0)
+					active = manager.GetPhaseElapsedTime() < GetAuthoredDuration();
+			}
+		}
+		if (RplSession.Mode() != RplMode.Dedicated && (active || m_wCountdown || m_iDisplayedFreezeRevision >= 0))
+			UpdateCountdownPresentation();
+		if (!active)
+		{
+			ClearEventMask(owner, EntityEvent.FRAME);
+			return;
+		}
 		if (Replication.IsServer() && !m_bClosedStagingEditors && IsLimitedEditorLocked())
 			CloseStagingEditors();
-		if (GetInstance() != this || !IsFreezeActive())
-			return;
-		if (!Replication.IsServer())
+		if (!Replication.IsServer() || !IsFreezeActive())
 			return;
 		m_fBoundaryElapsed += timeSlice;
 		if (m_fBoundaryElapsed >= 0.1)
@@ -528,11 +549,23 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void WakeCountdown()
+	{
+		if (!m_bShutdown && !SCR_Global.IsEditMode() && !IsCountdownScheduled())
+			SetEventMask(GetOwner(), EntityEvent.FRAME);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsCountdownScheduled()
+	{
+		return SCR_Enum.HasPartialFlag(GetEventMask(), EntityEvent.FRAME);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
-		if (!SCR_Global.IsEditMode())
-			SetEventMask(owner, EntityEvent.FRAME);
+		WakeCountdown();
 	}
 
 	//------------------------------------------------------------------------------------------------

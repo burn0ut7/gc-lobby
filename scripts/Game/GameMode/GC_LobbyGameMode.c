@@ -54,12 +54,9 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 		if (GetState() == SCR_EGameModeState.PREGAME && AudioSystem.GetMasterVolume(AudioSystem.SFX) > 0)
 			UpdateLocalPhaseAudio();
 
-		PlayerController controller = GetGame().GetPlayerController();
-		if (!controller)
-			return;
 		if (GetState() == SCR_EGameModeState.GAME)
 		{
-			GC_LobbyPlayerController lobbyController = GC_LobbyPlayerController.Cast(controller);
+			GC_LobbyPlayerController lobbyController = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 			if (lobbyController)
 				lobbyController.GC_EnsureEndingHud(GC_LobbyManager.GetManager());
 		}

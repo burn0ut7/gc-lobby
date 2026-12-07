@@ -2053,6 +2053,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		// after every snapshot-owned domain has loaded so presentation can re-read
 		// the complete replicated state.
 		m_OnLobbyPhaseChanged.Invoke(GetLobbyPhase());
+		WakeReadyCountdown();
 		return true;
 	}
 
@@ -5342,6 +5343,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		m_fReadyDeadline = GetPhaseElapsedTime() + READY_COUNTDOWN_SECONDS;
+		WakeReadyCountdown();
 		Rpc(RpcDo_ReadyDeadline, m_fReadyDeadline);
 		GetGame().GetCallqueue().CallLater(FinishReadyCountdown, READY_COUNTDOWN_SECONDS * 1000);
 	}
@@ -5397,12 +5399,29 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		return Math.Max(0, m_fReadyDeadline - elapsed);
 	}
 
+	bool HasReadyDeadline()
+	{
+		return m_fReadyDeadline > 0;
+	}
+
+	protected void WakeReadyCountdown()
+	{
+		if (!HasReadyDeadline() || RplSession.Mode() == RplMode.Dedicated)
+			return;
+		GC_LobbyFreezeComponent freeze = GC_LobbyFreezeComponent.Cast(GetOwner().FindComponent(GC_LobbyFreezeComponent));
+		if (freeze)
+			freeze.WakeCountdown();
+	}
+
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
 	protected void RpcDo_ReadyDeadline(float deadline)
 	{
 		if (!Replication.IsServer() && GetManager() == this)
+		{
 			m_fReadyDeadline = deadline;
+			WakeReadyCountdown();
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
