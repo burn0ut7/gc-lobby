@@ -170,7 +170,13 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 	protected void GC_WriteLaunchReceipt()
 	{
 		if (GetGameMode() == this && RplSession.Mode() == RplMode.Dedicated && Replication.IsServer())
+		{
 			GC_ServerLaunchReceipt.Write();
+			string briefingLaunchId;
+			GC_LobbyManager manager = GC_LobbyManager.GetManager();
+			if (manager && System.GetCLIParam("gcBriefingLaunchId", briefingLaunchId))
+				manager.GC_StartEventBriefing(briefingLaunchId);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

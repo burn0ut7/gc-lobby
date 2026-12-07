@@ -361,6 +361,9 @@ $required = @(@($metadata.requiredAddonIds) + @($versionPins.Keys) |
     ForEach-Object { Get-AddonGuid $_ })
 if ($WorkerDirectory) {
     $assignment = Get-Content -LiteralPath (Join-Path $WorkerDirectory 'assignment.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($assignment.briefingLaunchId) {
+        $briefingLaunchId = [guid]::ParseExact($assignment.briefingLaunchId, 'D').ToString('D')
+    }
     if ($scenario -ne $assignment.scenario -or ($assignment.world -and $assignment.world -ne $world)) { throw 'Catalogue scenario or world differs from the selected header.' }
     # GC Missions Dev owns its runtime list. Private profiles for other addons can supply extra roots.
     if ($metadata.ownerId -ne '62D55563549DA97C') {
@@ -672,6 +675,7 @@ try {
     $nonce = [guid]::NewGuid().ToString()
     $ownerStop = Join-Path $profilePath ("gc-launch.stop." + $nonce)
     $arguments = @('-profile',$profilePath,'-gcLaunchId',$nonce,'-maxFPS','60')
+    if ($briefingLaunchId) { $arguments += @('-gcBriefingLaunchId',$briefingLaunchId) }
     if ($Local) {
         Write-Warning 'Local addon test uses -server and does not apply server JSON hosting settings.'
         $stage = [IO.Directory]::CreateDirectory((Join-Path $profilePath "local-$nonce")).FullName

@@ -21,6 +21,7 @@ Settings fields:
 | `startupTimeoutSeconds` | Optional acknowledgement deadline, default 180 |
 | `pollSeconds` | Optional queue interval, default 3 |
 | `localBaseProject` | Optional base-game `.gproj` for a local development installation |
+| `lobbyProfileConfig` | Path to the server's private `GCLobby.json` for event-bound launches using fresh profiles. The direct worker copies its website configuration into the private run profile. The `startMission` launcher uses its configured server profile. |
 
 The worker writes a launch plan, starts a child without a shell, and waits for
 `<launch profile>/profile/GCLaunchReceipt.json`. GC Lobby's own game mode writes

@@ -25,6 +25,15 @@ def read(path):
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
+def event_briefing_id(assignment):
+    binding = assignment.get("manifest", {}).get("briefingLaunchId")
+    if binding is None:
+        return None
+    if uuid.UUID(binding) != uuid.UUID(assignment["requestId"]):
+        raise ValueError("Briefing launch ID does not match this assignment")
+    return str(uuid.UUID(binding))
+
+
 def save(path, value):
     temporary = path.with_suffix(".tmp")
     with temporary.open("w", encoding="utf-8") as stream:
@@ -161,8 +170,12 @@ class Worker:
         run = self.directory / str(uuid.uuid4())
         run.mkdir()
         required = [guid(x) for x in manifest["requiredAddonIds"] + profile.get("requiredAddonIds", [])]
-        save(run / "assignment.json", {"scenario": scenario, "requiredAddonIds": required,
-                                      "world": manifest.get("metadata", {}).get("world")})
+        job = {"scenario": scenario, "requiredAddonIds": required,
+               "world": manifest.get("metadata", {}).get("world")}
+        binding = event_briefing_id(assignment)
+        if binding:
+            job["briefingLaunchId"] = binding
+        save(run / "assignment.json", job)
         timeout = int(settings.get("startupTimeoutSeconds", 600))
         if not 1 <= timeout <= 86400:
             raise ValueError("Invalid mission startup timeout")
@@ -284,6 +297,13 @@ class Worker:
                 run.mkdir()
                 nonce = str(uuid.uuid4())
                 args, profile = arguments(plan, self.settings["executable"], run, nonce, self.settings.get("localBaseProject"))
+                binding = event_briefing_id(assignment)
+                if binding:
+                    website = read(self.settings["lobbyProfileConfig"])["website"]
+                    private = profile / "profile"
+                    private.mkdir(exist_ok=True)
+                    save(private / "GCLobby.json", {"website": website})
+                    args.extend(["-gcBriefingLaunchId", binding])
                 save(run / "plan.json", plan)
                 self.stop_child()
                 self.state.update(phase="starting", run=str(run), nonce=nonce)

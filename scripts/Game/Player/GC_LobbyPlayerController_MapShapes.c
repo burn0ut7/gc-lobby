@@ -8,6 +8,9 @@ modded class GC_LobbyPlayerController
 	protected bool m_bGC_MapAdmin;
 	protected bool m_bGC_MapSubscribed;
 	protected float m_fGC_MapSubscribeAt;
+	protected string m_sGC_SentEventBoard;
+	protected string m_sGC_EventParts;
+	protected ref GC_EventMapBoard m_GC_LocalEventBoard;
 
 	//------------------------------------------------------------------------------------------------
 	override protected void OnInit(IEntity owner)
@@ -104,6 +107,9 @@ modded class GC_LobbyPlayerController
 			m_GC_MapMarkers.Stop();
 		m_GC_MapMarkers = null;
 		m_bGC_MapSubscribed = false;
+		m_sGC_SentEventBoard = "";
+		m_sGC_EventParts = "";
+		m_GC_LocalEventBoard = null;
 		super.ShutdownLobbyPresentation();
 	}
 
@@ -161,9 +167,16 @@ modded class GC_LobbyPlayerController
 		int revision = mode.GetMapShapes().GetRevision();
 		if (revision == m_iGC_MapRevision && factionKey == m_sGC_MapFaction && showAdmin == m_bGC_MapAdmin)
 			return;
+		bool initial = m_iGC_MapRevision == -1;
 		m_iGC_MapRevision = revision;
 		m_sGC_MapFaction = factionKey;
 		m_bGC_MapAdmin = showAdmin;
+		string eventBoard = manager.GC_GetEventBoard(factionKey);
+		if (eventBoard != m_sGC_SentEventBoard || (initial && !eventBoard.IsEmpty()))
+		{
+			m_sGC_SentEventBoard = eventBoard;
+			GC_SendEventBoard(mode, eventBoard);
+		}
 		array<int> counts = {}, colors = {}, fills = {};
 		array<bool> inverted = {};
 		array<float> widths = {};
@@ -198,6 +211,66 @@ modded class GC_LobbyPlayerController
 	array<int> openLines = {}, worldWidthLines = {};
 	metadata.ReadValue("openLines", openLines);
 	metadata.ReadValue("worldWidthLines", worldWidthLines);
-	m_GC_MapShapes.Receive(generation, counts, colors, fills, inverted, widths, points, names, frameBounds, openLines, worldWidthLines);
+		m_GC_MapShapes.Receive(generation, counts, colors, fills, inverted, widths, points, names, frameBounds, openLines, worldWidthLines);
+	}
+
+	GC_EventMapBoard GC_GetLocalEventBoard()
+	{
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (!m_GC_LocalEventBoard || !manager || GetGame().GetPlayerController() != this)
+			return null;
+		Faction faction = manager.GetPlayerFaction(GetPlayerId());
+		if (faction && faction.GetFactionKey() == m_GC_LocalEventBoard.faction)
+			return m_GC_LocalEventBoard;
+		return null;
+	}
+
+	protected void GC_SendEventBoard(GC_LobbyGameMode mode, string data)
+	{
+		RplId modeId = Replication.FindItemId(mode);
+		int start;
+		int length = data.Length();
+		while (true)
+		{
+			int end = Math.Min(start + 8192, length);
+			// A chunk is an RPC string and must end on a UTF-8 character boundary.
+			while (end < length && (data.ToAscii(end) & 0xc0) == 0x80)
+				end--;
+			string part;
+			if (end > start)
+				part = data.Substring(start, end - start);
+			if (GetGame().GetPlayerController() == this)
+				GC_RpcDo_EventBoard(modeId, start == 0, end == length, part);
+			else
+				Rpc(GC_RpcDo_EventBoard, modeId, start == 0, end == length, part);
+			if (end == length)
+				break;
+			start = end;
+		}
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void GC_RpcDo_EventBoard(RplId modeId, bool first, bool last, string part)
+	{
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (!manager || GetGame().GetPlayerController() != this || Replication.FindItemId(manager.GetOwner()) != modeId)
+			return;
+		if (first)
+		{
+			m_sGC_EventParts = "";
+			m_GC_LocalEventBoard = null;
+		}
+		m_sGC_EventParts += part;
+		if (!last)
+			return;
+		if (!m_sGC_EventParts.IsEmpty())
+		{
+			JsonLoadContext json = new JsonLoadContext(false);
+			GC_EventMapBoard board;
+			if (json.LoadFromString(m_sGC_EventParts) && json.ReadValue("board", board))
+				m_GC_LocalEventBoard = board;
+		}
+		m_sGC_EventParts = "";
+		manager.m_OnBriefingMarkersChanged.Invoke(0);
 	}
 }

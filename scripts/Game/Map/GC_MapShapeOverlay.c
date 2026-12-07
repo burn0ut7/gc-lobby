@@ -16,6 +16,8 @@ class GC_MapShapeOverlay
 	protected ref array<bool> m_aInverted = {};
 	protected ref array<string> m_aNames = {};
 	protected ref array<int> m_aOpenLines = {}, m_aWorldWidthLines = {};
+	protected ref GC_EventMapBoard m_EventBoard;
+	protected int m_iBaseShapes, m_iBasePoints, m_iBaseOpenLines, m_iBaseWorldWidths;
 	protected bool m_bProjectionDirty;
 	protected bool m_bGeometryDirty;
 	protected float m_fProjectedX;
@@ -64,6 +66,11 @@ class GC_MapShapeOverlay
 			BuildPresentation();
 		}
 
+		// Native faction replication and owner RPCs can arrive in either order.
+		GC_EventMapBoard board = controller.GC_GetLocalEventBoard();
+		if (board != m_EventBoard)
+			SetEventBoard(board);
+
 		// The open map needs sizing/projection only. Geometry arrives on authority changes.
 		float width, height;
 		m_Canvas.GetScreenSize(width, height);
@@ -109,8 +116,29 @@ class GC_MapShapeOverlay
 		m_aWorldWidthLines.Clear();
 		if (worldWidthLines)
 			m_aWorldWidthLines.Copy(worldWidthLines);
+		m_EventBoard = null;
+		m_iBaseShapes = counts.Count();
+		m_iBasePoints = points.Count();
+		m_iBaseOpenLines = m_aOpenLines.Count();
+		m_iBaseWorldWidths = m_aWorldWidthLines.Count();
 		if (m_Canvas)
 			BuildPresentation();
+	}
+
+	protected void SetEventBoard(GC_EventMapBoard board)
+	{
+		m_aCounts.Resize(m_iBaseShapes);
+		m_aColors.Resize(m_iBaseShapes);
+		m_aFills.Resize(m_iBaseShapes);
+		m_aInverted.Resize(m_iBaseShapes);
+		m_aWidths.Resize(m_iBaseShapes);
+		m_aPoints.Resize(m_iBasePoints);
+		m_aOpenLines.Resize(m_iBaseOpenLines);
+		m_aWorldWidthLines.Resize(m_iBaseWorldWidths);
+		m_EventBoard = board;
+		if (board)
+			board.AppendShapes(m_aCounts, m_aColors, m_aFills, m_aInverted, m_aWidths, m_aPoints, m_aOpenLines, m_aWorldWidthLines);
+		BuildPresentation();
 	}
 
 	//------------------------------------------------------------------------------------------------
