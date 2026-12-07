@@ -42,15 +42,15 @@ StringTable {
   CustomStringTableItem "{DC391DA320AF3022}" { Id "GC-Loadout_Continue" Target_en_us "Continue" }
   CustomStringTableItem "{DC391DA320AF3001}" { Id "GC-Loadout_Saved" Target_en_us "SAVED PREFABS" }
   CustomStringTableItem "{DC391DA320AF3002}" { Id "GC-Loadout_Faction" Target_en_us "FACTION" }
-  CustomStringTableItem "{DC391DA320AF3003}" { Id "GC-Loadout_Group" Target_en_us "TEAM" }
+  CustomStringTableItem "{DC391DA320AF3003}" { Id "GC-Loadout_Group" Target_en_us "BRANCH" }
   CustomStringTableItem "{DC391DA320AF3004}" { Id "GC-Loadout_Name" Target_en_us "NAME" }
-  CustomStringTableItem "{DC391DA320AF3005}" { Id "GC-Loadout_Close" Target_en_us "Close" }
+  CustomStringTableItem "{DC391DA320AF3005}" { Id "GC-Loadout_Close" Target_en_us "X" }
   CustomStringTableItem "{DC391DA320AF3006}" { Id "GC-Loadout_Load" Target_en_us "Load" }
   CustomStringTableItem "{DC391DA320AF3007}" { Id "GC-Loadout_Save" Target_en_us "Save" }
   CustomStringTableItem "{DC391DA320AF3008}" { Id "GC-Loadout_Inherit" Target_en_us "Inherit" }
   CustomStringTableItem "{DC391DA320AF3009}" { Id "GC-Loadout_Duplicate" Target_en_us "Duplicate" }
   CustomStringTableItem "{DC391DA320AF300A}" { Id "GC-Loadout_LoadFailed" Target_en_us "Cannot load. For a newly saved prefab, stop and restart Play, then load again." }
-  CustomStringTableItem "{DC391DA320AF300B}" { Id "GC-Loadout_InvalidName" Target_en_us "Enter a faction, team and name. Use letters, numbers, spaces, hyphens or underscores." }
+  CustomStringTableItem "{DC391DA320AF300B}" { Id "GC-Loadout_InvalidName" Target_en_us "Enter a faction, branch and name. Use letters, numbers, spaces, hyphens or underscores." }
   CustomStringTableItem "{DC391DA320AF300C}" { Id "GC-Loadout_NameExists" Target_en_us "That name already exists. Enter a new name." }
   CustomStringTableItem "{DC391DA320AF300D}" { Id "GC-Loadout_CreateFailed" Target_en_us "Could not create the prefab. Check the destination before trying again." }
   CustomStringTableItem "{DC391DA320AF300E}" { Id "GC-Loadout_SavedOk" Target_en_us "Prefab saved." }
@@ -213,7 +213,7 @@ StringTable {
   }
   CustomStringTableItem "{DC391DA320AF5051}" {
    Id "GC-Loadout_AllTeams"
-   Target_en_us "Choose team"
+   Target_en_us "Choose branch"
   }
   CustomStringTableItem "{6B02000100000001}" { Id "GC-Jip_Title" Target_en_us "JOIN IN PROGRESS" }
   CustomStringTableItem "{6B02000100000002}" { Id "GC-Jip_Offer" Target_en_us "Double-press J to join your group. Available once this mission." }

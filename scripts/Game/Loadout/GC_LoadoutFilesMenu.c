@@ -72,7 +72,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		ChimeraWorld world = GetGame().GetWorld();
 		if (world)
 			m_PreviewManager = world.GetItemPreviewManager();
-		m_Group.SetPlaceholderText("My Team");
+		m_Group.SetPlaceholderText("My Branch");
 		m_Name.SetPlaceholderText("Base");
 		m_VariantPicker = SCR_ComboBoxComponent.Cast(root.FindAnyWidget("VariantPrefab").FindHandler(SCR_ComboBoxComponent));
 		m_VariantPicker.m_OnChanged.Insert(OnVariantPrefabChanged);

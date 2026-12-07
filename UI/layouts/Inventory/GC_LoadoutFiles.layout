@@ -1,10 +1,9 @@
 FrameWidgetClass { Name "LoadoutFiles" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Z Order" 10000 {
  BlurWidgetClass { Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.305 0.305 0.305 1 Intensity 0.5 "Ignore Cursor" 1 }
  PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0 0 0 0.25 style full }
- FrameWidgetClass { Name "Dialog" Slot FrameWidgetSlot { Anchor 0.055 0.055 0.945 0.945 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
+ FrameWidgetClass { Name "Dialog" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
  PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0 0 0 0.97 style full "Ignore Cursor" 1 }
- TextWidgetClass { Name "Title" Slot FrameWidgetSlot { Anchor 0.03 0.03 0.7 0.1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "#GC-Loadout_Title" "Font Size" 36 Color 1 1 1 1 "Ignore Cursor" 1 }
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Close" Slot FrameWidgetSlot { Anchor 0.83 0.03 0.97 0.1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Close" Slot FrameWidgetSlot { Anchor 1 0 1 0 OffsetLeft -64 OffsetTop 10 OffsetRight 10 OffsetBottom -64 } }
  PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.03 0.115 0.97 0.115 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -1 } Color 0.3 0.3 0.3 1 style full "Ignore Cursor" 1 }
  ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Current" Slot FrameWidgetSlot { Anchor 0.03 0.15 0.34 0.22 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.03 0.235 0.34 0.29 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.35 0.35 0.35 0.8 style pixel_outline "Ignore Cursor" 1 }
