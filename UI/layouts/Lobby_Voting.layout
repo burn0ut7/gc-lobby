@@ -8,6 +8,6 @@ FrameWidgetClass {
   FrameWidgetClass { Name "VotingCards" Slot FrameWidgetSlot { Anchor .04 .19 .96 .89 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
   TextWidgetClass { Name "VotingStatus" Slot FrameWidgetSlot { Anchor .04 .92 .73 .98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
   ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "VotingContinue" }
-  FrameWidgetClass : "{D89BBA18F99053D6}UI/layouts/HUD/Chat/ChatHud.layout" { Name "Chat" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 8 OffsetTop 80 OffsetRight 8 OffsetBottom 0 } }
+  FrameWidgetClass : "{D89BBA18F99053D6}UI/layouts/HUD/Chat/ChatHud.layout" { Name "Chat" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 8 OffsetTop 0 OffsetRight 8 OffsetBottom 0 } }
  }
 }

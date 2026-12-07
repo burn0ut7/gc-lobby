@@ -8,7 +8,7 @@ FrameWidgetClass {
    Name "Chat"
    Slot FrameWidgetSlot "{6A63000000000011}" {
     Anchor 0 0 1 1
-    OffsetLeft 0
+    OffsetLeft 8
     OffsetTop 0
     OffsetRight 0
     OffsetBottom 0

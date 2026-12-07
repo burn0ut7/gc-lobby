@@ -74,3 +74,24 @@ modded class SCR_ChatPanel
 		return style;
 	}
 }
+
+//! Native gameplay and menu chat share this row renderer. Unlike the selector,
+//! it hardcodes the chat atlas and exposes no per-message icon invoker.
+modded class SCR_ChatMessageLineComponent
+{
+	//------------------------------------------------------------------------------------------------
+	override void SetMessage(notnull SCR_ChatMessage msg, notnull SCR_ChatMessageStyle style)
+	{
+		SCR_ChatMessageGeneral general = SCR_ChatMessageGeneral.Cast(msg);
+		if (!general || !GC_LobbyAdminChatChannel.Cast(general.m_Channel) || !GC_LobbyManager.GetManager())
+		{
+			super.SetMessage(msg, style);
+			return;
+		}
+
+		ResourceName previousImageset = CHAT_IMAGESET;
+		CHAT_IMAGESET = style.m_IconImageset;
+		super.SetMessage(msg, style);
+		CHAT_IMAGESET = previousImageset;
+	}
+}

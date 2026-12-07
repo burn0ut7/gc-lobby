@@ -356,7 +356,7 @@ ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.la
   Slot FrameWidgetSlot {
    Anchor 0 0 1 1
    OffsetLeft 8
-   OffsetTop 80
+   OffsetTop 0
    OffsetRight 8
    OffsetBottom 0
   }

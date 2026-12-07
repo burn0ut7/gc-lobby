@@ -3,6 +3,7 @@ class GC_LobbyMenuChat
 {
 	protected MenuBase m_Menu;
 	protected SCR_ChatPanel m_Panel;
+	protected Widget m_MissionTitle;
 	protected InputManager m_InputManager;
 
 	//------------------------------------------------------------------------------------------------
@@ -13,6 +14,9 @@ class GC_LobbyMenuChat
 		if (!panelWidget)
 			return;
 
+		Widget menuBar = menu.GetRootWidget().FindAnyWidget("MenuBar");
+		if (menuBar)
+			m_MissionTitle = menuBar.FindAnyWidget("Title");
 		m_Panel = SCR_ChatPanel.Cast(panelWidget.FindHandler(SCR_ChatPanel));
 		m_InputManager = GetGame().GetInputManager();
 		if (m_Panel && m_InputManager)
@@ -37,6 +41,8 @@ class GC_LobbyMenuChat
 		Close();
 		if (m_Panel)
 			m_Panel.GetWidget().SetVisible(false);
+		if (m_MissionTitle)
+			m_MissionTitle.SetVisible(true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -48,6 +54,14 @@ class GC_LobbyMenuChat
 		if (GetGame().GetMenuManager().GetTopMenu() != m_Menu || !m_Menu.GetRootWidget().IsVisible())
 			Close();
 		m_Panel.OnUpdateChat(timeSlice);
+		if (m_MissionTitle)
+		{
+			bool chatVisible = m_Panel.GetWidget().IsVisible() && (m_Panel.IsOpen()
+				|| (m_Panel.GetFadeInOutAnimator().GetState() != SCR_FadeInOutAnimator.STATE_FADING_DONE
+					&& !SCR_ChatPanelManager.GetInstance().GetMessages().IsEmpty()));
+			if (m_MissionTitle.IsVisible() == chatVisible)
+				m_MissionTitle.SetVisible(!chatVisible);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -65,6 +79,9 @@ class GC_LobbyMenuChat
 		if (m_InputManager)
 			m_InputManager.RemoveActionListener("ChatToggle", EActionTrigger.DOWN, OnToggleRequested);
 		m_InputManager = null;
+		if (m_MissionTitle)
+			m_MissionTitle.SetVisible(true);
+		m_MissionTitle = null;
 		m_Panel = null;
 		m_Menu = null;
 		GetGame().GetCallqueue().CallLater(SCR_ChatPanelManager.GetInstance().OnMenuClosed, 1);
