@@ -843,8 +843,10 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 			return;
 
 		float columnX, columnY, columnWidth, columnHeight;
-		m_wPreviewInteractionArea.GetScreenPos(columnX, columnY);
-		m_wPreviewInteractionArea.GetScreenSize(columnWidth, columnHeight);
+		// Center across the full loadout column, including the space beneath the toolbar.
+		Widget column = m_wPreviewInteractionArea.GetParent();
+		column.GetScreenPos(columnX, columnY);
+		column.GetScreenSize(columnWidth, columnHeight);
 		if (columnWidth <= 0)
 			return;
 
