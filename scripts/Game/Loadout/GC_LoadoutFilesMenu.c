@@ -881,32 +881,38 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void RefreshPreview()
+	protected void RefreshPreview(bool showEquipped = false)
 	{
 		TextWidget message = TextWidget.Cast(GetRootWidget().FindAnyWidget("PreviewStatus"));
-		message.SetText("#GC-Loadout_PreviewUnavailable");
 		if (!m_PreviewManager || !m_Preview)
+		{
+			message.SetText("#GC-Loadout_PreviewUnavailable");
 			return;
+		}
 
-		// The native preview manager owns this entity; never possess or delete it.
-		m_PreviewManager.SetPreviewItem(m_Preview, null);
-		IEntity character = m_Owner;
 		ResourceName previewPrefab = m_sSelected;
 		if (m_iVariant >= 0)
 			previewPrefab = m_Variants.m_aEntries[m_iVariant].m_sVariantPrefab;
-		bool currentPreview = m_bCurrentGear || previewPrefab.IsEmpty();
-		if (!currentPreview)
+		bool equipped = showEquipped || m_bCurrentGear || previewPrefab.IsEmpty();
+		IEntity character = m_Owner;
+		if (!equipped)
 			character = m_PreviewManager.ResolvePreviewEntityForPrefab(previewPrefab);
 		if (!ChimeraCharacter.Cast(character))
+		{
+			m_PreviewManager.SetPreviewItem(m_Preview, null);
+			message.SetText("#GC-Loadout_PreviewUnavailable");
 			return;
-		SCR_CharacterInventoryStorageComponent storage = SCR_CharacterInventoryStorageComponent.Cast(character.FindComponent(SCR_CharacterInventoryStorageComponent));
-		PreviewRenderAttributes attributes;
+		}
+
+		// Use the inventory camera for both subjects. The manager tracks hierarchy changes.
+		SCR_CharacterInventoryStorageComponent storage = SCR_CharacterInventoryStorageComponent.Cast(m_Owner.FindComponent(SCR_CharacterInventoryStorageComponent));
+		PreviewRenderAttributes camera;
 		if (storage && storage.GetAttributes())
-			attributes = PreviewRenderAttributes.Cast(storage.GetAttributes().FindAttribute(SCR_CharacterInventoryPreviewAttributes));
-		if (currentPreview)
-			m_PreviewManager.SetPreviewItem(m_Preview, m_Owner, attributes, true);
+			camera = PreviewRenderAttributes.Cast(storage.GetAttributes().FindAttribute(SCR_CharacterInventoryPreviewAttributes));
+		if (equipped)
+			m_PreviewManager.SetPreviewItem(m_Preview, m_Owner, camera);
 		else
-			m_PreviewManager.SetPreviewItemFromPrefab(m_Preview, previewPrefab, attributes, true);
+			m_PreviewManager.SetPreviewItemFromPrefab(m_Preview, previewPrefab, camera);
 		message.SetText("");
 	}
 
@@ -1343,7 +1349,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			RefreshList();
 			SetFields(target);
 			RefreshRelationship();
-			RefreshPreview();
+			// The child or duplicate kept its parent's gear. Keep the displayed pose as well.
 			RefreshDependencies(true);
 			m_Status.SetText("#GC-Loadout_SavedLoadFailed");
 			return;
@@ -1359,7 +1365,8 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		RefreshList();
 		SetFields(target);
 		RefreshRelationship();
-		RefreshPreview();
+		// Whether written from live gear or just loaded, the equipped character now matches the save.
+		RefreshPreview(true);
 		RefreshActions();
 		RefreshDependencies(true);
 		if (requirementsSaved)
