@@ -1,7 +1,7 @@
 FrameWidgetClass { Name "LoadoutFiles" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Z Order" 10000 {
  ImageWidgetClass { Name "Backdrop" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0 0 0 1 }
  FrameWidgetClass { Name "Dialog" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Close" Slot FrameWidgetSlot { Anchor 1 0 1 0 OffsetLeft -64 OffsetTop 10 OffsetRight 10 OffsetBottom -64 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Close" Slot FrameWidgetSlot { Anchor 0.03 0.9 0.165 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Current" Slot FrameWidgetSlot { Anchor 0.03 0.025 0.34 0.095 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.03 0.110 0.34 0.165 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.35 0.35 0.35 0.8 style pixel_outline "Ignore Cursor" 1 }
  EditBoxWidgetClass : "{E341A258BC700001}UI/layouts/Admin/Lobby_AdminEditBox.layout" { Name "LoadoutSearch" Slot FrameWidgetSlot { Anchor 0.04 0.110 0.33 0.165 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 components { SCR_EventHandlerComponent {} } }
@@ -13,37 +13,37 @@ FrameWidgetClass { Name "LoadoutFiles" Slot FrameWidgetSlot { Anchor 0 0 1 1 Off
  TextWidgetClass { Name "PreviewStatus" Text "" Slot FrameWidgetSlot { Anchor 0.32 0.45 0.65 0.55 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
  PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.69 0.025 0.69 0.79 OffsetLeft 0 OffsetTop 0 OffsetRight -1 OffsetBottom 0 } Color 0.6 0.6 0.6 0.25 style full "Ignore Cursor" 1 }
  FrameWidgetClass { Name "PrefabFields" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
- TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Slot FrameWidgetSlot { Anchor 0.72 0.025 0.94 0.055 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Text "#GC-Loadout_Faction" }
- PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.72 0.060 0.94 0.115 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.35 0.35 0.35 0.8 style pixel_outline "Ignore Cursor" 1 }
- SizeLayoutWidgetClass : "{DC391DA320AE5020}UI/layouts/Inventory/GC_LoadoutScopeSelector.layout" { Name "Faction" Slot FrameWidgetSlot { Anchor 0.72 0.060 0.94 0.115 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Slot FrameWidgetSlot { Anchor 0.72 0.130 0.94 0.160 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Text "#GC-Loadout_Group" }
- PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.72 0.165 0.94 0.220 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.35 0.35 0.35 0.8 style pixel_outline "Ignore Cursor" 1 }
- SizeLayoutWidgetClass : "{DC391DA320AE5020}UI/layouts/Inventory/GC_LoadoutScopeSelector.layout" { Name "Group" Slot FrameWidgetSlot { Anchor 0.72 0.165 0.94 0.220 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Slot FrameWidgetSlot { Anchor 0.72 0.235 0.94 0.265 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Text "#GC-Loadout_Name" }
- PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.72 0.270 0.94 0.325 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.35 0.35 0.35 0.8 style pixel_outline "Ignore Cursor" 1 }
- EditBoxWidgetClass : "{E341A258BC700001}UI/layouts/Admin/Lobby_AdminEditBox.layout" { Name "Name" Slot FrameWidgetSlot { Anchor 0.735 0.270 0.925 0.325 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 }
- TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Slot FrameWidgetSlot { Anchor 0.72 0.340 0.94 0.370 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Text "#GC-Loadout_Icon" }
- SizeLayoutWidgetClass : "{DC391DA320AE5010}UI/layouts/Inventory/GC_LoadoutIconSelector.layout" { Name "RoleSelector" Slot FrameWidgetSlot { Anchor 0.72 0.375 0.94 0.430 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Slot FrameWidgetSlot { Anchor 0.72 0.025 0.97 0.055 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Text "#GC-Loadout_Faction" }
+ PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.72 0.060 0.97 0.115 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.35 0.35 0.35 0.8 style pixel_outline "Ignore Cursor" 1 }
+ SizeLayoutWidgetClass : "{DC391DA320AE5020}UI/layouts/Inventory/GC_LoadoutScopeSelector.layout" { Name "Faction" Slot FrameWidgetSlot { Anchor 0.72 0.060 0.97 0.115 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Slot FrameWidgetSlot { Anchor 0.72 0.130 0.97 0.160 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Text "#GC-Loadout_Group" }
+ PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.72 0.165 0.97 0.220 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.35 0.35 0.35 0.8 style pixel_outline "Ignore Cursor" 1 }
+ SizeLayoutWidgetClass : "{DC391DA320AE5020}UI/layouts/Inventory/GC_LoadoutScopeSelector.layout" { Name "Group" Slot FrameWidgetSlot { Anchor 0.72 0.165 0.97 0.220 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Slot FrameWidgetSlot { Anchor 0.72 0.235 0.97 0.265 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Text "#GC-Loadout_Name" }
+ PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0.72 0.270 0.97 0.325 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.35 0.35 0.35 0.8 style pixel_outline "Ignore Cursor" 1 }
+ EditBoxWidgetClass : "{E341A258BC700001}UI/layouts/Admin/Lobby_AdminEditBox.layout" { Name "Name" Slot FrameWidgetSlot { Anchor 0.735 0.270 0.955 0.325 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 }
+ TextWidgetClass : "{E341A258BC700003}UI/layouts/Admin/Lobby_AdminFieldLabel.layout" { Slot FrameWidgetSlot { Anchor 0.72 0.340 0.97 0.370 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Text "#GC-Loadout_Icon" }
+ SizeLayoutWidgetClass : "{DC391DA320AE5010}UI/layouts/Inventory/GC_LoadoutIconSelector.layout" { Name "RoleSelector" Slot FrameWidgetSlot { Anchor 0.72 0.375 0.97 0.430 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  } }
  FrameWidgetClass { Name "VariantFields" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Is Visible" 0 {
- TextWidgetClass { Name "VariantParent" Slot FrameWidgetSlot { Anchor 0.72 0.025 0.94 0.095 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Wrap 1 "Ignore Cursor" 1 }
- SizeLayoutWidgetClass : "{DC391DA320AE4001}UI/layouts/Inventory/GC_CatalogueSelector.layout" { Name "VariantPrefab" Slot FrameWidgetSlot { Anchor 0.72 0.125 0.94 0.195 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } AllowHeightOverride 0 }
+ TextWidgetClass { Name "VariantParent" Slot FrameWidgetSlot { Anchor 0.72 0.025 0.97 0.095 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 24 Color 1 1 1 1 Wrap 1 "Ignore Cursor" 1 }
+ SizeLayoutWidgetClass : "{DC391DA320AE4001}UI/layouts/Inventory/GC_CatalogueSelector.layout" { Name "VariantPrefab" Slot FrameWidgetSlot { Anchor 0.72 0.125 0.97 0.195 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } AllowHeightOverride 0 }
  } }
- TextWidgetClass { Name "DependencyHeading" Text "#GC-Loadout_RequiredMods" Slot FrameWidgetSlot { Anchor 0.72 0.500 0.94 0.535 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 22 Color 0.75 0.75 0.75 1 "Ignore Cursor" 1 }
- ScrollLayoutWidgetClass { Name "DependencyScroll" Slot FrameWidgetSlot { Anchor 0.72 0.545 0.94 0.815 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Scrollbar Always Visible" 0 {
+ TextWidgetClass { Name "DependencyHeading" Text "#GC-Loadout_RequiredMods" Slot FrameWidgetSlot { Anchor 0.72 0.500 0.97 0.535 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 22 Color 0.75 0.75 0.75 1 "Ignore Cursor" 1 }
+ ScrollLayoutWidgetClass { Name "DependencyScroll" Slot FrameWidgetSlot { Anchor 0.72 0.545 0.97 0.815 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Scrollbar Always Visible" 0 {
  TextWidgetClass { Name "Dependencies" Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 0 } Text "" "Font Size" 20 Wrap 1 "Ignore Cursor" 1 }
  } }
  TextWidgetClass { Name "Status" Text "" Slot FrameWidgetSlot { Anchor 0.03 0.83 0.97 0.89 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 20 Wrap 1 "Ignore Cursor" 1 }
  FrameWidgetClass { Name "FileActions" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } {
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Load" Slot FrameWidgetSlot { Anchor 0.03 0.9 0.20 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Save" Slot FrameWidgetSlot { Anchor 0.22 0.9 0.39 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Inherit" Slot FrameWidgetSlot { Anchor 0.41 0.9 0.58 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Duplicate" Slot FrameWidgetSlot { Anchor 0.60 0.9 0.77 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "AddVariant" Slot FrameWidgetSlot { Anchor 0.79 0.9 0.97 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Load" Slot FrameWidgetSlot { Anchor 0.185 0.9 0.326 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Save" Slot FrameWidgetSlot { Anchor 0.346 0.9 0.487 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Inherit" Slot FrameWidgetSlot { Anchor 0.507 0.9 0.648 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "Duplicate" Slot FrameWidgetSlot { Anchor 0.668 0.9 0.809 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "AddVariant" Slot FrameWidgetSlot { Anchor 0.829 0.9 0.97 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  } }
  FrameWidgetClass { Name "VariantActions" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Is Visible" 0 {
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "VariantLoad" Slot FrameWidgetSlot { Anchor 0.03 0.9 0.24 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "DeleteVariant" Slot FrameWidgetSlot { Anchor 0.27 0.9 0.48 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "VariantLoad" Slot FrameWidgetSlot { Anchor 0.185 0.9 0.395 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "DeleteVariant" Slot FrameWidgetSlot { Anchor 0.415 0.9 0.625 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "VariantSave" Slot FrameWidgetSlot { Anchor 0.75 0.9 0.97 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Is Visible" 0 }
  } }
  } }

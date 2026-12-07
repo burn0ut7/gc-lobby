@@ -386,9 +386,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		string currentFaction, currentBranch;
 		if (ScopeParts(m_sSelected, currentFaction, currentBranch))
 			AddScopeChoice(values, currentFaction);
-		string mount;
-		if (!GC_LoadoutPaths.WorldDirectory(mount).IsEmpty())
-			AddScopeChoice(values, GC_LoadoutPaths.WORLD);
+		AddScopeChoice(values, GC_LoadoutPaths.WORLD);
 		values.Sort();
 		m_Faction.Populate(values, "#GC-Loadout_AllFactions");
 		RefreshTeamChoices();
@@ -1167,6 +1165,12 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 				m_Status.SetText("#GC-Loadout_LoadFailed");
 			else
 				Close();
+			return;
+		}
+		string worldMount;
+		if (m_Faction.GetText() == GC_LoadoutPaths.WORLD && GC_LoadoutPaths.WorldDirectory(worldMount).IsEmpty())
+		{
+			m_Status.SetText("Open a saved, writable world to save loadouts here.");
 			return;
 		}
 		string unitsRoot;

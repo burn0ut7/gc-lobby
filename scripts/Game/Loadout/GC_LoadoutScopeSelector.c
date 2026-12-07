@@ -42,6 +42,14 @@ class GC_LoadoutScopeSelector : GC_AdminSearchFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Destination and branch text also names new folders. Keep existing choices available while editing.
+	override protected void ApplySearch()
+	{
+		if (m_wScrollLayout)
+			m_wScrollLayout.SetSliderPos(0, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OpenList()
 	{
 		super.OpenList();

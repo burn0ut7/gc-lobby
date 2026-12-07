@@ -44,7 +44,7 @@ StringTable {
   CustomStringTableItem "{DC391DA320AF3002}" { Id "GC-Loadout_Faction" Target_en_us "SAVE TO" }
   CustomStringTableItem "{DC391DA320AF3003}" { Id "GC-Loadout_Group" Target_en_us "BRANCH" }
   CustomStringTableItem "{DC391DA320AF3004}" { Id "GC-Loadout_Name" Target_en_us "NAME" }
-  CustomStringTableItem "{DC391DA320AF3005}" { Id "GC-Loadout_Close" Target_en_us "X" }
+  CustomStringTableItem "{DC391DA320AF3005}" { Id "GC-Loadout_Close" Target_en_us "Back" }
   CustomStringTableItem "{DC391DA320AF3006}" { Id "GC-Loadout_Load" Target_en_us "Load" }
   CustomStringTableItem "{DC391DA320AF3007}" { Id "GC-Loadout_Save" Target_en_us "Save" }
   CustomStringTableItem "{DC391DA320AF3008}" { Id "GC-Loadout_Inherit" Target_en_us "Inherit" }
