@@ -396,12 +396,40 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 			RefreshLoadoutPreview();
 	}
 
+	//! Command cards come first without changing the registered roster or slot IDs.
+	protected array<SCR_AIGroup> GetDisplayGroups()
+	{
+		array<SCR_AIGroup> company = {};
+		array<SCR_AIGroup> platoon = {};
+		array<SCR_AIGroup> squads = {};
+		foreach (SCR_AIGroup group : m_LobbyManager.GetGroupsForFaction(m_SelectedFactionKey))
+		{
+			string prefab = FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(group));
+			prefab.ToLower();
+			string description = group.GC_GetDescription();
+			SCR_EditableGroupComponent editable = SCR_EditableGroupComponent.Cast(group.FindComponent(SCR_EditableGroupComponent));
+			if (editable && editable.GetInfo())
+				description += " " + editable.GetInfo().GetName();
+			description.ToLower();
+			if (prefab.Contains("chq") || prefab.Contains("coyhq") || description.Contains("company hq") || description.Contains("company headquarters"))
+				company.Insert(group);
+			else if (prefab.Contains("phq") || prefab.Contains("plhq") || prefab.Contains("plt_hq") || description.Contains("platoon hq") || description.Contains("platoon headquarters"))
+				platoon.Insert(group);
+			else
+				squads.Insert(group);
+		}
+		company.InsertAll(platoon);
+		company.InsertAll(squads);
+		return company;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool HasCurrentGroupTopology()
 	{
 		if (!m_LobbyManager || m_SelectedFactionKey.IsEmpty())
 			return m_aGroupCards.IsEmpty();
 
-		array<SCR_AIGroup> groups = m_LobbyManager.GetGroupsForFaction(m_SelectedFactionKey);
+		array<SCR_AIGroup> groups = GetDisplayGroups();
 		if (groups.Count() != m_aGroupCards.Count())
 			return false;
 
@@ -429,7 +457,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 			return;
 		}
 
-		foreach (SCR_AIGroup group : m_LobbyManager.GetGroupsForFaction(m_SelectedFactionKey))
+		foreach (SCR_AIGroup group : GetDisplayGroups())
         {
             if (!group)
                 continue;
