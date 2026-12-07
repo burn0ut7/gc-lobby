@@ -5,9 +5,9 @@ class GC_LoadoutScopeSelector : GC_AdminSearchFilter
 	//------------------------------------------------------------------------------------------------
 	string GetText()
 	{
-		if (m_aValues.IsEmpty())
-			return m_Input.GetText();
-		return GetFilterValue();
+		string value = m_Input.GetText();
+		value.TrimInPlace();
+		return value;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -26,19 +26,21 @@ class GC_LoadoutScopeSelector : GC_AdminSearchFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Populate(array<string> values, string allLabel)
+	void Populate(array<string> values, string placeholder)
 	{
 		string value = GetText();
-		array<string> labels = {WidgetManager.Translate(allLabel)};
-		array<string> choices = {""};
-		foreach (string option : values)
-		{
-			labels.Insert(option);
-			choices.Insert(option);
-		}
-		SetChoices(labels, choices, choices);
+		SetChoices(values, values, values);
 		SetText(value);
-		SetPlaceholderText(WidgetManager.Translate(allLabel));
+		SetPlaceholderText(WidgetManager.Translate(placeholder));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnChoice(SCR_SelectionWidgetComponent combo, int index)
+	{
+		if (!m_aValues.IsIndexValid(index))
+			return;
+		SetText(m_aValues[index]);
+		m_OnFilterChanged.Invoke();
 	}
 
 	//------------------------------------------------------------------------------------------------
