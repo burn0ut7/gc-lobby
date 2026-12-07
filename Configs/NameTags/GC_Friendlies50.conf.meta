@@ -1,0 +1,11 @@
+MetaFileClass {
+ Name "{AB91F0EC520D71B1}Configs/NameTags/GC_Friendlies50.conf"
+ Configurations {
+  ResourceClass PC {}
+  ResourceClass XBOX_ONE : PC {}
+  ResourceClass XBOX_SERIES : PC {}
+  ResourceClass PS4 : PC {}
+  ResourceClass PS5 : PC {}
+  ResourceClass HEADLESS : PC {}
+ }
+}

@@ -12,6 +12,12 @@ ID/mount is `GlobalConflictsLobbyDev`; its addon GUID remains `6A115D5DFF7ED870`
 Existing resource GUIDs, profile paths, database schema, `Lobby2` tool argument
 keys and the `LOBBY2` compatibility define retain their existing contracts.
 
+## Nametags
+
+GC Lobby uses the vanilla Friendlies HUD with a 50 m limit, including through optics. Its game-mode prefab selects [GC_Friendlies50.conf](Configs/NameTags/GC_Friendlies50.conf). A mission can select [GC_FriendliesBudgeted50.conf](Configs/NameTags/GC_FriendliesBudgeted50.conf) on its game mode’s `SCR_NametagConfigComponent` to use the GC ruleset. Both use the same native collector, visibility rules, icons and names.
+
+The GC ruleset runs full visibility checks, line-of-sight tests and widget styling about 30 times per second when the frame rate allows it. Between those passes, visible labels follow the camera using their last sampled world positions. Picture-in-picture optics retain the vanilla per-frame update. With many non-squad targets, a complete round of obstruction checks can take longer.
+
 ## Player-aware capture
 
 With collection enabled, a dedicated server writes mission lifecycle history and the observed connected-player count. A new player count or phase produces a history snapshot. An empty mission skips periodic performance and statistics snapshots. Player statistics start with a connected player and retain cumulative counters across disconnects. The final departure and the actual mission end are saved.
