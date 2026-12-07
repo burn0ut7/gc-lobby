@@ -47,4 +47,8 @@ FrameWidgetClass { Name "LoadoutFiles" Slot FrameWidgetSlot { Anchor 0 0 1 1 Off
  ButtonWidgetClass : "{DC391DA320AE3002}UI/layouts/Inventory/GC_LoadoutButton.layout" { Name "VariantSave" Slot FrameWidgetSlot { Anchor 0.75 0.9 0.97 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Is Visible" 0 }
  } }
  } }
+ FrameWidgetClass { Name "ActionTooltip" Slot FrameWidgetSlot { Anchor 0 0 0 0 OffsetLeft 0 OffsetTop 0 OffsetRight -500 OffsetBottom -70 } "Z Order" 1 "Is Visible" 0 "Ignore Cursor" 1 {
+ ImageWidgetClass { Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.018 0.018 0.018 1 "Ignore Cursor" 1 }
+ TextWidgetClass { Name "ActionTooltipText" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 12 OffsetTop 5 OffsetRight 12 OffsetBottom 5 } Color 1 1 1 1 "Font Size" 20 Wrap 1 "Vertical Alignment" Center "Ignore Cursor" 1 }
+ } }
 } }

@@ -12,6 +12,10 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 	protected SCR_EventHandlerComponent m_SearchEvents;
 	protected GC_LoadoutIconSelector m_Icon;
 	protected TextWidget m_Status;
+	protected Widget m_ActionTooltip;
+	protected TextWidget m_ActionTooltipText;
+	protected Widget m_HelpTarget;
+	protected float m_fHelpHoverTime;
 	protected ItemPreviewWidget m_Preview;
 	protected ItemPreviewManagerEntity m_PreviewManager;
 	protected ResourceName m_sSelected;
@@ -57,6 +61,8 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			return;
 		}
 		Widget root = GetRootWidget();
+		m_ActionTooltip = root.FindAnyWidget("ActionTooltip");
+		m_ActionTooltipText = TextWidget.Cast(m_ActionTooltip.FindAnyWidget("ActionTooltipText"));
 		m_Faction = GC_LoadoutScopeSelector.Cast(root.FindAnyWidget("Faction").FindHandler(GC_LoadoutScopeSelector));
 		m_Group = GC_LoadoutScopeSelector.Cast(root.FindAnyWidget("Group").FindHandler(GC_LoadoutScopeSelector));
 		m_Faction.m_OnFilterChanged.Insert(OnFactionFilter);
@@ -862,6 +868,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			Close();
 			return;
 		}
+		UpdateActionTooltip(tDelta);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -892,6 +899,81 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		else
 			m_PreviewManager.SetPreviewItemFromPrefab(m_Preview, previewPrefab, attributes, true);
 		message.SetText("");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected Widget GetHelpTarget()
+	{
+		MenuManager menus = GetGame().GetMenuManager();
+		if (menus.GetTopMenu() != this || m_OverwriteDialog || m_DeleteDialog)
+			return null;
+
+		bool mouse = GetGame().GetInputManager().GetLastUsedInputDevice() != EInputDeviceType.GAMEPAD;
+		Widget hit = GetGame().GetWorkspace().GetFocusedWidget();
+		if (mouse)
+			hit = WidgetManager.GetWidgetUnderCursor();
+		while (hit)
+		{
+			SCR_ButtonBaseComponent button = SCR_ButtonBaseComponent.Cast(hit.FindHandler(SCR_ButtonBaseComponent));
+			if (button && m_aButtons.Contains(button))
+				return hit;
+
+			hit = hit.GetParent();
+		}
+		if (!mouse || (m_Faction && m_Faction.IsOpened()) || (m_Group && m_Group.IsOpened()) || (m_VariantPicker && m_VariantPicker.IsOpened()) || (m_Icon && m_Icon.IsExpanded()))
+			return null;
+
+		// Disabled actions have no native hit target, but their help is still useful.
+		int mx, my;
+		WidgetManager.GetMousePos(mx, my);
+		foreach (SCR_ButtonBaseComponent action : m_aButtons)
+		{
+			Widget w = action.GetRootWidget();
+			if (w.IsEnabled() || !w.IsVisible() || !w.GetParent().IsVisible())
+				continue;
+			float x, y, width, height;
+			w.GetScreenPos(x, y);
+			w.GetScreenSize(width, height);
+			if (mx >= x && mx < x + width && my >= y && my < y + height)
+				return w;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void UpdateActionTooltip(float tDelta)
+	{
+		Widget target = GetHelpTarget();
+		if (target != m_HelpTarget)
+		{
+			m_ActionTooltip.SetVisible(false);
+			m_HelpTarget = target;
+			m_fHelpHoverTime = 0;
+		}
+		if (!target || m_ActionTooltip.IsVisible())
+			return;
+		m_fHelpHoverTime += tDelta;
+		if (m_fHelpHoverTime < 0.35)
+			return;
+
+		string action = target.GetName();
+		if (action == "Save" && m_bVariantsDirty)
+			action = "VariantSave";
+		m_ActionTooltipText.SetText("#GC-Loadout_Tip" + action);
+		float x, y, width, height, rootX, rootY, rootWidth, rootHeight;
+		target.GetScreenPos(x, y);
+		target.GetScreenSize(width, height);
+		GetRootWidget().GetScreenPos(rootX, rootY);
+		GetRootWidget().GetScreenSize(rootWidth, rootHeight);
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		float tipWidth = Math.Min(500, workspace.DPIUnscale(rootWidth) - 16);
+		float left = Math.Clamp(workspace.DPIUnscale(x - rootX), 8, workspace.DPIUnscale(rootWidth) - tipWidth - 8);
+		float top = workspace.DPIUnscale(y - rootY) - 76;
+		if (top < 8)
+			top = workspace.DPIUnscale(y + height - rootY) + 6;
+		FrameSlot.SetPos(m_ActionTooltip, left, top);
+		FrameSlot.SetSize(m_ActionTooltip, tipWidth, 70);
+		m_ActionTooltip.SetVisible(true);
 	}
 
 	//------------------------------------------------------------------------------------------------

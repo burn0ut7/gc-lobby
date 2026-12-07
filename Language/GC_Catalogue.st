@@ -266,10 +266,20 @@ StringTable {
   CustomStringTableItem "{7E161126B100000A}" { Id "GC-Loadout_LoadoutSaved" Target_en_us "Loadout saved" }
   CustomStringTableItem "{7E161126B2000001}" { Id "GC-Loadout_SaveGear" Target_en_us "Save gear" }
   CustomStringTableItem "{7E161126B2000002}" { Id "GC-Loadout_SaveVariants" Target_en_us "Save variants" }
-  CustomStringTableItem "{7E161126B2000003}" { Id "GC-Loadout_CreateChild" Target_en_us "Create child" }
+  CustomStringTableItem "{7E161126B2000003}" { Id "GC-Loadout_CreateChild" Target_en_us "Inherent" }
   CustomStringTableItem "{7E161126B2000004}" { Id "GC-Loadout_RemoveVariant" Target_en_us "Remove variant" }
   CustomStringTableItem "{7E161126B3000001}" { Id "GC-Loadout_Search" Target_en_us "Search loadouts" }
   CustomStringTableItem "{7E161126B3000002}" { Id "GC-Audit_Actions" Target_en_us "Admin actions" }
   CustomStringTableItem "{7E161126B3000003}" { Id "GC-Audit_Full" Target_en_us "Full admin audit" }
+  CustomStringTableItem "{AF1301B40DAA0001}" { Id "GC-Loadout_TipCurrent" Target_en_us "Show the gear your character is wearing now." }
+  CustomStringTableItem "{AF1301B40DAA0002}" { Id "GC-Loadout_TipClose" Target_en_us "Return to the inventory and discard any unsaved loadout edits." }
+  CustomStringTableItem "{AF1301B40DAA0003}" { Id "GC-Loadout_TipLoad" Target_en_us "Equip your character with the selected loadout." }
+  CustomStringTableItem "{AF1301B40DAA0004}" { Id "GC-Loadout_TipSave" Target_en_us "Save the gear your character is wearing under the chosen name and destination." }
+  CustomStringTableItem "{AF1301B40DAA0005}" { Id "GC-Loadout_TipInherit" Target_en_us "Create a loadout that follows changes to the selected loadout except where you override it." }
+  CustomStringTableItem "{AF1301B40DAA0006}" { Id "GC-Loadout_TipDuplicate" Target_en_us "Copy the selected loadout under a new name while keeping the same parent." }
+  CustomStringTableItem "{AF1301B40DAA0007}" { Id "GC-Loadout_TipAddVariant" Target_en_us "Add an equipment choice to this loadout, then select which prefab it uses." }
+  CustomStringTableItem "{AF1301B40DAA0008}" { Id "GC-Loadout_TipDeleteVariant" Target_en_us "Remove this choice from the loadout when you save, keeping its prefab file." }
+  CustomStringTableItem "{AF1301B40DAA0009}" { Id "GC-Loadout_TipVariantLoad" Target_en_us "Equip your character with the selected variant." }
+  CustomStringTableItem "{AF1301B40DAA000A}" { Id "GC-Loadout_TipVariantSave" Target_en_us "Save the list of variants for this loadout." }
  }
 }
