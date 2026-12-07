@@ -34,6 +34,22 @@ every mission in one local run and leaves the addons untouched.
 python external/source/mission-launcher/bulk_mission_metadata.py --check
 ```
 
+Refresh runtime requirements and slotting metadata for every mission in one batch:
+
+```powershell
+python external/source/mission-launcher/bulk_mission_metadata.py --all-metadata --write
+```
+
+It reads the saved mission layers, inherited group and character prefabs, faction
+callsign tables, mission overrides and English string tables from the installed
+addons. It updates native roster snapshots in place, including companion catalogs.
+The original slot order and slot identifiers are preserved. A blank authored
+index remains available for the game to assign at runtime. Use `--check` in place of `--write` to
+check for drift. The cache directory contains `roster-coverage.json` with the
+result for each group.
+If the captured slot identities no longer match the saved world, the batch
+identifies the affected roster and stops before changing any catalog.
+
 The JSON report lists each mission's current coverage and runtime addon GUIDs.
 `dependencyEvidence` gives each addon's saved resource reference or the addon
 that requires it. A terrain addon can supply individual props on another map.

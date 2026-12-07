@@ -212,7 +212,11 @@ def main():
     mode.add_argument("--write", action="store_true", help="Refresh resolved headers and clear unverified lists")
     mode.add_argument("--check", action="store_true", help="Exit unsuccessfully if any runtime list is stale, unreviewed or unresolved")
     cli.add_argument("--compact", action="store_true", help="With --write, move the website summary out of resolved mission headers")
+    cli.add_argument("--all-metadata", action="store_true",
+                     help="Refresh the complete catalog's runtime requirements and slotting metadata in one batch")
     args = cli.parse_args()
+    if args.all_metadata and (args.mission or not (args.write or args.check)):
+        cli.error("--all-metadata requires --write or --check and covers every mission")
     if args.compact and not args.write:
         cli.error("--compact requires --write")
     repo = args.repo.resolve(strict=True)
@@ -221,6 +225,16 @@ def main():
     try:
         report = run(repo, assets, args.stock.resolve(strict=True), args.workshop.resolve(strict=True),
                      args.cache_dir.resolve(), args.mission, args.write, args.compact)
+        if args.all_metadata:
+            from bulk_roster_metadata import Resources, run as refresh_rosters
+            sources = [repo, *assets]
+            lobby = Path(__file__).resolve().parents[3]
+            if lobby not in sources:
+                sources.append(lobby)
+            roster_changes = refresh_rosters(repo, Resources(sources, args.stock, args.workshop),
+                                             args.cache_dir / "roster-coverage.json", args.write)
+            if args.check and roster_changes:
+                cli.exit(1, "Mission rosters have changed. Run the bulk update with --write.\n")
     except (ValueError, OSError) as error:
         cli.exit(1, f"Refresh failed: {error}\n")
     if args.check and report["current"] + report["broken"] != len(report["missions"]):
