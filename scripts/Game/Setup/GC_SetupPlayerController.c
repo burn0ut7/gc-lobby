@@ -46,24 +46,23 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	bool GC_IsSetupFrozen()
 	{
-		return GC_SetupActive() && m_bGC_SetupFrozen;
+		return m_bGC_SetupFrozen && GC_SetupActive();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	bool GC_HasSetupReturnWarning()
 	{
-		return GC_SetupActive() && m_fGC_SetupOutsideDeadline > 0;
+		return m_fGC_SetupOutsideDeadline > 0 && GC_SetupActive();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Shared by normal weapon inputs and animation-driven flare firing.
 	bool GC_IsCombatRestricted()
 	{
-		if (!GC_LobbyGameMode.GetGameMode())
-			return false;
+		// Each restriction validates its active mode or resolves its component from it.
 		GC_LobbyFreezeComponent freeze = GC_LobbyFreezeComponent.GetInstance();
 		bool adminFreeze = freeze && freeze.AffectsPlayer(GetPlayerId());
-		return GC_AreAdminControlsFrozen() || adminFreeze || (GC_SetupActive() && m_bGC_SetupSafeStart)
+		return GC_AreAdminControlsFrozen() || adminFreeze || (m_bGC_SetupSafeStart && GC_SetupActive())
 			|| GC_IsAuthoredStagingInputRestricted(freeze);
 	}
 

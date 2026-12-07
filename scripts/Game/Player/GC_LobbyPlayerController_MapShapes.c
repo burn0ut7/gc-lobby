@@ -116,9 +116,8 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	protected void GC_UpdateMapShapes()
 	{
-		if (GetGame().GetPlayerController() != this || !GC_LobbyGameMode.GetGameMode())
-			return;
-		if (m_GC_MapShapes)
+		// The overlay checks the active mode and closes stale presentation.
+		if (m_GC_MapShapes && GetGame().GetPlayerController() == this)
 			m_GC_MapShapes.Update(this);
 	}
 

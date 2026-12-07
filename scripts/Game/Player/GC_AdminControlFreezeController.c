@@ -6,7 +6,7 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	bool GC_AreAdminControlsFrozen()
 	{
-		return GC_LobbyGameMode.GetGameMode() && m_bGC_AdminControlsFrozen && !SCR_Global.IsAdmin(GetPlayerId());
+		return m_bGC_AdminControlsFrozen && GC_LobbyGameMode.GetGameMode() && !SCR_Global.IsAdmin(GetPlayerId());
 	}
 
 	//------------------------------------------------------------------------------------------------

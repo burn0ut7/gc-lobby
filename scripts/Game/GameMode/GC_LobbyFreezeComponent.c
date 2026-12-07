@@ -298,7 +298,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Presentation reads the replicated seconds; it never advances a local clock.
-	protected void UpdateCountdownPresentation()
+	protected void UpdateCountdownPresentation(GC_LobbyManager manager)
 	{
 		PlayerController player = GetGame().GetPlayerController();
 		GC_LobbyPlayerController lobbyPlayer = GC_LobbyPlayerController.Cast(player);
@@ -306,7 +306,6 @@ class GC_LobbyFreezeComponent : ScriptComponent
 		bool readyCountdown;
 		if (RplSession.Mode() != RplMode.Dedicated && player)
 		{
-			GC_LobbyManager manager = GC_LobbyManager.GetManager();
 			if (manager)
 				secondsLeft = manager.GetReadyCountdownRemaining();
 			readyCountdown = secondsLeft > 0;
@@ -446,7 +445,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	bool HasAuthoredStagingCombatRestrictions()
 	{
-		return m_bRestrictAuthoredStagingCombat && GetInstance() == this && GetAuthoredDuration() > 0;
+		return m_bRestrictAuthoredStagingCombat && GetAuthoredDuration() > 0 && GetInstance() == this;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -499,10 +498,10 @@ class GC_LobbyFreezeComponent : ScriptComponent
 	//------------------------------------------------------------------------------------------------
 	override protected void EOnFrame(IEntity owner, float timeSlice)
 	{
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+		GC_LobbyGameMode mode = GC_LobbyGameMode.Cast(owner);
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		bool active;
-		if (mode == owner && manager)
+		if (mode && manager && manager.GetOwner() == mode)
 		{
 			SCR_EGameModeState phase = mode.GetState();
 			if (phase == SCR_EGameModeState.BRIEFING)
@@ -515,7 +514,7 @@ class GC_LobbyFreezeComponent : ScriptComponent
 			}
 		}
 		if (RplSession.Mode() != RplMode.Dedicated && (active || m_wCountdown || m_iDisplayedFreezeRevision >= 0))
-			UpdateCountdownPresentation();
+			UpdateCountdownPresentation(manager);
 		if (!active)
 		{
 			ClearEventMask(owner, EntityEvent.FRAME);
