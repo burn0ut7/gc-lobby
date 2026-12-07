@@ -5261,13 +5261,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	//! A vacant first slot never promotes an occupied lower slot.
 	GC_Slot GetFactionCommanderSlot(FactionKey factionKey)
 	{
-		foreach (SCR_AIGroup group : GetGroupsForFaction(factionKey))
-		{
-			array<ref GC_Slot> slots = GetSlotsForGroup(group);
-			if (!slots.IsEmpty())
-				return slots[0];
-		}
-		return null;
+		return m_Roster.GetFactionCommanderSlot(factionKey);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -54,6 +54,38 @@ class GC_PerformanceRecorderProbe : GC_TelemetryRecorder
 
 modded class GC_LobbyManager
 {
+	//! Exercise the normal client capture listener and server reporter in local Play.
+	bool GC_TestVoiceCapture(bool radio)
+	{
+		PlayerController player = GetGame().GetPlayerController();
+		if (RplSession.Mode() != RplMode.None || !player || !SCR_Global.IsAdmin(player.GetPlayerId()) || GetLobbyPhase() != SCR_EGameModeState.GAME)
+			return false;
+		IEntity body = player.GetControlledEntity();
+		if (!body || body.FindComponent(GC_LobbySpectatorBodyComponent))
+			return false;
+		SCR_VoNComponent voice = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
+		if (!voice)
+			return false;
+		BaseTransceiver transmitter;
+		if (radio)
+		{
+			array<BaseRadioComponent> radios;
+			GC_SpectatorRadio.GetRadios(body, radios);
+			foreach (BaseRadioComponent item : radios)
+			{
+				if (item.TransceiversCount() > 0)
+				{
+					transmitter = item.GetTransceiver(0);
+					break;
+				}
+			}
+			if (!transmitter)
+				return false;
+		}
+		voice.m_OnCaptureVON.Invoke(transmitter);
+		return true;
+	}
+
 	string GC_TestTelemetryReadyFailure()
 	{
 		GC_PerformanceRecorderProbe probe = new GC_PerformanceRecorderProbe();

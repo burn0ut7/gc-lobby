@@ -35,6 +35,7 @@ class GC_MissionHistory
 	protected ref array<string> m_aWinningFactions = {};
 	protected ref array<ref GC_MissionPhaseRecord> m_aPhases = {};
 	protected ref array<ref GC_MissionCommandRecord> m_aCommand = {};
+	protected ref map<string, GC_MissionCommandRecord> m_mLastCommand = new map<string, GC_MissionCommandRecord>();
 	protected ref GC_MissionPerformance m_SessionPerformance = new GC_MissionPerformance();
 	protected ref GC_MissionPerformance m_GamePerformance = new GC_MissionPerformance();
 	static const string OUTBOX = "$profile:Lobby2History";
@@ -179,15 +180,7 @@ class GC_MissionHistory
 			string identity;
 			if (playerId > 0)
 				identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
-			GC_MissionCommandRecord last;
-			for (int index = m_aCommand.Count() - 1; index >= 0; index--)
-			{
-				if (m_aCommand[index].m_sFaction == key)
-				{
-					last = m_aCommand[index];
-					break;
-				}
-			}
+			GC_MissionCommandRecord last = m_mLastCommand.Get(key);
 			if (last && !last.m_bEnded)
 			{
 				last.m_fUntil = seconds;
@@ -210,6 +203,7 @@ class GC_MissionHistory
 			record.m_fFrom = seconds;
 			record.m_fUntil = seconds;
 			m_aCommand.Insert(record);
+			m_mLastCommand.Set(key, record);
 		}
 	}
 

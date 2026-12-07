@@ -270,9 +270,16 @@ class GC_TelemetryActor
 	}
 
 	//------------------------------------------------------------------------------------------------
+	float NextSampleTime()
+	{
+		if (m_bEnded)
+			return 0;
+		return m_fLastSample + 200;
+	}
+
 	bool IsDue(float now)
 	{
-		return m_bEnded || now - m_fLastSample >= 200;
+		return m_bEnded || now >= NextSampleTime();
 	}
 
 	//------------------------------------------------------------------------------------------------

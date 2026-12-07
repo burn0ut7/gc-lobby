@@ -342,7 +342,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	void StartForPlayers()
 	{
-		if (!Replication.IsServer() || GetInstance() != this || m_Batch
+		if (m_Batch || !Replication.IsServer() || GetInstance() != this
 			|| GC_LobbyGameMode.GetGameMode().GetState() == SCR_EGameModeState.POSTGAME || GetGame().GetPlayerManager().GetPlayerCount() == 0)
 			return;
 		m_Manager = GC_LobbyManager.GetManager();

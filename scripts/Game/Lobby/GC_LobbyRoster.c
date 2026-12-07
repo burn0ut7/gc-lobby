@@ -230,6 +230,26 @@ class GC_LobbyRoster
 		return slots;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	//! Same group order and stable slot-index order as the slotting roster.
+	GC_Slot GetFactionCommanderSlot(FactionKey key)
+	{
+		foreach (SCR_AIGroup group : m_aGroups)
+		{
+			if (!group || !group.GetFaction() || group.GetFaction().GetFactionKey() != key)
+				continue;
+			GC_Slot first;
+			foreach (GC_Slot slot : m_aSlots)
+			{
+				if (slot && slot.GetGroup() == group && (!first || slot.GetGroupSlotIndex() < first.GetGroupSlotIndex()))
+					first = slot;
+			}
+			if (first)
+				return first;
+		}
+		return null;
+	}
+
 	SCR_AIGroup GetGroupByRplId(RplId groupRplId)
 	{
 		if (groupRplId == RplId.Invalid())

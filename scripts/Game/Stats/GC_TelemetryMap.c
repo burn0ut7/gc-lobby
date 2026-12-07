@@ -119,6 +119,70 @@ class GC_TelemetryMap
 	protected int m_iPlanRevision;
 	protected int m_iMarkerRevision;
 	protected SCR_EGameModeState m_ePhase;
+	protected ref map<string, ref array<ref GC_TelemetryMapMarker>> m_mBriefingMarkers = new map<string, ref array<ref GC_TelemetryMapMarker>>();
+	protected bool m_bCaptureBriefingMarkers;
+	protected bool m_bCheckCycle = true;
+	protected bool m_bCycleChanged = true;
+	protected int m_iObservedShape;
+	protected int m_iCycleShapeRevision = -1;
+	protected int m_iCycleNativeShapeRevision;
+	protected int m_iCycleMarkerRevision = -1;
+	protected SCR_EGameModeState m_eCyclePhase = -1;
+	protected ref array<string> m_aCycleFactions = {};
+	protected bool m_bHadNativeContent;
+	protected bool m_bHadMarkerConfig;
+	protected bool m_bHadDrawings;
+
+	//------------------------------------------------------------------------------------------------
+	//! Native markers and drawing rows can change in place. Keep sampling their
+	//! full payload while present, including one final pass when they disappear.
+	protected bool NeedsFactionCapture(GC_LobbyGameMode mode, GC_LobbyManager manager, FactionManager factions)
+	{
+		int revision = mode.GetMapShapes().GetRevision();
+		int nativeRevision = mode.GetMapShapes().GetRecordingRevision();
+		int markers = manager.GetBriefingMarkerRevision();
+		SCR_EGameModeState phase = manager.GetLobbyPhase();
+		bool changed = m_bCycleChanged || revision != m_iCycleShapeRevision || nativeRevision != m_iCycleNativeShapeRevision
+			|| markers != m_iCycleMarkerRevision || phase != m_eCyclePhase;
+		m_iCycleShapeRevision = revision;
+		m_iCycleNativeShapeRevision = nativeRevision;
+		m_iCycleMarkerRevision = markers;
+		m_eCyclePhase = phase;
+		int count = factions.GetFactionsCount();
+		if (m_aCycleFactions.Count() != count)
+		{
+			m_aCycleFactions.Resize(count);
+			changed = true;
+		}
+		for (int index; index < count; index++)
+		{
+			Faction faction = factions.GetFactionByIndex(index);
+			string key;
+			if (faction)
+				key = faction.GetFactionKey();
+			if (m_aCycleFactions[index] != key)
+			{
+				m_aCycleFactions[index] = key;
+				changed = true;
+			}
+		}
+		SCR_MapMarkerManagerComponent markerManager = SCR_MapMarkerManagerComponent.GetInstance();
+		bool available = markerManager && markerManager.GetMarkerConfig();
+		bool nativeContent = available && (!markerManager.GetStaticMarkers().IsEmpty() || !markerManager.GetDisabledMarkers().IsEmpty());
+		array<ref array<int>> rows;
+		bool drawings = m_Drawings.Read(rows);
+		nativeContent = nativeContent || (drawings && !rows.IsEmpty());
+		changed = changed || nativeContent || m_bHadNativeContent || available != m_bHadMarkerConfig || drawings != m_bHadDrawings;
+		m_bHadNativeContent = nativeContent;
+		m_bHadMarkerConfig = available;
+		m_bHadDrawings = drawings;
+		return changed;
+	}
+
+	float NextSampleTime()
+	{
+		return m_fNextCycle;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void Sample(GC_TelemetryRecorder recorder, float now, int started)
@@ -134,6 +198,26 @@ class GC_TelemetryMap
 		{
 			recorder.Stop("overflow");
 			return;
+		}
+		if (m_bCheckCycle)
+		{
+			GC_MapShapeSystem system = mode.GetMapShapes();
+			int checked;
+			while (m_iObservedShape < system.GetShapeCount() && checked++ < 32 && System.GetTickCount(started) < GC_TelemetryRecorder.TICK_BUDGET_MS)
+			{
+				system.ObserveRecordingInputs(m_iObservedShape++);
+			}
+			if (m_iObservedShape < system.GetShapeCount())
+				return;
+			bool changed = NeedsFactionCapture(mode, manager, factions);
+			m_iObservedShape = 0;
+			m_bCycleChanged = false;
+			if (!changed)
+			{
+				m_fNextCycle = now + 1000;
+				return;
+			}
+			m_bCheckCycle = false;
 		}
 		Faction faction;
 		if (m_iFaction >= 0)
@@ -151,32 +235,59 @@ class GC_TelemetryMap
 		}
 		if (!m_Snapshot)
 		{
+			int markerRevision = manager.GetBriefingMarkerRevision();
+			SCR_EGameModeState phase = manager.GetLobbyPhase();
+			if (markerRevision != m_iMarkerRevision || phase != m_ePhase)
+				m_mBriefingMarkers.Clear();
 			m_Snapshot = new GC_TelemetryMapSnapshot();
 			if (faction)
 				m_Snapshot.m_sFaction = faction.GetFactionKey();
+			array<ref GC_TelemetryMapMarker> cached = m_mBriefingMarkers.Get(m_Snapshot.m_sFaction);
+			m_bCaptureBriefingMarkers = !cached;
+			if (cached)
+			{
+				foreach (GC_TelemetryMapMarker previous : cached)
+					m_Snapshot.m_aMarkers.Insert(previous);
+			}
 			m_iShapeRevision = mode.GetMapShapes().GetRevision();
-			m_iMarkerRevision = manager.GetBriefingMarkerRevision();
+			m_iMarkerRevision = markerRevision;
 			m_iPlanRevision = planRevision;
 			m_Plans = plans;
 			m_Faction = faction;
-			m_ePhase = manager.GetLobbyPhase();
+			m_ePhase = phase;
 		}
 		// Each unit visits one source/encoded item. Share the recorder deadline;
 		// retaining cursors avoids restarting expensive collections next frame.
+		GC_MapShapeSystem shapes = mode.GetMapShapes();
+		array<ref GC_BriefingMarker> markers;
+		int markerCountToCapture;
+		if (m_iStage == 0 && m_bCaptureBriefingMarkers)
+		{
+			markers = manager.GetBriefingMarkers();
+			markerCountToCapture = markers.Count();
+		}
+		int sourceShapeCount = shapes.GetShapeCount();
 		for (int unit; unit < 32 && recorder.IsRunning() && System.GetTickCount(started) < GC_TelemetryRecorder.TICK_BUDGET_MS; unit++)
 		{
 			if (m_iStage == 0)
 			{
-				if (m_iIndex < Math.Max(mode.GetMapShapes().GetShapeCount(), manager.GetBriefingMarkers().Count()))
+				if (m_iIndex < Math.Max(sourceShapeCount, markerCountToCapture))
 				{
-					GC_TelemetryMapSnapshot part = Capture(mode, manager, faction, m_iIndex++);
-					foreach (GC_TelemetryMapShape shape : part.m_aShapes)
-						m_Snapshot.m_aShapes.Insert(shape);
-					foreach (GC_TelemetryMapMarker marker : part.m_aMarkers)
-						m_Snapshot.m_aMarkers.Insert(marker);
+					if (m_iIndex < sourceShapeCount)
+						CaptureShape(shapes, faction, m_iIndex);
+					if (m_iIndex < markerCountToCapture)
+						CaptureMarker(markers[m_iIndex], faction);
+					m_iIndex++;
 				}
 				else
 				{
+					if (m_bCaptureBriefingMarkers)
+					{
+						array<ref GC_TelemetryMapMarker> authored = {};
+						foreach (GC_TelemetryMapMarker marker : m_Snapshot.m_aMarkers)
+							authored.Insert(marker);
+						m_mBriefingMarkers.Set(m_Snapshot.m_sFaction, authored);
+					}
 					m_aNativeMarkers = {};
 					SCR_MapMarkerManagerComponent nativeMarkers = SCR_MapMarkerManagerComponent.GetInstance();
 					if (nativeMarkers && nativeMarkers.GetMarkerConfig())
@@ -185,6 +296,8 @@ class GC_TelemetryMap
 						m_aNativeMarkers.InsertAll(nativeMarkers.GetStaticMarkers());
 						m_aNativeMarkers.InsertAll(nativeMarkers.GetDisabledMarkers());
 					}
+					if (!m_aNativeMarkers.IsEmpty() || m_Snapshot.m_bMarkersAvailable != m_bHadMarkerConfig)
+						m_bCycleChanged = true;
 					NextStage();
 				}
 			}
@@ -195,6 +308,8 @@ class GC_TelemetryMap
 				else
 				{
 					PrepareDrawings(recorder);
+					if (m_aDrawingRows || m_Snapshot.m_bDrawingsAvailable != m_bHadDrawings)
+						m_bCycleChanged = true;
 					NextStage();
 				}
 			}
@@ -256,6 +371,7 @@ class GC_TelemetryMap
 				if (++m_iFaction >= factions.GetFactionsCount())
 				{
 					m_iFaction = -1;
+					m_bCheckCycle = true;
 					m_fNextCycle = now + 1000;
 				}
 				return;
@@ -303,17 +419,15 @@ class GC_TelemetryMap
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected GC_TelemetryMapSnapshot Capture(GC_LobbyGameMode mode, GC_LobbyManager manager, Faction faction, int sourceIndex)
+	protected void CaptureShape(GC_MapShapeSystem shapes, Faction faction, int sourceIndex)
 	{
-		GC_TelemetryMapSnapshot result = new GC_TelemetryMapSnapshot();
-		if (faction)
-			result.m_sFaction = faction.GetFactionKey();
+		shapes.ObserveRecordingInputs(sourceIndex);
 		array<int> counts = {}, colors = {}, fills = {};
 		array<bool> inverted = {};
 		array<float> widths = {};
 		array<vector> points = {};
-	array<int> openLines = {}, worldWidthLines = {};
-	mode.GetMapShapes().GetFactionSnapshot(faction, counts, colors, fills, inverted, widths, points, sourceIndex, 1, openLines, worldWidthLines);
+		array<int> openLines = {}, worldWidthLines = {};
+		shapes.GetFactionSnapshot(faction, counts, colors, fills, inverted, widths, points, sourceIndex, 1, openLines, worldWidthLines);
 		int cursor;
 		foreach (int index, int count : counts)
 		{
@@ -322,33 +436,32 @@ class GC_TelemetryMap
 			shape.m_iFillColor = fills[index];
 			shape.m_fWidth = widths[index];
 			shape.m_bInverted = inverted[index];
-		shape.m_bClosed = !openLines.Contains(index);
-		shape.m_bWorldWidth = worldWidthLines.Contains(index);
+			shape.m_bClosed = !openLines.Contains(index);
+			shape.m_bWorldWidth = worldWidthLines.Contains(index);
 			for (int i; i < count; i++)
 			{
 				shape.m_aPoints.Insert(points[cursor][0]);
 				shape.m_aPoints.Insert(points[cursor++][2]);
 			}
-			result.m_aShapes.Insert(shape);
+			m_Snapshot.m_aShapes.Insert(shape);
 		}
-		if (sourceIndex < manager.GetBriefingMarkers().Count())
-		{
-			GC_BriefingMarker authored = manager.GetBriefingMarkers()[sourceIndex];
-			if (!authored.IsVisibleToFaction(faction, manager.GetLobbyPhase()))
-				return result;
-			GC_TelemetryMapMarker marker = new GC_TelemetryMapMarker();
-			marker.m_vPosition = authored.GetWorldPosition();
-			marker.m_sLabel = authored.GetDescription();
-			marker.m_sIcon = authored.GetImage();
-			marker.m_sQuad = authored.GetQuadName();
-			marker.m_iColor = authored.GetColor();
-			marker.m_fRotation = authored.GetRotation();
-			marker.m_fSize = authored.GetSize();
-			marker.m_fMinSize = authored.GetMinSize();
-			marker.m_bWorldScale = authored.IsWorldScale();
-			result.m_aMarkers.Insert(marker);
-		}
-		return result;
+	}
+
+	protected void CaptureMarker(GC_BriefingMarker authored, Faction faction)
+	{
+		if (!authored.IsVisibleToFaction(faction, m_ePhase))
+			return;
+		GC_TelemetryMapMarker marker = new GC_TelemetryMapMarker();
+		marker.m_vPosition = authored.GetWorldPosition();
+		marker.m_sLabel = authored.GetDescription();
+		marker.m_sIcon = authored.GetImage();
+		marker.m_sQuad = authored.GetQuadName();
+		marker.m_iColor = authored.GetColor();
+		marker.m_fRotation = authored.GetRotation();
+		marker.m_fSize = authored.GetSize();
+		marker.m_fMinSize = authored.GetMinSize();
+		marker.m_bWorldScale = authored.IsWorldScale();
+		m_Snapshot.m_aMarkers.Insert(marker);
 	}
 
 	//------------------------------------------------------------------------------------------------

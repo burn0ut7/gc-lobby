@@ -191,6 +191,11 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		foreach (GC_SessionEvent startup : m_aStartupAdmin)
 			Record(startup);
 		m_aStartupAdmin.Clear();
+		// Registration and game-mode start also check this. Session identity can
+		// become ready last when a player is already connected.
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
+		if (stats)
+			stats.StartForPlayers();
 		GetGame().GetCallqueue().CallLater(Tick, 1000, true);
 		StartTelemetry();
 	}
@@ -474,9 +479,6 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			m_bObservedEmpty = false;
 			if (!m_Telemetry || m_bResumeAfterEmpty)
 				StartTelemetry();
-			GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
-			if (stats)
-				stats.StartForPlayers();
 		}
 		if (m_History)
 			m_History.Tick();

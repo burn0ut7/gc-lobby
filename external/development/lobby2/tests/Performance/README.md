@@ -14,6 +14,7 @@ The test scripts can be loaded as this addon or temporarily mounted through a di
 6. Call `GC_TestTelemetryReadyFailure()`. It deliberately creates a directory at the unique ready-marker path, then verifies publication stops and retains both frozen and live data. The expected storage-error log is part of this test, not a production failure.
 7. In Match with an existing authored marker as icon template, call `GC_TestTelemetryMap()`. It adds 64 valid markers, starts incremental capture, removes one marker, verifies capture is discarded, and then verifies all 63 survivors are captured without the deleted marker. It removes its runtime markers and closes its recorder. Require `sliced=1 invalidated=1 complete=1`.
 8. Use the separate [respawn location fixture](../RespawnLocations/README.md) in fresh Play for destination, ticket, native-possession and phase-cancellation checks.
+9. In standalone Workbench Play, enter Match as a logged-in admin with a living player body. Call `GC_TestVoiceCapture(false)` for local voice or `GC_TestVoiceCapture(true)` with a radio-equipped slot. The fixture invokes the native capture notification without microphone input. Verify the corresponding channel's voice-start and voice-stop records in the published replay after the capture expires.
 
 ## Verified 2026-11-11
 

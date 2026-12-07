@@ -8,6 +8,8 @@ class GC_TelemetryBinaryBatch
 	protected ref array<float> m_aVehicles = {};
 	protected ref FileHandle m_File;
 	protected int m_iSaveStep;
+	protected ref array<int> m_aPrefix;
+	protected int m_iExpectedBytes;
 	protected int m_iWritten;
 	protected int m_iCompared;
 	protected ref array<int> m_aReadInts;
@@ -71,19 +73,19 @@ class GC_TelemetryBinaryBatch
 	//! envelope immutable until completion. 0 = pending, 1 = verified, -1 = failed.
 	int SaveVerifiedStep(string path, string header, string cold)
 	{
-		array<int> prefix = {MAGIC, 1, header.Length(), cold.Length(), m_aStateIds.Count() / 4, m_aVehicleIds.Count() / 3};
-		int expected = 24 + header.Length() + cold.Length() + GetNumericBytes();
 		bool valid = true;
 		int compared = 1;
 		string actual;
 		switch (m_iSaveStep)
 		{
 			case 0:
+				m_aPrefix = {MAGIC, 1, header.Length(), cold.Length(), m_aStateIds.Count() / 4, m_aVehicleIds.Count() / 3};
+				m_iExpectedBytes = 24 + header.Length() + cold.Length() + GetNumericBytes();
 				m_File = FileIO.OpenFile(path, FileMode.WRITE);
 				valid = m_File != null;
 				m_iWritten = 0;
 				break;
-			case 1: m_iWritten += m_File.WriteArray(prefix); break;
+			case 1: m_iWritten += m_File.WriteArray(m_aPrefix); break;
 			case 2: m_iWritten += m_File.Write(header); break;
 			case 3: m_iWritten += m_File.Write(cold); break;
 			case 4: m_iWritten += m_File.WriteArray(m_aStateIds); break;
@@ -93,13 +95,13 @@ class GC_TelemetryBinaryBatch
 			case 8:
 				m_File.Close();
 				m_File = null;
-				valid = m_iWritten == expected;
+				valid = m_iWritten == m_iExpectedBytes;
 				break;
 			case 9:
 				m_File = FileIO.OpenFile(path, FileMode.READ);
-				valid = m_File && m_File.GetLength() == expected;
+				valid = m_File && m_File.GetLength() == m_iExpectedBytes;
 				break;
-			case 10: compared = VerifyInts(m_File, prefix); break;
+			case 10: compared = VerifyInts(m_File, m_aPrefix); break;
 			case 11: valid = m_File.Read(actual, header.Length()) == header.Length() && actual == header; break;
 			case 12: valid = m_File.Read(actual, cold.Length()) == cold.Length() && actual == cold; break;
 			case 13: compared = VerifyInts(m_File, m_aStateIds); break;
@@ -127,6 +129,7 @@ class GC_TelemetryBinaryBatch
 			m_File.Close();
 		m_File = null;
 		m_iSaveStep = 0;
+		m_aPrefix = null;
 		m_iCompared = 0;
 		m_aReadInts = null;
 		m_aReadFloats = null;

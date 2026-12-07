@@ -41,6 +41,42 @@ class GC_MapShapeComponent : ScriptComponent
 	protected ref array<vector> m_aRuntimePoints;
 	protected ref array<vector> m_aCheckedPoints;
 	protected bool m_bCheckedPolygonValid;
+	protected ref array<vector> m_aRecordedSourcePoints;
+	protected int m_iRecordedOutlineColor;
+	protected bool m_bRecordedClosed;
+
+	//------------------------------------------------------------------------------------------------
+	//! Style and audience setters already advance the system revision. Native
+	//! control points, transforms and faction colors can change independently.
+	bool ObserveRecordingInputs()
+	{
+		if (!m_bEnabled || !m_Shape)
+			return false;
+		int color = GetOutlineColor().PackToInt();
+		bool closed = true;
+		array<vector> points = {};
+		if (m_AO)
+			m_AO.GetMapPolygon(points);
+		else if (!m_aRuntimePoints)
+		{
+			closed = m_Shape.IsClosed();
+			m_Shape.GetPointsPositions(points);
+			if (points.Count() > 128)
+				points.Clear();
+			else
+			{
+				for (int i; i < points.Count(); i++)
+					points[i] = m_Shape.CoordToParent(points[i]);
+			}
+		}
+		if (m_aRecordedSourcePoints && color == m_iRecordedOutlineColor && closed == m_bRecordedClosed
+			&& GC_MapPolygon.SamePoints(points, m_aRecordedSourcePoints))
+			return false;
+		m_iRecordedOutlineColor = color;
+		m_bRecordedClosed = closed;
+		m_aRecordedSourcePoints = points;
+		return true;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Trusted server API; existing and joining map viewers receive current state.

@@ -92,6 +92,8 @@ class GC_TelemetryRecorder
 	protected int m_iMaxTickMs;
 	protected int m_iFlushes;
 	protected int m_iCaptureStage;
+	protected bool m_bInsideTick;
+	protected float m_fScheduledAt = -1;
 	protected float m_fFrom;
 	protected float m_fLastDiscovery = -1000;
 	protected float m_fLastFlush;
@@ -130,7 +132,7 @@ class GC_TelemetryRecorder
 		m_fLastFlush = m_fFrom;
 		m_bRunning = true;
 		FileIO.MakeDirectory(OUTBOX);
-		GetGame().GetCallqueue().CallLater(Tick, 0, true);
+		ScheduleTick(m_fFrom);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -172,6 +174,7 @@ class GC_TelemetryRecorder
 		if (!m_bRunning)
 			return;
 		m_bRunning = false;
+		ScheduleTick(Now());
 		m_sStopReason = reason;
 		foreach (GC_TelemetryActor actor : m_aActors)
 			actor.ReleasePlayerStatus();
@@ -249,6 +252,8 @@ class GC_TelemetryRecorder
 		}
 		m_Binary.Add(m_iSequence + 1, Now(), entity, position, angles, velocity, sample, discontinuity, previousSampleMs);
 		m_iRecordCount++;
+		if (!m_bInsideTick && BatchDue(Now()))
+			ScheduleTick(Now());
 		return ++m_iSequence;
 	}
 
@@ -268,6 +273,8 @@ class GC_TelemetryRecorder
 		m_sRecords += record;
 		m_iColdCount++;
 		m_iRecordCount++;
+		if (!m_bInsideTick && BatchDue(Now()))
+			ScheduleTick(Now());
 		return ++m_iSequence;
 	}
 
@@ -318,6 +325,7 @@ class GC_TelemetryRecorder
 		m_aActors.Insert(actor);
 		m_mActors.Set(entity.GetID(), actor);
 		actor.Start(this, entity, "entity-" + (++m_iActorSequence), wasPlayer, identity);
+		ScheduleTick(actor.NextSampleTime());
 		return actor;
 	}
 
@@ -455,6 +463,7 @@ class GC_TelemetryRecorder
 		entry.m_fNextSample = now + 100;
 		entry.m_fTrackUntil = now + 30000;
 		m_aTrackedGrenades.Insert(entry);
+		ScheduleTick(entry.m_fNextSample);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -563,14 +572,41 @@ class GC_TelemetryRecorder
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void ScheduleTick(float deadline)
+	{
+		if (m_bInsideTick || m_bPublicationFailed || m_bSealed || (m_fScheduledAt >= 0 && m_fScheduledAt <= deadline))
+			return;
+		if (m_fScheduledAt >= 0)
+			GetGame().GetCallqueue().Remove(Tick);
+		m_fScheduledAt = Math.Max(0, deadline);
+		GetGame().GetCallqueue().CallLater(Tick, Math.Max(1, Math.Ceil(deadline - Now())));
+	}
+
+	protected float NextWorkTime(float now)
+	{
+		if (NeedsFlush(now) || m_iPlayerCursor < m_aPlayers.Count() || m_iAgentCursor < m_aAgents.Count())
+			return now;
+		float deadline = Math.Min(m_fLastDiscovery + 1000, m_fLastAgentDiscovery + 1000);
+		deadline = Math.Min(deadline, m_Map.NextSampleTime());
+		if (m_iRecordCount > 0)
+			deadline = Math.Min(deadline, m_fLastFlush + 5000);
+		if (!m_aActors.IsEmpty())
+			deadline = Math.Min(deadline, m_aActors[m_iCursor % m_aActors.Count()].NextSampleTime());
+		foreach (GC_TelemetryProjectile grenade : m_aTrackedGrenades)
+			deadline = Math.Min(deadline, grenade.m_fNextSample);
+		return deadline;
+	}
+
 	protected void Tick()
 	{
+		m_fScheduledAt = -1;
 		if (GC_SessionLogComponent.GetInstance() != m_Logs || !Replication.IsServer())
 		{
 			Close();
 			return;
 		}
 		int started = System.GetTickCount();
+		m_bInsideTick = true;
 		float now = Now();
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		if (m_bRunning && (!mode || mode.GetState() != SCR_EGameModeState.GAME))
@@ -602,6 +638,8 @@ class GC_TelemetryRecorder
 		m_iCaptureMs += elapsed;
 		m_iMaxCaptureMs = Math.Max(m_iMaxCaptureMs, elapsed);
 		RecordTickTime(started);
+		m_bInsideTick = false;
+		ScheduleTick(NextWorkTime(now));
 	}
 
 	//------------------------------------------------------------------------------------------------

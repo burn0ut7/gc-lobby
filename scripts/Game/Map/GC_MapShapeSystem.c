@@ -3,6 +3,7 @@ class GC_MapShapeSystem
 {
 	protected ref array<GC_MapShapeComponent> m_aShapes = {};
 	protected int m_iRevision;
+	protected int m_iRecordingRevision;
 
 	//------------------------------------------------------------------------------------------------
 	void Changed()
@@ -73,6 +74,18 @@ class GC_MapShapeSystem
 	int GetShapeCount()
 	{
 		return m_aShapes.Count();
+	}
+
+	void ObserveRecordingInputs(int index)
+	{
+		GC_MapShapeComponent shape = m_aShapes[index];
+		if (shape && shape.ObserveRecordingInputs())
+			m_iRecordingRevision++;
+	}
+
+	int GetRecordingRevision()
+	{
+		return m_iRecordingRevision;
 	}
 
 	//------------------------------------------------------------------------------------------------
