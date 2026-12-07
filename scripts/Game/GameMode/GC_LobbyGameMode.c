@@ -27,9 +27,18 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 	protected ref GC_BoundaryRuntime m_Boundaries;
 
 	protected ref GC_MapShapeSystem m_MapShapes;
+	protected GC_LobbyManager m_LobbyManagerComponent;
 	protected ref GC_BoundaryAdmin m_BoundaryAdmin;
 	//! Derived metadata belongs to this world, not an individual inventory menu.
 	protected ref GC_ItemCatalogue m_GearCatalogue;
+
+	//------------------------------------------------------------------------------------------------
+	GC_LobbyManager GetLobbyManagerComponent()
+	{
+		if (!m_LobbyManagerComponent)
+			m_LobbyManagerComponent = GC_LobbyManager.Cast(FindComponent(GC_LobbyManager));
+		return m_LobbyManagerComponent;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	GC_ItemCatalogue GetGearCatalogue()

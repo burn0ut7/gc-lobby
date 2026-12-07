@@ -48,10 +48,11 @@ class GC_LobbyMenuChat
 	//------------------------------------------------------------------------------------------------
 	void Update(float timeSlice)
 	{
-		if (!m_Panel)
+		// Incoming messages start the native fade directly, even with the input closed.
+		if (!m_Panel || !m_Panel.GC_NeedsMenuUpdate())
 			return;
 
-		if (GetGame().GetMenuManager().GetTopMenu() != m_Menu || !m_Menu.GetRootWidget().IsVisible())
+		if (m_Panel.IsOpen() && (GetGame().GetMenuManager().GetTopMenu() != m_Menu || !m_Menu.GetRootWidget().IsVisible()))
 			Close();
 		m_Panel.OnUpdateChat(timeSlice);
 		if (m_MissionTitle)

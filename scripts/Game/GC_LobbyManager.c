@@ -5529,7 +5529,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (!lobbyGameMode)
 			return null;
 
-		GC_LobbyManager manager = GC_LobbyManager.Cast(lobbyGameMode.FindComponent(GC_LobbyManager));
+		GC_LobbyManager manager = lobbyGameMode.GetLobbyManagerComponent();
 		if (!manager || manager.m_bShutdown)
 			return null;
 

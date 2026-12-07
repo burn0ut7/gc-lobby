@@ -21,9 +21,19 @@ modded class SCR_ChatPanel
 	//------------------------------------------------------------------------------------------------
 	override void OnUpdateChat(float timeSlice)
 	{
-		if (GC_LobbyManager.GetManager() && m_ActiveChannel && GetChatComponent() && !m_ActiveChannel.IsAvailable(GetChatComponent()))
-			CycleChannels(true);
+		if (IsOpen() && m_ActiveChannel && GC_LobbyManager.GetManager())
+		{
+			SCR_ChatComponent chat = GetChatComponent();
+			if (chat && !m_ActiveChannel.IsAvailable(chat))
+				CycleChannels(true);
+		}
 		super.OnUpdateChat(timeSlice);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GC_NeedsMenuUpdate()
+	{
+		return IsOpen() || m_bAlwaysVisible || GetFadeInOutAnimator().GetState() != SCR_FadeInOutAnimator.STATE_FADING_DONE;
 	}
 
 	//------------------------------------------------------------------------------------------------
