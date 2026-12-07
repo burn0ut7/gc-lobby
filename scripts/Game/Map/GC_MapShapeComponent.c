@@ -39,6 +39,8 @@ class GC_MapShapeComponent : ScriptComponent
 	protected GC_AOLimitEntity m_AO;
 	protected GC_MapShapeSystem m_System;
 	protected ref array<vector> m_aRuntimePoints;
+	protected ref array<vector> m_aCheckedPoints;
+	protected bool m_bCheckedPolygonValid;
 
 	//------------------------------------------------------------------------------------------------
 	//! Trusted server API; existing and joining map viewers receive current state.
@@ -102,7 +104,7 @@ class GC_MapShapeComponent : ScriptComponent
 	//! GC_AOLimitEntity.SetPolygon so enforcement and drawing share one polygon.
 	bool SetPolygon(array<vector> points)
 	{
-		if (!Replication.IsServer() || !m_System || m_AO || !ValidPolygon(points))
+		if (!Replication.IsServer() || !m_System || m_AO || !GC_MapPolygon.IsValid(points))
 			return false;
 		m_aRuntimePoints = {};
 		m_aRuntimePoints.Copy(points);
@@ -111,9 +113,16 @@ class GC_MapShapeComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool ValidPolygon(array<vector> points)
+	protected bool ValidSnapshotPolygon(array<vector> points)
 	{
-		return GC_MapPolygon.IsValid(points);
+		// Snapshots own their projected point array. Compare the current world
+		// coordinates so moving the shape or changing its geometry revalidates it.
+		if (!m_aCheckedPoints || !GC_MapPolygon.SamePoints(points, m_aCheckedPoints))
+		{
+			m_bCheckedPolygonValid = GC_MapPolygon.IsValid(points);
+			m_aCheckedPoints = points;
+		}
+		return m_bCheckedPolygonValid;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -170,7 +179,7 @@ class GC_MapShapeComponent : ScriptComponent
 			&& !m_bAutoFrameMap && !m_AO && !m_aRuntimePoints && PolylineShapeEntity.Cast(m_Shape);
 		bool aoCrossings = m_AO && m_AO.AllowsAuthoredCrossings();
 		if (polygon.Count() < 2 || (authoredCrossings && polygon.Count() < 3)
-			|| ((closed || m_bFillEnabled) && !splineOutline && !authoredCrossings && !aoCrossings && !ValidPolygon(polygon)))
+			|| ((closed || m_bFillEnabled) && !splineOutline && !authoredCrossings && !aoCrossings && !ValidSnapshotPolygon(polygon)))
 			return;
 		if (aoCrossings && m_bFillEnabled && m_bInvertFill)
 		{

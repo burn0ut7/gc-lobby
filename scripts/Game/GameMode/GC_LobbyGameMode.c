@@ -63,11 +63,6 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 			if (lobbyController)
 				lobbyController.GC_EnsureEndingHud(GC_LobbyManager.GetManager());
 		}
-		// Prewarm only for local administrators. Explicit Workbench browser use
-		// can also acquire this cache; ordinary clients do not scan the mod pack.
-		if (!SCR_Global.IsAdmin(controller.GetPlayerId()) && !GC_GearSession.IsWorkbench(controller.GetControlledEntity()))
-			return;
-		GetGearCatalogue().TickFrame(timeSlice);
 	}
 
 	//------------------------------------------------------------------------------------------------

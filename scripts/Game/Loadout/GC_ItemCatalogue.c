@@ -81,8 +81,6 @@ class GC_ItemCatalogue
 	protected ref array<ResourceName> m_aFailedResources = {};
 	protected static const int INDEX_BATCH_SIZE = 4096;
 	protected static const float INDEX_BUDGET_MS = 2;
-	protected float m_fBudgetMS = INDEX_BUDGET_MS;
-	protected float m_fLastTickMS;
 	protected static int s_iAuthoredRevision;
 	protected int m_iAuthoredRevision;
 	protected ref GC_ItemCatalogueQuery m_CachedQuery;
@@ -102,18 +100,6 @@ class GC_ItemCatalogue
 	bool HasAuthoredChanges()
 	{
 		return m_iAuthoredRevision != s_iAuthoredRevision;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	void TickFrame(float timeSlice)
-	{
-		// Estimate non-index work from the previous frame. Target at most
-		// 10 ms, and fall back to 1 ms when the frame has no spare time at 60 Hz.
-		float otherWorkMS = Math.Max(0, timeSlice * 1000 - m_fLastTickMS);
-		m_fBudgetMS = Math.Clamp(16 - otherWorkMS, 1, 10);
-		float started = System.GetTickCount();
-		Tick();
-		m_fLastTickMS = System.GetTickCount() - started;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -180,7 +166,7 @@ class GC_ItemCatalogue
 			}
 			// Native discovery and Resource.Load cannot be interrupted. Check after
 			// either operation, including empty addons, without an extra idle frame.
-			if (System.GetTickCount() - started >= m_fBudgetMS)
+			if (System.GetTickCount() - started >= INDEX_BUDGET_MS)
 				break;
 		}
 		m_fMaxTickMS = Math.Max(m_fMaxTickMS, System.GetTickCount() - started);
@@ -493,7 +479,7 @@ class GC_ItemCatalogue
 	//------------------------------------------------------------------------------------------------
 	string Metrics()
 	{
-		return Status() + string.Format(" | batch=%1 budgetMS=%2 maxIndexTickMS=%3 elapsedMS=%4", INDEX_BATCH_SIZE, m_fBudgetMS, m_fMaxTickMS, m_fElapsedMS);
+		return Status() + string.Format(" | batch=%1 budgetMS=%2 maxIndexTickMS=%3 elapsedMS=%4", INDEX_BATCH_SIZE, INDEX_BUDGET_MS, m_fMaxTickMS, m_fElapsedMS);
 	}
 
 	//------------------------------------------------------------------------------------------------

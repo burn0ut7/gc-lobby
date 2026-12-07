@@ -231,6 +231,7 @@ class GC_InventoryCataloguePanel : ScriptedWidgetEventHandler
 		if (!mode)
 			return;
 		GC_ItemCatalogue catalogue = mode.GetGearCatalogue();
+		catalogue.Tick();
 		if (catalogue != m_Catalogue)
 		{
 			// A successful authored save invalidates metadata as well as previews.
