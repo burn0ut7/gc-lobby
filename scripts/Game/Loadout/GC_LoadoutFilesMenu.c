@@ -163,10 +163,14 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		m_aLibraryResources.Clear();
 		m_mLibraryByGuid.Clear();
 		array<string> roots = {GC_LoadoutPaths.CHARACTERS, GC_LoadoutPaths.LEGACY};
+		string mount;
+		string world = GC_LoadoutPaths.WorldDirectory(mount);
+		if (!world.IsEmpty())
+			roots.Insert(world);
 		foreach (string relative : roots)
 		{
 			string directory;
-			if (Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:" + relative, directory, false))
+			if (Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(relative) + relative, directory, false))
 				FileIO.FindFiles(OnFile, directory, ".et");
 		}
 		m_sBuiltScope = "!refresh";
@@ -373,6 +377,12 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			if (ScopeParts(resource, factionName, team))
 				AddScopeChoice(values, factionName);
 		}
+		string currentFaction, currentBranch;
+		if (ScopeParts(m_sSelected, currentFaction, currentBranch))
+			AddScopeChoice(values, currentFaction);
+		string mount;
+		if (!GC_LoadoutPaths.WorldDirectory(mount).IsEmpty())
+			AddScopeChoice(values, GC_LoadoutPaths.WORLD);
 		values.Sort();
 		m_Faction.Populate(values, "#GC-Loadout_AllFactions");
 		RefreshTeamChoices();
@@ -391,6 +401,8 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			if (ScopeParts(resource, faction, team) && MatchesScope(faction, m_Faction))
 				AddScopeChoice(values, team);
 		}
+		if (m_sScopeFaction == GC_LoadoutPaths.WORLD)
+			AddScopeChoice(values, GC_LoadoutPaths.ROOT_TEAM);
 		values.Sort();
 		m_Group.Populate(values, "#GC-Loadout_AllTeams");
 	}
@@ -412,7 +424,10 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			return;
 		}
 		m_Group.CloseList();
-		m_Group.SetText("");
+		if (m_Faction.GetText() == GC_LoadoutPaths.WORLD)
+			m_Group.SetText(GC_LoadoutPaths.ROOT_TEAM);
+		else
+			m_Group.SetText("");
 		RefreshTeamChoices();
 		ApplyScopeFilter();
 	}
@@ -476,6 +491,8 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 				if (resource != m_sSelected && SCR_ConfigHelper.GetGUID(resource) == SCR_ConfigHelper.GetGUID(m_aVariantPrefabs[index]) && m_mParents.Get(resource) == m_aVariantOwners[index])
 					m_aRows[rowIndex].GetRootWidget().SetVisible(false);
 		}
+		if (!m_bVariantsDirty)
+			SCR_ButtonTextComponent.GetButtonText("AddVariant", GetRootWidget()).SetEnabled(MatchesResourceScope(m_sSelected) && GC_LoadoutPrefab.IsWritable(m_sSelected));
 		RefreshRelationship();
 	}
 
@@ -616,7 +633,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		root.FindAnyWidget("FileActions").SetVisible(!variantSelected);
 		root.FindAnyWidget("VariantActions").SetVisible(variantSelected);
 		root.FindAnyWidget("VariantSave").SetVisible(m_bVariantsDirty);
-		bool writable = GC_LoadoutPrefab.IsWritable(m_sSelected);
+		bool writable = MatchesResourceScope(m_sSelected) && GC_LoadoutPrefab.IsWritable(m_sSelected);
 		SCR_ButtonTextComponent.GetButtonText("AddVariant", root).SetEnabled(writable);
 		SCR_ButtonTextComponent.GetButtonText("DeleteVariant", root).SetEnabled(writable && variantSelected);
 		SCR_ButtonTextComponent.GetButtonText("Load", root).SetEnabled(!m_bCurrentGear && !m_bVariantsDirty);
@@ -712,7 +729,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		}
 		if (action == "AddVariant")
 		{
-			if (!GC_LoadoutPrefab.IsWritable(m_sSelected) || !ReadVariants())
+			if (!MatchesResourceScope(m_sSelected) || !GC_LoadoutPrefab.IsWritable(m_sSelected) || !ReadVariants())
 				return true;
 			SCR_EditableEntityVariant entry = new SCR_EditableEntityVariant();
 			entry.m_bEnabled = true;
@@ -1071,7 +1088,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			return;
 		}
 		string unitsRoot;
-		if (!Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:", unitsRoot))
+		if (m_Faction.GetText() != GC_LoadoutPaths.WORLD && !Workbench.GetAbsolutePath(GC_LoadoutPaths.UNITS_MOUNT, unitsRoot))
 		{
 			m_Status.SetText("Load GC Units Dev to save loadouts.");
 			return;

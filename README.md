@@ -255,10 +255,12 @@ Use the local Dev addon checkouts (GlobalConflictsCoreDev, GlobalConflictsUnitsD
 GlobalConflictsMissionsDev); release addons have different identities.
 
 - GC Core Dev owns shared mod-pack functionality and changes.
-- GC Units Dev owns unit/loadout prefabs and authored equipment. Load this addon
-  in Workbench before saving; other addons' prefabs remain read-only inputs.
-  New loadouts follow `Prefabs/Characters/Factions/<side>/<faction>/<team>/<name>.et`.
-  In the save dialog, Faction selects `side/faction`, Team selects or creates the
+- GC Units Dev is the default destination for shared loadouts. Load it in Workbench
+  when authoring shared prefabs. For mission-local gear, select **World** under
+  **Save to**. A saved local world such as `worlds/Patrol.ent` stores its gear
+  under `worlds/Patrol/Loadouts/<branch>/<name>.et` in the same addon.
+  GC Units loadouts follow `Prefabs/Characters/Factions/<side>/<faction>/<team>/<name>.et`.
+  In the save dialog, Save to selects `side/faction` or World, Branch selects or creates the
   relative team folder (including existing nested folders), and Name selects the
   prefab filename. `(Root)` selects the faction folder itself. Folder categories
   preserve the source character's native faction affiliation.

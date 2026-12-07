@@ -203,7 +203,15 @@ class GC_ItemCatalogue
 	{
 		m_iAuthoredRevision = s_iAuthoredRevision;
 		string directory;
-		if (Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:Prefabs/Loadouts/", directory, false))
+		m_sDiscovering = "GlobalConflictsUnitsDev";
+		if (Workbench.GetAbsolutePath(GC_LoadoutPaths.UNITS_MOUNT + GC_LoadoutPaths.LEGACY, directory, false))
+			FileIO.FindFiles(OnAuthoredWeapon, directory, ".et");
+		string mount;
+		string world = GC_LoadoutPaths.WorldDirectory(mount);
+		if (world.IsEmpty())
+			return;
+		m_sDiscovering = mount.Substring(1, mount.Length() - 2);
+		if (Workbench.GetAbsolutePath(mount + world, directory, false))
 			FileIO.FindFiles(OnAuthoredWeapon, directory, ".et");
 	}
 
@@ -217,7 +225,6 @@ class GC_ItemCatalogue
 		ResourceName prefab = meta.GetResourceID();
 		if (!prefab.GetPath().Contains("/Weapons/"))
 			return;
-		m_sDiscovering = "GlobalConflictsUnitsDev";
 		OnResource(prefab, filename);
 	}
 #endif

@@ -101,7 +101,10 @@ class GC_LoadoutDependencies
 				string id = result.GetOwner(name);
 				// Newly saved native resources may not be enumerated until Play stops.
 				if (id.IsEmpty() && GC_LoadoutPrefab.IsWritable(name))
-					id = "GlobalConflictsUnitsDev";
+				{
+					string mount = GC_LoadoutPaths.MountFor(name.GetPath());
+					id = mount.Substring(1, mount.Length() - 2);
+				}
 				if (id.IsEmpty())
 				{
 					result.m_iUnresolved++;
@@ -223,7 +226,7 @@ class GC_LoadoutDependencies
 		if (!m_sError.IsEmpty() || !GC_LoadoutPrefab.IsWritable(m_sPrefab))
 			return false;
 		string path;
-		if (!Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:" + m_sPrefab.GetPath(), path))
+		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(m_sPrefab.GetPath()) + m_sPrefab.GetPath(), path))
 			return false;
 		FileHandle file = FileIO.OpenFile(path + ".dependencies.json", FileMode.WRITE);
 		if (!file)

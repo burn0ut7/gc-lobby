@@ -36,7 +36,7 @@ Keep one canonical implementation per responsibility. Prefer the smallest cohere
 GC Core, Units and Missions tooling targets their `dev` branches and Dev addon
 identities. Core owns shared mod-pack code; Units owns loadout/unit prefabs;
 Missions owns mission worlds, headers and mission-specific scripts/data.
-Loadout authoring writes only to GlobalConflictsUnitsDev. Mission-header authoring
+Shared loadouts default to GlobalConflictsUnitsDev. The explicit World destination writes loadouts and their authored gear under the current saved world in its owning addon. Mission-header authoring
 follows the selected world's addon, including non-GC worlds; do not force every
 header into GC Missions. Use GC Missions Dev for GC submission content.
 

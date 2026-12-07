@@ -54,7 +54,7 @@ class GC_LoadoutPrefab
 		if (!GC_LoadoutPaths.Allowed(resourceName.GetPath()))
 			return false;
 		string path;
-		if (!Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:" + resourceName.GetPath(), path))
+		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(resourceName.GetPath()) + resourceName.GetPath(), path))
 			return false;
 		ResourceManager manager = Workbench.GetModule(ResourceManager);
 		if (!manager)
@@ -70,7 +70,7 @@ class GC_LoadoutPrefab
 		if (relative.IsEmpty() || !ValidName(name))
 			return string.Empty;
 		string root;
-		if (!Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:", root))
+		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(relative), root))
 			return string.Empty;
 		root = FilePath.Concat(root, relative);
 		array<string> files = {};
@@ -100,14 +100,7 @@ class GC_LoadoutPrefab
 	//------------------------------------------------------------------------------------------------
 	static ResourceName Register(string path)
 	{
-		string root;
-		if (!Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:", root))
-			return string.Empty;
-		root.Replace("\\", "/");
-		path.Replace("\\", "/");
-		if (!root.EndsWith("/"))
-			root += "/";
-		if (!path.StartsWith(root) || !GC_LoadoutPaths.Allowed(path.Substring(root.Length(), path.Length() - root.Length())) || FileIO.FileExists(path + ".meta"))
+		if (!GC_LoadoutPaths.AllowedFile(path) || FileIO.FileExists(path + ".meta"))
 			return string.Empty;
 		ResourceManager manager = Workbench.GetModule(ResourceManager);
 		if (!manager || !manager.RegisterResourceFile(path, true))
@@ -124,15 +117,7 @@ class GC_LoadoutPrefab
 	{
 		if (!GetGame() || !GetGame().GetPlayerController() || !GC_PrefabAuthoringSession.IsAvailable(GetGame().GetPlayerController().GetControlledEntity()))
 			return string.Empty;
-		string root;
-		if (!Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:", root, false))
-			return string.Empty;
-		string normalized = path;
-		normalized.Replace("\\", "/");
-		root.Replace("\\", "/");
-		if (!root.EndsWith("/"))
-			root += "/";
-		if (!normalized.StartsWith(root) || !GC_LoadoutPaths.Allowed(normalized.Substring(root.Length(), normalized.Length() - root.Length())))
+		if (!GC_LoadoutPaths.AllowedFile(path))
 			return string.Empty;
 		if (path.IsEmpty() || FileIO.FileExists(path) || FileIO.FileExists(path + ".meta"))
 			return string.Empty;
@@ -200,7 +185,7 @@ class GC_LoadoutPrefab
 		if (!ValidName(faction) || !ValidName(pool))
 			return false;
 		string directory;
-		if (!Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:" + FilePath.StripFileName(parent.GetPath()), directory, false))
+		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(parent.GetPath()) + FilePath.StripFileName(parent.GetPath()), directory, false))
 			return false;
 		string path;
 		string name;
@@ -420,7 +405,7 @@ class GC_LoadoutPrefab
 			stem = "Weapon";
 		bool weapon = item.FindComponent(BaseWeaponComponent) != null;
 		string directory;
-		if (!Workbench.GetAbsolutePath("$GlobalConflictsUnitsDev:" + GC_LoadoutPaths.EquipmentDirectory(m_sResource, weapon), directory, false))
+		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(m_sResource.GetPath()) + GC_LoadoutPaths.EquipmentDirectory(m_sResource, weapon), directory, false))
 			return string.Empty;
 		ResourceManager manager = Workbench.GetModule(ResourceManager);
 		string path;
