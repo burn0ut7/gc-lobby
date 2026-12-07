@@ -149,7 +149,9 @@ class WorldDependencyTests(unittest.TestCase):
             original = (f'\ufeffGC_MissionHeader {{\r\n World "{world}"\r\n'
                         ' m_sDescription "keep m_aPrefabs { here }"\r\n'
                         ' m_GC_GeneratedMetadata GC_GeneratedMissionMetadata {\r\n'
-                        f'  m_sWorld "{world}"\r\n  m_aPlayerSlots {{}}\r\n'
+                        f'  m_sWorld "{world}"\r\n  m_aPlayerSlots {{\r\n'
+                        '   GC_MissionMetadataSlot { m_sCallsign "Atlas" m_sRoleDescription "Leads the squad" }\r\n'
+                        '  }\r\n'
                         '  m_aPrefabs { A { value "unused" } }\r\n'
                         '  m_aResourceReferences { R { m_sOrigin "unused" } }\r\n'
                         ' }\r\n m_iPlayerCount 24\r\n}').encode()
@@ -166,6 +168,7 @@ class WorldDependencyTests(unittest.TestCase):
             self.assertNotIn(b'GC_GeneratedMissionMetadata', saved)
             summary = sidecar.read_bytes()
             self.assertIn(b'm_aPlayerSlots', summary)
+            self.assertIn(b'm_sCallsign "Atlas" m_sRoleDescription "Leads the squad"', summary)
             self.assertNotIn(b'unused', summary)
             save_runtime_roots(header, saved, [addon_id], compact=True)
             self.assertEqual(saved, header.read_bytes())

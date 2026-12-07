@@ -3,6 +3,7 @@
 class GC_LoadoutMetadata
 {
 	string m_sName;
+	string m_sRoleDescription;
 	FactionKey m_sFaction;
 	ResourceName m_sIcon;
 	string m_sIconName;
@@ -49,6 +50,8 @@ class GC_LoadoutMetadata
 			return null;
 		GC_LoadoutMetadata result = new GC_LoadoutMetadata();
 		info.Get("Name", result.m_sName);
+		info.Get("Description", result.m_sRoleDescription);
+		result.m_sRoleDescription.TrimInPlace();
 		info.Get("Icon", result.m_sIcon);
 		info.Get("IconSetName", result.m_sIconName);
 		path.Clear();

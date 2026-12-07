@@ -79,6 +79,13 @@ and scenario identity independently of the catalogue. GC Website 2 reads the
 catalogue from the same Git revision. Workbench refreshes that file for migrated
 headers. Rerun the bulk updater when the world's requirements change. To inspect
 resource provenance, use the single-mission `--runtime-roots` report.
+
+Each `GC_MissionMetadataSlot` in `m_aPlayerSlots` may include `m_sCallsign`
+(the group's authored manual callsign) and `m_sRoleDescription` (the loadout's
+editable-character UI description, which may be a localization key). Treat absent
+and empty strings alike. Automatic faction callsigns are assigned during play.
+To publish new roster fields for an existing mission, refresh metadata in
+Workbench with the updated GC Lobby loaded and submit the regenerated catalog.
 **Single-mission authoring.** From the GC Lobby checkout, refresh the selected GC header after
 saving its world or changing a referenced loadout. Pass the installed retail
 Workshop cache and stock server data. This writes the launch field into the

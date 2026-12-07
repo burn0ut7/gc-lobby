@@ -229,6 +229,9 @@ class GC_MissionMetadataExport
 		string groupName = source.GetName();
 		if (groupName.IsEmpty())
 			groupName = string.Format("Group %1", m_iPlayableGroupCount);
+		string callsign;
+		source.Get("m_sGC_ManualCallsign", callsign);
+		callsign.TrimInPlace();
 		string faction;
 		source.Get("m_faction", faction);
 		AddUnique(m_aFactions, faction);
@@ -243,6 +246,7 @@ class GC_MissionMetadataExport
 			}
 			GC_MissionMetadataSlot slot = new GC_MissionMetadataSlot();
 			slot.m_sGroup = groupName;
+			slot.m_sCallsign = callsign;
 			slot.m_iIndex = index;
 			slot.m_sFaction = faction;
 			slot.m_sPrefab = prefab;
@@ -255,6 +259,7 @@ class GC_MissionMetadataExport
 			if (loadout)
 			{
 				slot.m_sName = loadout.m_sName;
+				slot.m_sRoleDescription = loadout.m_sRoleDescription;
 				slot.m_sLoadoutFaction = loadout.m_sFaction;
 				AddUnique(m_aFactions, loadout.m_sFaction);
 			}
