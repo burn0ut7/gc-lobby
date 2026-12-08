@@ -20,6 +20,8 @@ GC_LobbyGameMode : "{0F307326459A1395}Prefabs/MP/Modes/GameMode_Base.et" {
   GC_LobbyManager "{6A137A39106A4973}" {
    m_eBriefingDefaultVoiceChannel GROUP
   }
+  GC_SquadHudRosterComponent "{AD67E9EAA85F2173}" {
+  }
   SCR_RespawnSystemComponent "{56B2B4793051E7C9}" {
    m_SpawnLogic SCR_SpawnLogic "{6A1418033F1AD000}" {
     m_eDisconnectPlayerControllerBehaviour NOTHING
