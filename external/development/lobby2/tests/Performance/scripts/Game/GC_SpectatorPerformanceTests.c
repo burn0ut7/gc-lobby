@@ -54,7 +54,10 @@ modded class GC_SpectatorMarkerOverlay
 			if (result < 0)
 				mismatches++;
 		}
-		return string.Format("active=%1 focused=%2 mismatches=%3 rosterSearchesFor10Updates=%4", active, focused, mismatches, lookups);
+		int started = System.GetTickCount();
+		for (int sample; sample < 1000; sample++)
+			Update();
+		return string.Format("active=%1 focused=%2 mismatches=%3 rosterSearchesFor10Updates=%4 markers=%5 msFor1000=%6", active, focused, mismatches, lookups, m_mMarkers.Count(), System.GetTickCount(started));
 	}
 }
 

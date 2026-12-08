@@ -30,6 +30,7 @@ class GC_MissionHistory
 	protected bool m_bComplete = true;
 	protected bool m_bWriteFailure;
 	protected string m_sPending;
+	protected bool m_bAwaitingReadback;
 	protected ref array<ref GC_MissionFactionRecord> m_aFactions = {};
 	protected ref array<string> m_aResultFactions = {};
 	protected ref array<string> m_aWinningFactions = {};
@@ -161,7 +162,7 @@ class GC_MissionHistory
 			m_fLastFlush = seconds;
 			if (m_sPending.IsEmpty())
 				m_bHistoryChanged = false;
-			Flush();
+			Flush(true);
 		}
 	}
 
@@ -269,6 +270,12 @@ class GC_MissionHistory
 				m_sStatus = "interrupted";
 		}
 		CloseCommand();
+		// A periodic snapshot may be waiting for its next-frame readback.
+		if (!m_sPending.IsEmpty() && !Flush())
+		{
+			m_bHistoryChanged = true;
+			return;
+		}
 		Flush();
 	}
 
@@ -290,6 +297,7 @@ class GC_MissionHistory
 			return;
 		Tick();
 		m_bClosed = true;
+		GetGame().GetCallqueue().Remove(VerifyScheduled);
 		if (!m_bFinished)
 		{
 			m_sStatus = "interrupted";
@@ -371,18 +379,29 @@ class GC_MissionHistory
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool Flush()
+	protected void VerifyScheduled()
+	{
+		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
+		if (m_bAwaitingReadback && !m_bClosed && Replication.IsServer() && logs && logs.GetSessionId() == m_sMissionId)
+			Flush();
+	}
+
+	protected bool Flush(bool deferReadback = false)
 	{
 		if (m_sPending.IsEmpty())
 			m_sPending = Encode();
 		string path = string.Format("%1/%2-history-%3.json", OUTBOX, m_sMissionId, m_iRevision);
-		if (m_sPending.Length() <= 2 || !GC_StatsOutbox.WriteVerified(path, m_sPending)
-			|| !GC_StatsOutbox.WriteReady(path + ".ready"))
+		if (m_sPending.Length() <= 2 || !GC_StatsOutbox.PublishPending(path, m_sPending, deferReadback, m_bAwaitingReadback))
 		{
 			if (!m_bWriteFailure)
 				Print("GC | Mission history | write failed; pending revision retained", LogLevel.ERROR);
 			m_bWriteFailure = true;
 			return false;
+		}
+		if (m_bAwaitingReadback)
+		{
+			GetGame().GetCallqueue().CallLater(VerifyScheduled, 1);
+			return true;
 		}
 		m_bWriteFailure = false;
 		m_sPending = string.Empty;

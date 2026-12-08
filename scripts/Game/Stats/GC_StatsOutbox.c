@@ -19,6 +19,23 @@ class GC_StatsOutbox
 		return WritePayload(path, value) && VerifyPayload(path, value);
 	}
 
+	//! On success, awaitingReadback means staged. Keep the revision immutable until the marker is published.
+	static bool PublishPending(string path, string value, bool deferReadback, inout bool awaitingReadback)
+	{
+		if (!awaitingReadback)
+		{
+			if (!WritePayload(path, value))
+				return false;
+			if (deferReadback)
+			{
+				awaitingReadback = true;
+				return true;
+			}
+		}
+		awaitingReadback = false;
+		return VerifyPayload(path, value) && WriteReady(path + ".ready");
+	}
+
 	static bool WritePayload(string path, string value)
 	{
 		FileHandle file = FileIO.OpenFile(path, FileMode.WRITE);

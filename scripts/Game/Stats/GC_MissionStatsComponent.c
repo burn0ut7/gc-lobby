@@ -27,6 +27,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected int m_iLastPopulation = -1;
 	protected bool m_bWriteFailureLogged;
 	protected string m_sPendingPayload;
+	protected bool m_bAwaitingReadback;
 	protected int m_iPendingDeathCount;
 	protected bool m_bPendingFinal;
 	protected bool m_bAwaitingFinal;
@@ -361,7 +362,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		m_bCollecting = true;
 		m_Manager.m_OnSlotPresentationChanged.Insert(OnSlotChanged);
 		Sample();
-		GetGame().GetCallqueue().CallLater(Sample, 1000, true);
+		GetGame().GetCallqueue().CallLater(Sample, 1000, true, true);
 		PrintFormat("GC | Stats | started mission=%1", m_Batch.m_sMissionId);
 	}
 
@@ -376,7 +377,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Sample()
+	protected void Sample(bool allowPeriodicFlush = true)
 	{
 		if (!m_bCollecting || !Replication.IsServer() || GetInstance() != this)
 			return;
@@ -425,10 +426,10 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			m_bFlushEmptyPopulation = !Flush();
 			m_fLastFlush = now;
 		}
-		else if (!connected.IsEmpty() && now - m_fLastFlush >= 30)
+		else if (allowPeriodicFlush && !connected.IsEmpty() && now - m_fLastFlush >= 30)
 		{
 			m_fLastFlush = now;
-			Flush();
+			Flush(true);
 		}
 	}
 
@@ -770,11 +771,18 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! The marker is created only after payload write/readback. Consumers read marked batches only.
-	protected bool Flush()
+	protected void VerifyScheduled()
+	{
+		if (m_bAwaitingReadback && Replication.IsServer() && GetInstance() == this)
+			Flush();
+	}
+
+	protected bool Flush(bool deferReadback = false)
 	{
 		if (!m_Batch)
 			return false;
-		FileIO.MakeDirectory(OUTBOX);
+		if (!m_bAwaitingReadback)
+			FileIO.MakeDirectory(OUTBOX);
 		if (m_sPendingPayload.IsEmpty())
 		{
 			m_Batch.m_fDuration = GetDuration();
@@ -789,13 +797,18 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			m_bPendingFinal = m_Batch.m_bFinal;
 		}
 		string path = string.Format("%1/%2-%3.json", OUTBOX, m_Batch.m_sMissionId, m_Batch.m_iRevision);
-		bool written = GC_StatsOutbox.WriteVerified(path, m_sPendingPayload) && GC_StatsOutbox.WriteReady(path + ".ready");
+		bool written = GC_StatsOutbox.PublishPending(path, m_sPendingPayload, deferReadback, m_bAwaitingReadback);
 		if (!written)
 		{
 			if (!m_bWriteFailureLogged)
 				PrintFormat("GC | Stats | outbox write failed path=%1; retaining pending events", path, level: LogLevel.ERROR);
 			m_bWriteFailureLogged = true;
 			return false;
+		}
+		if (m_bAwaitingReadback)
+		{
+			GetGame().GetCallqueue().CallLater(VerifyScheduled, 1);
+			return true;
 		}
 		m_bWriteFailureLogged = false;
 		m_Batch.m_iRevision++;
@@ -887,12 +900,18 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	override void OnGameEnd()
 	{
 		if (m_bCollecting)
-			Sample();
+			Sample(false);
 		if (m_bAwaitingFinal)
 			Finalize();
-		else if (IsCollecting() || !m_sPendingPayload.IsEmpty())
+		else if (IsCollecting())
+		{
+			if (m_sPendingPayload.IsEmpty() || Flush())
+				Flush();
+		}
+		else if (!m_sPendingPayload.IsEmpty())
 			Flush();
 		Stop();
+		GetGame().GetCallqueue().Remove(VerifyScheduled);
 		GetGame().GetCallqueue().Remove(Finalize);
 		GetGame().GetCallqueue().Remove(RetryFinal);
 		super.OnGameEnd();
@@ -906,6 +925,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		{
 			GetGame().GetCallqueue().Remove(RetryFinal);
 			GetGame().GetCallqueue().Remove(Finalize);
+			GetGame().GetCallqueue().Remove(VerifyScheduled);
 		}
 	}
 }

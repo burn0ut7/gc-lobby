@@ -93,6 +93,28 @@ modded class GC_LobbyManager
 		return true;
 	}
 
+	string GC_TestStatsPublication()
+	{
+		string directory = "$profile:Lobby2PerformanceTests";
+		FileIO.MakeDirectory(directory);
+		string path = directory + "/" + PersistenceIdUtils.Generate() + ".json";
+		string payload = "{\"revision\":1}";
+		bool awaiting;
+		if (!GC_StatsOutbox.PublishPending(path, payload, true, awaiting) || !awaiting || FileIO.FileExists(path + ".ready"))
+			return "FAIL premature marker or failed write";
+		if (!GC_StatsOutbox.WritePayload(path, "{\"revision\":2}"))
+			return "FAIL corruption setup";
+		if (GC_StatsOutbox.PublishPending(path, payload, false, awaiting) || awaiting || FileIO.FileExists(path + ".ready"))
+			return "FAIL corrupt readback published";
+		if (!GC_StatsOutbox.PublishPending(path, payload, true, awaiting) || !awaiting)
+			return "FAIL retry write";
+		if (!GC_StatsOutbox.PublishPending(path, payload, false, awaiting) || awaiting)
+			return "FAIL drain during deferred publication";
+		if (!GC_StatsOutbox.VerifyPayload(path, payload) || !GC_StatsOutbox.VerifyPayload(path + ".ready", "ready"))
+			return "FAIL retry content";
+		return "PASS verified retry and drain";
+	}
+
 	string GC_TestTelemetryReadyFailure()
 	{
 		GC_PerformanceRecorderProbe probe = new GC_PerformanceRecorderProbe();

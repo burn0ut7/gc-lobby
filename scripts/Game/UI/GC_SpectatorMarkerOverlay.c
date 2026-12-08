@@ -44,6 +44,9 @@ class GC_SpectatorCharacterEditableEntityUIComponent : SCR_CharacterEditableEnti
 	protected int m_iHealthValue = -2;
 	protected float m_fNextHealthSample;
 	protected bool m_bHealthVisible;
+	protected float m_fHealthWidth = -1;
+	protected float m_fHealthIconSize = -1;
+	protected float m_fHealthOpacity = -1;
 	protected bool m_bFocused;
 
 	override void OnInit(SCR_EditableEntityComponent entity, SCR_UIInfo info, SCR_EditableEntityBaseSlotUIComponent slot)
@@ -51,6 +54,8 @@ class GC_SpectatorCharacterEditableEntityUIComponent : SCR_CharacterEditableEnti
 		super.OnInit(entity, info, slot);
 		m_wHealthBar = GetWidget().FindAnyWidget("MarkerHealth");
 		m_wHealthFill = GetWidget().FindAnyWidget("MarkerHealthFill");
+		if (m_wHealthBar)
+			m_wHealthBar.SetVisible(false);
 
 		m_wSmallBackground = ImageWidget.Cast(GetWidget().FindAnyWidget("LobbySpectatorMarkerSmallBackground"));
 		m_wBackground = ImageWidget.Cast(GetWidget().FindAnyWidget("LobbySpectatorMarkerBackground"));
@@ -97,7 +102,7 @@ class GC_SpectatorCharacterEditableEntityUIComponent : SCR_CharacterEditableEnti
 			RefreshSlotPresentation(lobbyManager.GetSlotByEntity(entity.GetOwner()));
 	}
 
-	void UpdateDistancePresentation(float distance, float maxDistance)
+	void UpdateDistancePresentation(float distance, float maxDistance, bool healthEnabled, vector cameraRight, float screenX)
 	{
 		if (!m_wIcon)
 			return;
@@ -197,7 +202,7 @@ class GC_SpectatorCharacterEditableEntityUIComponent : SCR_CharacterEditableEnti
 			if (workspace && m_fCachedLabelWidth > 0.0)
 				FrameSlot.SetPos(m_wLabel, -workspace.DPIUnscale(m_fCachedLabelWidth) * 0.5, -m_fAppliedIconSize);
 		}
-		RefreshHealthBar(distance);
+		RefreshHealthBar(distance, healthEnabled, cameraRight, screenX);
 	}
 
 	override bool OnMouseEnter(Widget w, int x, int y)
@@ -252,20 +257,22 @@ class GC_SpectatorCharacterEditableEntityUIComponent : SCR_CharacterEditableEnti
 
 	void SetFocused(bool focused)
 	{
+		if (focused == m_bFocused)
+			return;
 		m_bFocused = focused;
 		if (focused && m_wSelectedIcon)
 			m_wSelectedIcon.SetVisible(true);
 	}
 
-	protected void RefreshHealthBar(float distance)
+	protected void RefreshHealthBar(float distance, bool healthEnabled, vector cameraRight, float screenX)
 	{
 		if (!m_wHealthBar || !m_Entity)
 			return;
-		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
-		bool visible = controller && controller.GC_AreWorldHealthBarsEnabled() && distance < HEALTH_MAX_DISTANCE;
+		bool visible = healthEnabled && distance < HEALTH_MAX_DISTANCE;
 		if (!visible)
 		{
-			m_wHealthBar.SetVisible(false);
+			if (m_bHealthVisible)
+				m_wHealthBar.SetVisible(false);
 			m_bHealthVisible = false;
 			return;
 		}
@@ -273,21 +280,27 @@ class GC_SpectatorCharacterEditableEntityUIComponent : SCR_CharacterEditableEnti
 		// viewport and perspective without assuming a particular camera FOV.
 		BaseWorld world = GetGame().GetWorld();
 		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		vector cameraTransform[4];
-		world.GetCurrentCamera(cameraTransform);
 		vector anchor = m_Entity.GetOwner().GetOrigin() + "0 2.1 0";
-		vector center = workspace.ProjWorldToScreen(anchor, world);
-		vector edge = workspace.ProjWorldToScreen(anchor + cameraTransform[0], world);
-		float width = Math.Min(Math.AbsFloat(edge[0] - center[0]), HEALTH_MAX_WIDTH);
+		vector edge = workspace.ProjWorldToScreen(anchor + cameraRight, world);
+		float width = Math.Min(Math.AbsFloat(edge[0] - screenX), HEALTH_MAX_WIDTH);
 		float scale = width / HEALTH_MAX_WIDTH;
-		FrameSlot.SetPos(m_wHealthBar, -width * 0.5, -Math.Max(m_fAppliedIconSize, 16) - 12 * scale);
-		FrameSlot.SetSize(m_wHealthBar, width, 5 * scale);
-		m_wHealthBar.SetOpacity(Math.Clamp((HEALTH_MAX_DISTANCE - distance) / (HEALTH_MAX_DISTANCE - HEALTH_FADE_DISTANCE), 0, 1));
-		// Geometry must update even when the health sample itself is unchanged.
-		if (m_iHealthValue >= 0)
+		if (width != m_fHealthWidth || m_fAppliedIconSize != m_fHealthIconSize)
 		{
-			int cachedPercent = m_iHealthValue % 300;
-			FrameSlot.SetSize(m_wHealthFill, width * cachedPercent * 0.01, 5 * scale);
+			m_fHealthWidth = width;
+			m_fHealthIconSize = m_fAppliedIconSize;
+			FrameSlot.SetPos(m_wHealthBar, -width * 0.5, -Math.Max(m_fAppliedIconSize, 16) - 12 * scale);
+			FrameSlot.SetSize(m_wHealthBar, width, 5 * scale);
+			if (m_iHealthValue >= 0)
+			{
+				int cachedPercent = m_iHealthValue % 300;
+				FrameSlot.SetSize(m_wHealthFill, width * cachedPercent * 0.01, 5 * scale);
+			}
+		}
+		float opacity = Math.Clamp((HEALTH_MAX_DISTANCE - distance) / (HEALTH_MAX_DISTANCE - HEALTH_FADE_DISTANCE), 0, 1);
+		if (opacity != m_fHealthOpacity)
+		{
+			m_fHealthOpacity = opacity;
+			m_wHealthBar.SetOpacity(opacity);
 		}
 		float now = GetGame().GetWorld().GetWorldTime();
 		if (m_bHealthVisible && now < m_fNextHealthSample)
@@ -769,13 +782,16 @@ class GC_SpectatorEditableEntityMarker
 	bool ShouldBeActive(vector cameraPosition, WorkspaceWidget workspace, BaseWorld world, int screenWidth, int screenHeight, out vector screenPosition)
 	{
 		screenPosition = vector.Zero;
-		if (!m_Entity || !m_Entity.GetOwner() || m_Entity.GetOwner().IsDeleted() || !workspace || !world)
+		if (!m_Entity)
+			return false;
+		IEntity owner = m_Entity.GetOwner();
+		if (!owner || owner.IsDeleted())
 			return false;
 
 		vector worldPosition;
 		if (m_eType == EEditableEntityType.CHARACTER)
 		{
-			worldPosition = m_Entity.GetOwner().GetOrigin();
+			worldPosition = owner.GetOrigin();
 			if (m_CharacterController && m_CharacterController.IsDead() && vector.DistanceSq(worldPosition, cameraPosition) > DEAD_CHARACTER_MAX_DISTANCE * DEAD_CHARACTER_MAX_DISTANCE)
 				return false;
 
@@ -800,7 +816,7 @@ class GC_SpectatorEditableEntityMarker
 		if (screenPosition[1] < -viewportMargin || screenPosition[1] > screenHeight + viewportMargin)
 			return false;
 
-		m_fVisibilityDistance = vector.Distance(worldPosition, cameraPosition);
+		m_fVisibilityDistance = Math.Sqrt(distanceSq);
 		return true;
 	}
 
@@ -861,7 +877,7 @@ class GC_SpectatorEditableEntityMarker
 		m_bScreenPositionInitialized = false;
 	}
 
-	void RefreshPresentation(bool focused)
+	void RefreshPresentation(bool focused, bool healthEnabled, vector cameraRight, float screenX)
 	{
 		if (!m_Slot || !m_wSlotWidget)
 			return;
@@ -876,7 +892,7 @@ class GC_SpectatorEditableEntityMarker
 		{
 			m_CharacterUI.RefreshCharacterState();
 			m_CharacterUI.SetFocused(focused);
-			m_CharacterUI.UpdateDistancePresentation(m_fVisibilityDistance, m_fMaxDistance);
+			m_CharacterUI.UpdateDistancePresentation(m_fVisibilityDistance, m_fMaxDistance, healthEnabled, cameraRight, screenX);
 		}
 		else if (m_GroupUI)
 			m_GroupUI.UpdateDistancePresentation(m_fVisibilityDistance, m_fMaxDistance);
@@ -1213,48 +1229,51 @@ class GC_SpectatorMarkerOverlay
 		int focusedPlayer;
 		if (controller)
 			focusedPlayer = controller.GC_GetFocusedPlayer();
-		GC_LobbyManager manager = GC_LobbyManager.GetManager();
-		m_mPresentationPlayers.Clear();
-		if (focusedPlayer > 0 && manager)
-		{
-			// Preserve GetSlotByEntity's first-slot precedence, including player ID 0.
-			// One roster pass replaces one full search per visible character.
-			foreach (GC_Slot slot : manager.GetSlots())
-			{
-				if (!slot)
-					continue;
-				IEntity owner = slot.GetEntity();
-				if (owner && !m_mPresentationPlayers.Contains(owner))
-					m_mPresentationPlayers.Insert(owner, slot.GetPlayerId());
-			}
-		}
-
+		bool healthEnabled = controller && controller.GC_AreWorldHealthBarsEnabled();
+		GC_LobbyManager manager;
+		if (focusedPlayer > 0)
+			manager = GC_LobbyManager.GetManager();
+		bool rosterRead;
 		foreach (SCR_EditableEntityComponent entity, GC_SpectatorEditableEntityMarker marker : m_mMarkers)
 		{
 			vector screenPosition;
-			bool shouldBeActive = marker.ShouldBeActive(cameraPosition, m_Workspace, m_World, screenWidth, screenHeight, screenPosition);
-			if (shouldBeActive && !marker.IsActive())
-				marker.Activate(m_Workspace, m_wRoot, SLOT_LAYOUT, CHARACTER_LAYOUT, GROUP_LAYOUT);
-			else if (!shouldBeActive && marker.IsActive())
-				marker.Deactivate();
-
-			if (shouldBeActive && marker.IsActive())
+			if (!marker.ShouldBeActive(cameraPosition, m_Workspace, m_World, screenWidth, screenHeight, screenPosition))
 			{
-				marker.Update(screenPosition);
-				bool focused;
-				if (focusedPlayer > 0 && manager && entity.GetEntityType() == EEditableEntityType.CHARACTER)
-				{
-					IEntity owner = entity.GetOwner();
-					if (owner && !owner.FindComponent(GC_LobbySpectatorBodyComponent))
-					{
-						int playerId;
-						if (!m_mPresentationPlayers.Find(owner, playerId))
-							playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(owner);
-						focused = playerId == focusedPlayer;
-					}
-				}
-				marker.RefreshPresentation(focused);
+				if (marker.IsActive())
+					marker.Deactivate();
+				continue;
 			}
+			if (!marker.IsActive() && !marker.Activate(m_Workspace, m_wRoot, SLOT_LAYOUT, CHARACTER_LAYOUT, GROUP_LAYOUT))
+				continue;
+
+			marker.Update(screenPosition);
+			bool focused = false;
+			if (manager && entity.GetEntityType() == EEditableEntityType.CHARACTER)
+			{
+				if (!rosterRead)
+				{
+					// Preserve first-slot precedence. Group-only and off-screen views need no roster.
+					m_mPresentationPlayers.Clear();
+					foreach (GC_Slot slot : manager.GetSlots())
+					{
+						if (!slot)
+							continue;
+						IEntity body = slot.GetEntity();
+						if (body && !m_mPresentationPlayers.Contains(body))
+							m_mPresentationPlayers.Insert(body, slot.GetPlayerId());
+					}
+					rosterRead = true;
+				}
+				IEntity owner = entity.GetOwner();
+				if (owner && !owner.FindComponent(GC_LobbySpectatorBodyComponent))
+				{
+					int playerId;
+					if (!m_mPresentationPlayers.Find(owner, playerId))
+						playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(owner);
+					focused = playerId == focusedPlayer;
+				}
+			}
+			marker.RefreshPresentation(focused, healthEnabled, cameraTransform[0], screenPosition[0]);
 		}
 	}
 

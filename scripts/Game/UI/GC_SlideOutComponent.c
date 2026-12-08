@@ -151,9 +151,9 @@ class GC_SlideOutComponent : SCR_ScriptedWidgetComponent
 
 		if (m_HandleComponent)
 		{
-			float handleOpacity = GetPointerProximity(m_wHandle, mouseX, mouseY);
-			if (m_fProgress > 0 || m_fTargetProgress > 0 || m_bPinned)
-				handleOpacity = 1;
+			float handleOpacity = 1;
+			if (m_fProgress <= 0 && m_fTargetProgress <= 0 && !m_bPinned)
+				handleOpacity = GetPointerProximity(m_wHandle, mouseX, mouseY);
 			UpdateHandleOpacity(handleOpacity);
 			m_HandleComponent.SetHovered(handleHovered);
 		}
@@ -455,6 +455,7 @@ class GC_SlideOutHandleComponent : SCR_ButtonBaseComponent
 	protected TextWidget m_wArrow;
 	protected bool m_bHovered;
 	protected float m_fProximityOpacity;
+	protected bool m_bAppliedPinned;
 
 	override void HandlerAttached(Widget w)
 	{
@@ -502,6 +503,9 @@ class GC_SlideOutHandleComponent : SCR_ButtonBaseComponent
 
 	void SetProximityOpacity(float opacity)
 	{
+		bool pinned = m_SlideOut && m_SlideOut.IsPinned();
+		if (m_fProximityOpacity == opacity && m_bAppliedPinned == pinned)
+			return;
 		m_fProximityOpacity = opacity;
 		UpdateVisuals();
 	}
@@ -520,6 +524,7 @@ class GC_SlideOutHandleComponent : SCR_ButtonBaseComponent
 	protected void UpdateVisuals()
 	{
 		bool pinned = m_SlideOut && m_SlideOut.IsPinned();
+		m_bAppliedPinned = pinned;
 		int backgroundRed = 2;
 		int backgroundGreen = 3;
 		int backgroundBlue = 4;
