@@ -1,6 +1,9 @@
 SCR_ChimeraCharacter : "{37578B1666981FCE}Prefabs/Characters/Core/Character_Base.et" {
  ID "520EC961A090B1EE"
  components {
+  TagComponent "{5864D980062191CA}" {
+   Enabled 0
+  }
   CharacterSoundComponent "{520EA1D2F659CF84}" {
    Enabled 0
   }
