@@ -1,6 +1,7 @@
 StringTable {
  ItemClassName "CustomStringTableItem"
  Items {
+  CustomStringTableItem "{C280DBEE535259AF}" { Id "GC-Voice_MenuBindings" Target_en_us "<action name=\"VONDirect\"/> Group    <action name=\"VONChannel\"/> Faction" }
   CustomStringTableItem "{AC9473F3C824A101}" { Id "GC-Voice_Command" Target_en_us "COMMAND" }
   CustomStringTableItem "{AC9473F3C824A102}" { Id "GC-Voice_PullLeaders" Target_en_us "Pull leadership" }
   CustomStringTableItem "{AC9473F3C824A103}" { Id "GC-Voice_PullFaction" Target_en_us "Pull faction" }

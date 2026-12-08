@@ -115,6 +115,7 @@ FrameWidgetClass {
               ScrollLayoutWidgetClass "{6A18396A1D5D2BCD}" : "{A52A9C30E35CAA58}UI/layouts/Factions/Lobby_Factions_List.layout" {
                Name "Factions"
                Slot LayoutSlot "{6A1A4D195EEFB941}" {
+                Padding 0 0 0 40
                 SizeMode Fill
                }
                Color 1 1 1 1
@@ -259,6 +260,9 @@ FrameWidgetClass {
      }
     }
    }
+  }
+  OverlayWidgetClass : "{758F21AA62DC832A}UI/layouts/Voice/Lobby_VoiceHints.layout" {
+   Name "VoiceHints"
   }
   FrameWidgetClass "{6A1F001886A5B812}" : "{D89BBA18F99053D6}UI/layouts/HUD/Chat/ChatHud.layout" {
    Name "Chat"
