@@ -9,6 +9,12 @@ Call Reforger MCP tools directly through Codex. If the tools are missing, repair
 
 ## Ownership
 
+GC Lobby owns behavior specific to its game mode, including phase transitions,
+role claims and spectator bodies. GC Core owns GC's customizations of third-party
+addon behavior and UI, including changes that apply only during a GC Lobby match.
+For example, Lobby can report whether a connected player still holds a squad
+role. Core decides how CSI displays that player on its roster and radar.
+
 GC Lobby, Reforger MCP, and the GC website are separate projects. GC Lobby owns GC
 Tools, its custom Workbench integration, installers, and external dependencies.
 Those products must build, install, and run without the Reforger MCP server:
@@ -46,7 +52,10 @@ TilW Mission Framework is research material only. Do not add its dependency, cal
 
 Choose behavior from GC Lobby requirements and supported base-game APIs. Evaluate reference patterns for ownership, authority, lifecycle, performance and failure behavior before adopting the idea; matching TilW behavior is not an acceptance criterion. Implement and validate GC Lobby's own behavior, including operation with TilW absent.
 
-Optional integrations with separately requested addons belong in separate companion addons; they must not make production GC Lobby require those addons. The optional Map Drawing integration is distinct from TilW Mission Framework.
+Keep GC Lobby independent of optional addons. Put mod-pack customizations in
+GC Core. Use a separate companion addon for an optional integration whose
+dependency must remain optional for Core as well. The optional Map Drawing
+integration is distinct from TilW Mission Framework.
 
 ## Mode isolation
 
