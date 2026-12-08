@@ -14,7 +14,7 @@ keys and the `LOBBY2` compatibility define retain their existing contracts.
 
 ## Nametags
 
-GC Lobby uses the vanilla Friendlies HUD with a 50 m limit, including through optics. Its game-mode prefab selects [GC_Friendlies50.conf](Configs/NameTags/GC_Friendlies50.conf). A mission can select [GC_FriendliesBudgeted50.conf](Configs/NameTags/GC_FriendliesBudgeted50.conf) on its game mode’s `SCR_NametagConfigComponent` to use the GC ruleset. Both use the same native collector, visibility rules, icons and names.
+GC Lobby uses the Friendlies HUD with a 50 m limit, including through optics. Its game-mode prefab selects [GC_FriendliesBudgeted50.conf](Configs/NameTags/GC_FriendliesBudgeted50.conf). Missions can select [GC_Friendlies50.conf](Configs/NameTags/GC_Friendlies50.conf) on their `SCR_NametagConfigComponent` for the native per-frame ruleset. Both use the same native collector, visibility rules, icons and names.
 
 The GC ruleset runs full visibility checks, line-of-sight tests and widget styling about 30 times per second when the frame rate allows it. Between those passes, visible labels follow the camera using their last sampled world positions. Picture-in-picture optics retain the vanilla per-frame update. With many non-squad targets, a complete round of obstruction checks can take longer.
 
