@@ -98,7 +98,7 @@ class GC_SpectatorSample
 		if (!character)
 			return false;
 		CharacterControllerComponent controller = character.GetCharacterController();
-		if (!controller || !controller.GetAnimationComponent() || !controller.GetInputContext())
+		if (!CaptureAnimation(controller, scratchMovement))
 			return false;
 
 		vector transform[4];
@@ -110,18 +110,30 @@ class GC_SpectatorSample
 		if (physics)
 			m_vVelocity = physics.GetVelocity();
 
+		m_fSampleTime = character.GetWorld().GetWorldTime();
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CaptureAnimation(CharacterControllerComponent controller, CharacterMovementState scratchMovement)
+	{
+		if (!controller)
+			return false;
+		CharacterAnimationComponent animation = controller.GetAnimationComponent();
+		CharacterInputContext input = controller.GetInputContext();
+		if (!animation || !input)
+			return false;
 		CharacterMovementState movement = scratchMovement;
 		if (!movement)
 			movement = new CharacterMovementState();
-		controller.GetAnimationComponent().GetMovementState(movement);
-		m_fSampleTime = character.GetWorld().GetWorldTime();
+		animation.GetMovementState(movement);
 		m_iStance = controller.GetStance();
 		m_iCommand = movement.m_CommandTypeId;
 		m_fMovement = movement.m_fMovement;
-		m_fLean = controller.GetInputContext().GetLean();
+		m_fLean = input.GetLean();
 		m_fDynamicStance = controller.GetDynamicStance();
-		m_vAimAngles = controller.GetInputContext().GetAimingAngles();
-		m_vLookAngles = controller.GetInputContext().GetLookAtAngles();
+		m_vAimAngles = input.GetAimingAngles();
+		m_vLookAngles = input.GetLookAtAngles();
 		if (controller.IsWeaponRaised())
 			m_iFlags |= FLAG_RAISED;
 		if (controller.IsReloading())

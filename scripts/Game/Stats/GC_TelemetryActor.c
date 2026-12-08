@@ -359,9 +359,9 @@ class GC_TelemetryActor
 				m_Movement = new CharacterMovementState();
 			sample = m_ScratchState;
 			sample.m_iFlags = 0;
-			if (!sample.CaptureCharacter(character, m_Movement))
-				return;
 			CharacterControllerComponent controller = character.GetCharacterController();
+			if (!sample.CaptureAnimation(controller, m_Movement))
+				return;
 			if (controller.IsWeaponADS() || controller.GetInputContext().IsWeaponADS())
 				sample.m_iFlags |= GC_SpectatorSample.FLAG_ADS;
 		}

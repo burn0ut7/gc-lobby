@@ -14,6 +14,7 @@ class GC_TelemetryBinaryBatch
 	protected int m_iCompared;
 	protected ref array<int> m_aReadInts;
 	protected ref array<float> m_aReadFloats;
+	protected static const int OPEN_FOR_READBACK = 9;
 	static const int MAGIC = 1112814156;
 
 	//------------------------------------------------------------------------------------------------
@@ -69,6 +70,21 @@ class GC_TelemetryBinaryBatch
 	}
 
 	//------------------------------------------------------------------------------------------------
+	int SaveVerifiedSlice(string path, string header, string cold, int started, int budgetMs)
+	{
+		int result;
+		while (result == 0)
+		{
+			result = SaveVerifiedStep(path, header, cold);
+			// Reopening the closed file is the most expensive native operation.
+			// Give it its own frame allowance, even when the write finished early.
+			if (m_iSaveStep == OPEN_FOR_READBACK || System.GetTickCount(started) >= budgetMs)
+				break;
+		}
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! One bounded table/string IO step. The caller must keep this batch and its
 	//! envelope immutable until completion. 0 = pending, 1 = verified, -1 = failed.
 	int SaveVerifiedStep(string path, string header, string cold)
@@ -97,7 +113,7 @@ class GC_TelemetryBinaryBatch
 				m_File = null;
 				valid = m_iWritten == m_iExpectedBytes;
 				break;
-			case 9:
+			case OPEN_FOR_READBACK:
 				m_File = FileIO.OpenFile(path, FileMode.READ);
 				valid = m_File && m_File.GetLength() == m_iExpectedBytes;
 				break;

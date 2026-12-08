@@ -26,12 +26,19 @@ class GC_TelemetryTurretState
 class GC_TelemetryTurrets
 {
 	protected bool m_bAvailable;
+	protected ref array<BaseCompartmentSlot> m_aSlots = {};
+	protected ref array<TurretControllerComponent> m_aSeen = {};
+	protected ref array<IEntity> m_aWeapons = {};
+	protected ref map<int, int> m_mSeatCounts = new map<int, int>();
 	protected ref array<ref GC_TelemetryTurretState> m_aTurrets = {};
 
 	//------------------------------------------------------------------------------------------------
 	bool Capture(IEntity entity)
 	{
 		int count;
+		m_aSlots.Clear();
+		m_aSeen.Clear();
+		m_mSeatCounts.Clear();
 		SCR_BaseCompartmentManagerComponent manager = SCR_BaseCompartmentManagerComponent.Cast(entity.FindComponent(SCR_BaseCompartmentManagerComponent));
 		m_bAvailable = manager != null;
 		if (!manager)
@@ -39,17 +46,22 @@ class GC_TelemetryTurrets
 			m_aTurrets.Clear();
 			return true;
 		}
-		array<BaseCompartmentSlot> slots = {};
-		manager.GetCompartments(slots);
-		array<TurretControllerComponent> seen = {};
-		foreach (BaseCompartmentSlot slot : slots)
+		manager.GetCompartments(m_aSlots);
+		foreach (BaseCompartmentSlot slot : m_aSlots)
 		{
+			if (!slot)
+				continue;
+			// GetCompartmentsOfType filters this same ordered list. Count every
+			// seat, including unarmed seats and seats sharing a turret controller.
+			ECompartmentType type = slot.GetType();
+			int seatIndex = m_mSeatCounts.Get(type);
+			m_mSeatCounts.Set(type, seatIndex + 1);
 			TurretControllerComponent controller = TurretControllerComponent.Cast(slot.GetController());
 			if (!controller)
 				controller = slot.GetAttachedTurret();
-			if (!controller || seen.Contains(controller))
+			if (!controller || m_aSeen.Contains(controller))
 				continue;
-			seen.Insert(controller);
+			m_aSeen.Insert(controller);
 			if (count >= 64)
 				return false;
 			GC_TelemetryTurretState state;
@@ -63,15 +75,13 @@ class GC_TelemetryTurrets
 			count++;
 			state.m_iManager = slot.GetCompartmentMgrID();
 			state.m_iSlot = slot.GetCompartmentSlotID();
-			state.m_iType = slot.GetType();
-			array<BaseCompartmentSlot> sameType = {};
-			manager.GetCompartmentsOfType(sameType, slot.GetType());
-			state.m_iSeat = sameType.Find(slot);
+			state.m_iType = type;
+			state.m_iSeat = seatIndex;
 			BaseWeaponManagerComponent weapons = controller.GetWeaponManager();
-			array<IEntity> weaponEntities = {};
+			m_aWeapons.Clear();
 			if (weapons)
-				weapons.GetWeaponsList(weaponEntities);
-			state.m_bHasWeapon = !weaponEntities.IsEmpty();
+				weapons.GetWeaponsList(m_aWeapons);
+			state.m_bHasWeapon = !m_aWeapons.IsEmpty();
 			TurretComponent turret = controller.GetTurretComponent();
 			state.m_bAvailable = false;
 			if (turret)

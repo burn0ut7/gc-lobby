@@ -136,12 +136,9 @@ modded class GC_LobbyManager
 			return "FAIL write failure not reported";
 		if (!empty.SaveVerified(path + ".retry", "{}", "[]"))
 			return "FAIL retry after failed open";
-		// Corrupt the closed file before readback begins.
-		for (int stage; stage < 9; stage++)
-		{
-			if (empty.SaveVerifiedStep(path + ".corrupt", "{}", "[]") != 0)
-				return "FAIL corruption preparation";
-		}
+		// Even with time remaining, the production slice yields after closing.
+		if (empty.SaveVerifiedSlice(path + ".corrupt", "{}", "[]", System.GetTickCount(), 10000) != 0)
+			return "FAIL readback did not yield";
 		FileHandle corrupt = FileIO.OpenFile(path + ".corrupt", FileMode.WRITE);
 		corrupt.Write("bad");
 		corrupt.Close();

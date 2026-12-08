@@ -35,6 +35,7 @@ class GC_MissionHistory
 	protected ref array<string> m_aWinningFactions = {};
 	protected ref array<ref GC_MissionPhaseRecord> m_aPhases = {};
 	protected ref array<ref GC_MissionCommandRecord> m_aCommand = {};
+	protected ref set<string> m_aCommandGroupFactions = new set<string>();
 	protected ref map<string, GC_MissionCommandRecord> m_mLastCommand = new map<string, GC_MissionCommandRecord>();
 	protected ref GC_MissionPerformance m_SessionPerformance = new GC_MissionPerformance();
 	protected ref GC_MissionPerformance m_GamePerformance = new GC_MissionPerformance();
@@ -171,12 +172,25 @@ class GC_MissionHistory
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		if (!manager || m_bFinished)
 			return;
+		// Commander slots come from registered groups. Collect their current
+		// native factions once so an unused catalogue faction never scans the roster.
+		m_aCommandGroupFactions.Clear();
+		foreach (SCR_AIGroup group : manager.GetRegisteredGroups())
+		{
+			if (!group)
+				continue;
+			Faction groupFaction = group.GetFaction();
+			if (groupFaction)
+				m_aCommandGroupFactions.Insert(groupFaction.GetFactionKey());
+		}
 		array<Faction> factions = {};
 		GetGame().GetFactionManager().GetFactionsList(factions);
 		foreach (Faction faction : factions)
 		{
 			string key = faction.GetFactionKey();
-			int playerId = manager.GetFactionCommanderPlayerId(key);
+			int playerId = -1;
+			if (m_aCommandGroupFactions.Contains(key))
+				playerId = manager.GetFactionCommanderPlayerId(key);
 			string identity;
 			if (playerId > 0)
 				identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);

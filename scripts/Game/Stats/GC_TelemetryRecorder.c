@@ -821,11 +821,7 @@ class GC_TelemetryRecorder
 				result = -1;
 		}
 		else
-		{
-			result = m_PendingBinary.SaveVerifiedStep(path, m_sPending, m_sPendingRecords);
-			while (result == 0 && System.GetTickCount(started) < TICK_BUDGET_MS)
-				result = m_PendingBinary.SaveVerifiedStep(path, m_sPending, m_sPendingRecords);
-		}
+			result = m_PendingBinary.SaveVerifiedSlice(path, m_sPending, m_sPendingRecords, started, TICK_BUDGET_MS);
 		// A native file call can exhaust the budget on its own. Publish the
 		// marker on the next callback if readback used the remaining time.
 		if (result > 0 && !m_bPendingVerified && !drain && System.GetTickCount(started) >= TICK_BUDGET_MS)
