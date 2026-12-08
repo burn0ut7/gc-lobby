@@ -226,14 +226,24 @@ class GC_TelemetryRecorder
 	//! after any intervening event callbacks, without serializing the data twice.
 	int CommitMapSnapshot(string encoded)
 	{
+		return CommitSnapshot("map-state", encoded);
+	}
+
+	int CommitSnapshot(string type, string encoded)
+	{
 		if (!m_bRunning)
 			return 0;
 		JsonSaveContext envelope = new JsonSaveContext();
 		envelope.SetMaxDecimalPlaces(6);
 		envelope.WriteValue("sequence", m_iSequence + 1);
 		envelope.WriteValue("timeMs", Now());
-		envelope.WriteValue("type", "map-state");
+		envelope.WriteValue("type", type);
 		string header = envelope.SaveToString();
+		if (!envelope.IsValid() || header.Length() < 2)
+		{
+			Stop("overflow");
+			return 0;
+		}
 		return CommitEncoded(header.Substring(0, header.Length() - 1) + ",\"data\":" + encoded + "}");
 	}
 

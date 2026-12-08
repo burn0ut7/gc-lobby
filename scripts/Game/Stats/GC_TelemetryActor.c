@@ -25,6 +25,7 @@ class GC_TelemetryActor
 	protected vector m_vWrittenVelocity;
 	protected bool m_bWrittenDiscontinuity;
 	protected string m_sWeapon;
+	protected ref array<IEntity> m_aWeapons;
 	protected int m_iWeapon = -2;
 	protected int m_iSights = -2;
 	protected float m_fLastWritten = -5000;
@@ -35,6 +36,7 @@ class GC_TelemetryActor
 	protected ref GC_TelemetryTurrets m_Turrets;
 	protected ref GC_TelemetryTurrets m_ScratchTurrets;
 	protected float m_fLastTurrets = -5000;
+	protected string m_sTurretHeartbeat;
 	protected int m_iDamageEventSequence;
 	protected int m_iDamageSequence;
 	protected CharacterControllerComponent m_StatusController;
@@ -306,7 +308,9 @@ class GC_TelemetryActor
 		m_Movement = null;
 		m_ScratchTurrets = null;
 		m_Turrets = null;
+		m_sTurretHeartbeat = string.Empty;
 		m_sLoadout = string.Empty;
+		m_aWeapons = null;
 		m_sWeapon = string.Empty;
 	}
 
@@ -417,13 +421,35 @@ class GC_TelemetryActor
 			m_Recorder.Stop("overflow");
 			return;
 		}
-		if (snapshot.Matches(m_Turrets) && now - m_fLastTurrets < 5000)
+		bool heartbeat = now - m_fLastTurrets >= 5000;
+		if (snapshot.Matches(m_Turrets, heartbeat))
+		{
+			if (!heartbeat)
+				return;
+			// The heartbeat still gets its own current sequence and timestamp.
+			if (m_sTurretHeartbeat.IsEmpty())
+			{
+				JsonSaveContext data = new JsonSaveContext();
+				data.SetMaxDecimalPlaces(6);
+				data.WriteValue("entity", m_sId);
+				snapshot.Write(data);
+				m_sTurretHeartbeat = data.SaveToString();
+				if (!data.IsValid())
+				{
+					m_Recorder.Stop("overflow");
+					return;
+				}
+			}
+			if (m_Recorder.CommitSnapshot("turret-state", m_sTurretHeartbeat) > 0)
+				m_fLastTurrets = now;
 			return;
+		}
 		JsonSaveContext context = m_Recorder.BeginRecord("turret-state");
 		context.WriteValue("entity", m_sId);
 		snapshot.Write(context);
 		if (m_Recorder.CommitRecord(context) > 0)
 		{
+			m_sTurretHeartbeat = string.Empty;
 			m_ScratchTurrets = m_Turrets;
 			m_Turrets = snapshot;
 			m_fLastTurrets = now;
@@ -447,19 +473,26 @@ class GC_TelemetryActor
 	//------------------------------------------------------------------------------------------------
 	protected void SampleEquipment(ChimeraCharacter character)
 	{
-		CharacterWeaponManagerComponent manager = CharacterWeaponManagerComponent.Cast(character.FindComponent(CharacterWeaponManagerComponent));
+		CharacterWeaponManagerComponent manager = CharacterWeaponManagerComponent.Cast(character.GetWeaponManager());
+		if (!manager)
+			manager = CharacterWeaponManagerComponent.Cast(character.FindComponent(CharacterWeaponManagerComponent));
 		string weaponPrefab;
 		int weaponIndex = -1;
 		int sightsIndex = -1;
 		if (manager)
 		{
 			BaseWeaponComponent weapon = manager.GetCurrentWeapon();
-			if (weapon && weapon.GetOwner() && weapon.GetOwner().GetPrefabData())
+			IEntity owner;
+			if (weapon)
+				owner = weapon.GetOwner();
+			if (owner && owner.GetPrefabData())
 			{
-				weaponPrefab = weapon.GetOwner().GetPrefabData().GetPrefabName();
-				array<IEntity> weapons = {};
-				manager.GetWeaponsList(weapons);
-				weaponIndex = weapons.Find(weapon.GetOwner());
+				weaponPrefab = owner.GetPrefabData().GetPrefabName();
+				if (!m_aWeapons)
+					m_aWeapons = {};
+				m_aWeapons.Clear();
+				manager.GetWeaponsList(m_aWeapons);
+				weaponIndex = m_aWeapons.Find(owner);
 				sightsIndex = manager.GetCurrentSightsIndex();
 			}
 		}
