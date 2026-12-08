@@ -5,7 +5,7 @@ class GC_FriendliesNameTagRuleset : SCR_NameTagRulesetFriendlies
 	protected static const float PASS_INTERVAL = 1.0 / 30.0;
 	protected float m_fTimeToPass;
 	protected float m_fTimeSincePass;
-	protected bool m_bWasPIP;
+	protected bool m_bPIPActive;
 
 	//------------------------------------------------------------------------------------------------
 	override void Update(float timeSlice, array<ref SCR_NameTagData> nameTags, SCR_NameTagData nameTagPlayer)
@@ -23,12 +23,12 @@ class GC_FriendliesNameTagRuleset : SCR_NameTagRulesetFriendlies
 
 		// Optics have their own projection and scope masking. Let the engine update them each frame.
 		bool pip = SCR_2DPIPSightsComponent.IsPIPActive();
-		if (m_fTimeToPass <= 0 || pip || m_bWasPIP || nameTagPlayer != m_CurrentPlayerTag)
+		if (m_fTimeToPass <= 0 || pip || m_bPIPActive || nameTagPlayer != m_CurrentPlayerTag)
 		{
+			m_bPIPActive = pip;
 			super.Update(m_fTimeSincePass, nameTags, nameTagPlayer);
 			m_fTimeSincePass = 0;
 			m_fTimeToPass = Math.Clamp(m_fTimeToPass + PASS_INTERVAL, 0, PASS_INTERVAL);
-			m_bWasPIP = pip;
 			return;
 		}
 
@@ -47,5 +47,17 @@ class GC_FriendliesNameTagRuleset : SCR_NameTagRulesetFriendlies
 
 			FrameSlot.SetPos(tag.m_NameTagWidget, screen[0], screen[1]);
 		}
+	}
+
+	// The update already resolved the active camera mode for every tag in this pass.
+	override protected void CalculateScreenPos(SCR_NameTagData data)
+	{
+		if (m_bPIPActive)
+		{
+			super.CalculateScreenPos(data);
+			return;
+		}
+
+		data.m_vTagScreenPos = m_Workspace.ProjWorldToScreen(data.m_vTagWorldPos, m_World);
 	}
 }
