@@ -5,7 +5,7 @@ GC_LobbyGameMode : "{0F307326459A1395}Prefabs/MP/Modes/GameMode_Base.et" {
    m_sMarkerCfgPath "{5B7D12A28B6E4DF4}Configs/Map/LobbyMapMarkers.conf"
   }
   SCR_NametagConfigComponent "{571AA9E54FC9210D}" {
-   m_sConfigPath "{AB91F0EC520D71B6}Configs/NameTags/GC_FriendliesBudgeted50.conf"
+   m_sConfigPath "{09F7AAA14A642683}Configs/NameTags/NametagFriendlies.conf"
   }
   SCR_TimeAndWeatherHandlerComponent "{6B71E9A8B1A8C501}" {
   }
