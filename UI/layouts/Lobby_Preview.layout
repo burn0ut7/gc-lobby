@@ -163,6 +163,9 @@ FrameWidgetClass {
   }
   OverlayWidgetClass : "{758F21AA62DC832A}UI/layouts/Voice/Lobby_VoiceHints.layout" {
    Name "VoiceHints"
+   Slot FrameWidgetSlot "{765AC868FE226B11}" {
+    OffsetLeft 240
+   }
   }
   FrameWidgetClass "{6A1F00187EC56567}" : "{D89BBA18F99053D6}UI/layouts/HUD/Chat/ChatHud.layout" {
    Name "Chat"

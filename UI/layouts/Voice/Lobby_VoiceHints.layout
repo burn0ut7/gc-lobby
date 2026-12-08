@@ -1,6 +1,6 @@
 OverlayWidgetClass {
  Name "VoiceHints"
- Slot FrameWidgetSlot {
+ Slot FrameWidgetSlot "{765AC868FE226B11}" {
   Anchor 0 1 0 1
   OffsetLeft 8
   OffsetTop -8
@@ -9,13 +9,6 @@ OverlayWidgetClass {
  }
  "Ignore Cursor" 1
  {
-  PanelWidgetClass {
-   Name "Background"
-   Slot OverlayWidgetSlot { HorizontalAlign 3 VerticalAlign 3 }
-   "Ignore Cursor" 1
-   Color 0 0 0 0.65
-   style full
-  }
   RichTextWidgetClass {
    Name "Bindings"
    Slot OverlayWidgetSlot { Padding 10 4 10 4 }
