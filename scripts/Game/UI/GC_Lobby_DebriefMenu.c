@@ -59,7 +59,6 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		AddSelection("Other players", "players");
 		AddSelection("Activity log", "activity");
 		Bind("DebriefBack", "Back");
-		Bind("DebriefChat", "Chat");
 		Bind("PlayerActivity", "View activity");
 		Bind("ActivityNewer", "Newer");
 		Bind("ActivityOlder", "Older");
@@ -299,8 +298,6 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		string name = button.GetRootWidget().GetName();
 		if (name == "DebriefBack")
 			OnBack();
-		else if (name == "DebriefChat")
-			m_MenuChat.OnToggleRequested();
 		else if (name == "PlayerActivity")
 			ShowCombat();
 		else if (name == "ActivityOlder" && !m_bCombatLoading && m_iCombatNext >= 0)

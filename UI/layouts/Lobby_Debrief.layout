@@ -5,7 +5,7 @@ FrameWidgetClass {
  FrameWidgetClass : "{A27941092D1EA761}UI/layouts/Lobby_MenuBar.layout" { Name "MenuBar" Slot FrameWidgetSlot { Anchor 0 0 1 0.065 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  FrameWidgetClass {
   Name "ReportContent"
-  Slot FrameWidgetSlot { Anchor 0 0 .75 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+  Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
   {
 VerticalLayoutWidgetClass { Name "DebriefSelections" Slot FrameWidgetSlot { Anchor .025 .10 .18 .80 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 TextWidgetClass {
@@ -342,13 +342,58 @@ ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.la
 
   }
  }
- SizeLayoutWidgetClass : "{6A35000000000001}UI/layouts/Voice/Lobby_Voice_Channel_List.layout" {
-  Name "VoiceChannelList"
-  Slot FrameWidgetSlot { Anchor .75 .075 .99 .90 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
-  AllowWidthOverride 0
-  AllowHeightOverride 0
+ FrameWidgetClass "{6A58000000000020}" : "{6A58000000000001}UI/layouts/Common/Lobby_Slide_Out.layout" {
+  Name "DebriefVoiceSlideOut"
+  Slot FrameWidgetSlot "{6A58000000000021}" {
+   Anchor 1 0.5 1 0.5
+   PositionX 0
+   OffsetLeft 0
+   PositionY 0
+   OffsetTop 0
+   SizeX 584
+   OffsetRight -584
+   SizeY 868
+   OffsetBottom -868
+   Alignment 1 0.5
+  }
+  "Z Order" 100
+  {
+   OverlayWidgetClass "{6A58000000000004}" {
+    Prefab "{6A58000000000004}"
+    {
+     SizeLayoutWidgetClass "{6A58000000000022}" : "{6A35000000000001}UI/layouts/Voice/Lobby_Voice_Channel_List.layout" {
+      Name "VoiceChannelList"
+      Slot OverlayWidgetSlot "{6A58000000000023}" {
+       HorizontalAlign 3
+       VerticalAlign 3
+      }
+      AllowWidthOverride 0
+      AllowHeightOverride 0
+     }
+    }
+   }
+   ButtonWidgetClass "{6A58000000000006}" {
+    Prefab "{6A58000000000006}"
+    {
+     OverlayWidgetClass "{6A58000000000015}" {
+      Prefab "{6A58000000000015}"
+      {
+       HorizontalLayoutWidgetClass "{6A58000000000017}" {
+        Prefab "{6A58000000000017}"
+        {
+         VerticalLayoutWidgetClass "{59EC7B8322F87B89}" {
+          Prefab "{59EC7B8322F87B89}"
+          "Is Enabled" 0
+          "Is Visible" 0
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
  }
- ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "DebriefChat" Slot FrameWidgetSlot { Anchor .75 .915 .99 .975 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
  FrameWidgetClass : "{D89BBA18F99053D6}UI/layouts/HUD/Chat/ChatHud.layout" {
   "Is Visible" 1
   "Z Order" 110
