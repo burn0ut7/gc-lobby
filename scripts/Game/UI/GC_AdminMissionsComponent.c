@@ -85,18 +85,24 @@ class GC_AdminMissionsComponent : SCR_ScriptedWidgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void ClearDetail()
+	{
+		m_sLaunchId = "";
+		m_bAvailable = false;
+		TextWidget.Cast(m_wRoot.FindAnyWidget("MissionPreviewName")).SetText("");
+		TextWidget.Cast(m_wRoot.FindAnyWidget("MissionDescription")).SetText("");
+		TextWidget.Cast(m_wRoot.FindAnyWidget("MissionAddons")).SetText("");
+		m_wRoot.FindAnyWidget("MissionThumbnail").SetVisible(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void LoadPage()
 	{
 		if (!m_bActive || !HasAccess() || m_iPending >= 0)
 			return;
 		m_bSearchChanged = false;
 		m_sSelected = "";
-		m_sLaunchId = "";
-		m_bAvailable = false;
-		TextWidget.Cast(m_wRoot.FindAnyWidget("MissionPreviewName")).SetText("Select a mission");
-		TextWidget.Cast(m_wRoot.FindAnyWidget("MissionDescription")).SetText("");
-		TextWidget.Cast(m_wRoot.FindAnyWidget("MissionAddons")).SetText("");
-		m_wRoot.FindAnyWidget("MissionThumbnail").SetVisible(false);
+		ClearDetail();
 		Request("query");
 	}
 
@@ -137,8 +143,7 @@ class GC_AdminMissionsComponent : SCR_ScriptedWidgetComponent
 	{
 		if (!HasAccess() || m_iPending >= 0 || !m_mRows.Find(button, m_sSelected))
 			return;
-		m_sLaunchId = "";
-		m_bAvailable = false;
+		ClearDetail();
 		foreach (SCR_ButtonBaseComponent row, string id : m_mRows)
 			row.SetToggled(id == m_sSelected, false, false);
 		Request("detail");
@@ -244,7 +249,6 @@ class GC_AdminMissionsComponent : SCR_ScriptedWidgetComponent
 		if (imageLoaded)
 			SCR_WidgetHelper.ResizeToImage(preview);
 		preview.SetVisible(imageLoaded);
-		m_wRoot.FindAnyWidget("MissionNoThumbnail").SetVisible(!imageLoaded);
 		GetGame().GetCallqueue().CallLater(ResizeDescription, 0);
 		Status("");
 	}

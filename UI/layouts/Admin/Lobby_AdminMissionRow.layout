@@ -1,8 +1,8 @@
-ButtonWidgetClass : "{D271A640B8000000}UI/layouts/Admin/Lobby_AdminTableRow.layout" { Name "MissionRow" { SizeLayoutWidgetClass "{D271A640B8000002}" { Prefab "{D271A640B8000002}" { FrameWidgetClass "{D271A640B8000003}" { Prefab "{D271A640B8000003}" {
-FrameWidgetClass "{D271A640B8000010}" { Prefab "{D271A640B8000010}" Slot FrameWidgetSlot { Anchor 0 0 .40 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-FrameWidgetClass "{D271A640B8000012}" { Prefab "{D271A640B8000012}" Slot FrameWidgetSlot { Anchor .40 0 .54 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-FrameWidgetClass "{D271A640B8000014}" { Prefab "{D271A640B8000014}" Slot FrameWidgetSlot { Anchor .54 0 .85 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-FrameWidgetClass "{D271A640B8000016}" { Prefab "{D271A640B8000016}" Slot FrameWidgetSlot { Anchor .85 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+ButtonWidgetClass : "{D271A640B8000000}UI/layouts/Admin/Lobby_AdminTableRow.layout" { Name "MissionRow" { SizeLayoutWidgetClass "{D271A640B8000002}" { Prefab "{D271A640B8000002}" "Ignore Cursor" 1 { FrameWidgetClass "{D271A640B8000003}" { Prefab "{D271A640B8000003}" "Ignore Cursor" 1 {
+FrameWidgetClass "{D271A640B8000010}" { Prefab "{D271A640B8000010}" Slot FrameWidgetSlot { Anchor 0 0 .40 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } { TextWidgetClass "{D271A640B8000011}" { Prefab "{D271A640B8000011}" "Ignore Cursor" 1 } } }
+FrameWidgetClass "{D271A640B8000012}" { Prefab "{D271A640B8000012}" Slot FrameWidgetSlot { Anchor .40 0 .54 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } { TextWidgetClass "{D271A640B8000013}" { Prefab "{D271A640B8000013}" "Ignore Cursor" 1 } } }
+FrameWidgetClass "{D271A640B8000014}" { Prefab "{D271A640B8000014}" Slot FrameWidgetSlot { Anchor .54 0 .85 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } { TextWidgetClass "{D271A640B8000015}" { Prefab "{D271A640B8000015}" "Ignore Cursor" 1 } } }
+FrameWidgetClass "{D271A640B8000016}" { Prefab "{D271A640B8000016}" Slot FrameWidgetSlot { Anchor .85 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } { TextWidgetClass "{D271A640B8000017}" { Prefab "{D271A640B8000017}" "Ignore Cursor" 1 } } }
 FrameWidgetClass "{D271A640B8000018}" { Prefab "{D271A640B8000018}" "Is Visible" 0 }
 FrameWidgetClass "{D271A640B800001A}" { Prefab "{D271A640B800001A}" "Is Visible" 0 }
 } } } } } }
