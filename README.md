@@ -146,6 +146,13 @@ Discord role. Omit the section to disable the connection. Restrict
 `GCLobby.json` to the account running the server and launcher. The website
 keeps its matching key in private deployment settings. Restart after editing.
 
+The authenticated Steam `game-admin` lookup also supplies lobby name colors.
+The website sets `newGuy` for unlinked players and players without Discord
+Member. When true, the lobby uses `newGuyColor` (24-bit RGB) or gold
+(`#FFDA40`) if the color is missing or invalid. The New Guy role supplies
+only the color. A false or unknown result and non-Steam connections keep
+their normal name colors. Only `allowed` controls linked admin eligibility.
+
 To migrate, copy the `admins` object from `GC_ServerAdmins.json` and put the
 contents of `Lobby2Voting.json` under `website`. Both legacy files are used
 only while `GCLobby.json` is absent. Switch once the running addon and launcher

@@ -1,4 +1,4 @@
-//! A Steam-authenticated connection may receive a short-lived native session-admin role.
+//! The website returns independent membership and session-admin decisions for the same Steam connection.
 class GC_LinkedAdminSession
 {
 	protected GC_LobbyManager m_Manager;
@@ -12,6 +12,8 @@ class GC_LinkedAdminSession
 	protected float m_fNextCheck;
 	protected float m_fExpires;
 	protected bool m_bGranted;
+	protected bool m_bAdminCheckEnded;
+	protected float m_fTagExpires;
 	protected bool m_bStopped;
 
 	//------------------------------------------------------------------------------------------------
@@ -20,6 +22,7 @@ class GC_LinkedAdminSession
 		m_Manager = manager;
 		m_Context = context;
 		m_iPlayerId = playerId;
+		m_bAdminCheckEnded = SCR_Global.IsAdmin(playerId);
 		GetGame().GetCallqueue().CallLater(Tick, Math.RandomInt(1000, 6000));
 	}
 
@@ -46,6 +49,8 @@ class GC_LinkedAdminSession
 		if (!m_Controller)
 			m_Controller = players.GetPlayerController(m_iPlayerId);
 		PlatformKind platform = players.GetPlatformKind(m_iPlayerId);
+		if (platform != PlatformKind.STEAM && m_fTagExpires > 0 && IsCurrent())
+			SetNewGuy(false);
 		if (!IsCurrent() || platform == PlatformKind.NONE)
 		{
 			m_iConnectionChecks++;
@@ -55,15 +60,10 @@ class GC_LinkedAdminSession
 		}
 		if (platform != PlatformKind.STEAM)
 			return;
-		if (m_bGranted && !players.HasPlayerRole(m_iPlayerId, EPlayerRole.SESSION_ADMINISTRATOR))
-		{
-			// A native logout ends automatic access for this connection.
-			m_bGranted = false;
-			Audit("native-role-ended");
-			Stop();
-			return;
-		}
+		CheckNativeLogout(players);
 		float now = GetGame().GetWorld().GetWorldTime() * 0.001;
+		if (m_fTagExpires > 0 && now >= m_fTagExpires)
+			SetNewGuy(false);
 		if (m_bGranted && now >= m_fExpires)
 			Revoke("expired");
 		GetGame().GetCallqueue().CallLater(Tick, 5000);
@@ -72,6 +72,7 @@ class GC_LinkedAdminSession
 		string steamId = GC_PlayerPlatformIdentity.SteamId(m_iPlayerId);
 		if (steamId.IsEmpty())
 		{
+			SetNewGuy(false);
 			Audit("rejected-unresolved-steam");
 			return;
 		}
@@ -107,9 +108,24 @@ class GC_LinkedAdminSession
 		if (callback.GetData().Length() > 256 || !json.LoadFromString(callback.GetData())
 			|| !json.ReadValue("version", version) || version != 1 || !json.ReadValue("allowed", allowed))
 		{
+			SetNewGuy(false);
 			Audit("rejected-invalid-response");
 			return;
 		}
+		bool newGuy;
+		int rgb;
+		if (json.ReadValue("newGuy", newGuy) && newGuy)
+		{
+			if (!json.ReadValue("newGuyColor", rgb))
+				rgb = -1;
+			SetNewGuy(true, rgb);
+		}
+		else
+			SetNewGuy(false);
+		PlayerManager players = GetGame().GetPlayerManager();
+		CheckNativeLogout(players);
+		if (m_bAdminCheckEnded)
+			return;
 		if (!allowed)
 		{
 			if (m_bGranted)
@@ -119,14 +135,6 @@ class GC_LinkedAdminSession
 			return;
 		}
 
-		PlayerManager players = GetGame().GetPlayerManager();
-		if (m_bGranted && !players.HasPlayerRole(m_iPlayerId, EPlayerRole.SESSION_ADMINISTRATOR))
-		{
-			m_bGranted = false;
-			Audit("native-role-ended");
-			Stop();
-			return;
-		}
 		if (!m_bGranted)
 		{
 			if (SCR_Global.IsAdmin(m_iPlayerId))
@@ -144,11 +152,32 @@ class GC_LinkedAdminSession
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Native logout ends automatic access for the connection. Membership can still change.
+	protected void CheckNativeLogout(PlayerManager players)
+	{
+		if (!m_bGranted || players.HasPlayerRole(m_iPlayerId, EPlayerRole.SESSION_ADMINISTRATOR))
+			return;
+		m_bGranted = false;
+		m_bAdminCheckEnded = true;
+		Audit("native-role-ended");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SetNewGuy(bool newGuy, int rgb = -1)
+	{
+		m_fTagExpires = 0;
+		if (newGuy)
+			m_fTagExpires = GetGame().GetWorld().GetWorldTime() * 0.001 + 90;
+		m_Manager.PublishNewPlayer(m_iPlayerId, SCR_PlayerIdentityUtils.GetPlayerIdentityId(m_iPlayerId), newGuy, rgb);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void OnError(RestCallback callback)
 	{
 		if (!IsCurrent())
 			return;
 		m_Callback = null;
+		SetNewGuy(false);
 		if (callback.GetHttpCode() == 429)
 			m_fNextCheck = GetGame().GetWorld().GetWorldTime() * 0.001 + Math.RandomInt(5, 16);
 		Audit("website-unavailable");
@@ -182,6 +211,8 @@ class GC_LinkedAdminSession
 	//------------------------------------------------------------------------------------------------
 	void Stop()
 	{
+		if (IsCurrent())
+			SetNewGuy(false);
 		m_bStopped = true;
 		GetGame().GetCallqueue().Remove(Tick);
 		Revoke("session-ended");

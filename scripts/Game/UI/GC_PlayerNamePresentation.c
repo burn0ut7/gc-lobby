@@ -9,8 +9,10 @@ class GC_PlayerNamePresentation
 
 		bool isAdmin = playerId > 0 && SCR_Global.IsAdmin(playerId);
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
-		bool isNew = manager && manager.IsNewPlayer(playerId);
-		nameWidget.SetColor(ResolveColor(isAdmin, isNew));
+		int rgb = -1;
+		if (manager)
+			rgb = manager.GetNewGuyColor(playerId);
+		nameWidget.SetColor(ResolveColor(isAdmin, rgb));
 		ApplyGameMasterIcon(nameWidget, playerId);
 	}
 
@@ -31,13 +33,13 @@ class GC_PlayerNamePresentation
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Admin identity takes priority over the first three hours of recorded playtime.
-	static Color ResolveColor(bool isAdmin, bool isNewPlayer = false)
+	//! Only confirmed New Guys override the player's normal role color.
+	static Color ResolveColor(bool isAdmin, int rgb = -1)
 	{
+		if (rgb >= 0)
+			return Color.FromRGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
 		if (isAdmin)
 			return GC_LobbyPalette.AdminName();
-		if (isNewPlayer)
-			return GC_LobbyPalette.NewPlayerName();
 		return GC_LobbyPalette.Text();
 	}
 }

@@ -7,8 +7,7 @@ modded class GC_LobbyManager
 	//------------------------------------------------------------------------------------------------
 	void GC_CheckLinkedAdmin(int playerId)
 	{
-		if (!Replication.IsServer() || GetManager() != this || playerId <= 0 || m_GC_LinkedAdmins.Contains(playerId)
-			|| SCR_Global.IsAdmin(playerId))
+		if (!Replication.IsServer() || GetManager() != this || playerId <= 0 || m_GC_LinkedAdmins.Contains(playerId))
 			return;
 		if (!m_bGC_LinkedAdminConfigured)
 		{

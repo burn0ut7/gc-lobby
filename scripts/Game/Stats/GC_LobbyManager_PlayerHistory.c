@@ -1,22 +1,30 @@
+class GC_NewGuyHighlight
+{
+	string m_sIdentity;
+	int m_iRGB;
+}
+
 //! Extends only GC Lobby's own manager. No base-game behavior or player ownership changes.
 modded class GC_LobbyManager
 {
-	protected ref GC_PlayerHistory m_GC_PlayerHistory;
-	protected ref map<int, string> m_mGC_NewPlayers = new map<int, string>();
+	protected ref map<int, ref GC_NewGuyHighlight> m_mGC_NewPlayers = new map<int, ref GC_NewGuyHighlight>();
 
 	//------------------------------------------------------------------------------------------------
-	bool IsNewPlayer(int playerId)
+	//! A negative color means the player has no membership highlight.
+	int GetNewGuyColor(int playerId)
 	{
 		if (GetManager() != this || m_bShutdown || playerId <= 0)
-			return false;
-		string identity;
-		return m_mGC_NewPlayers.Find(playerId, identity)
+			return -1;
+		GC_NewGuyHighlight entry;
+		if (m_mGC_NewPlayers.Find(playerId, entry)
 			&& GetGame().GetPlayerManager().IsPlayerConnected(playerId)
-			&& GetPlayerVoiceIdentity(playerId) == identity;
+			&& GetPlayerVoiceIdentity(playerId) == entry.m_sIdentity)
+			return entry.m_iRGB;
+		return -1;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void PublishNewPlayer(int playerId, string identity, bool isNew)
+	void PublishNewPlayer(int playerId, string identity, bool isNew, int rgb = -1)
 	{
 		if (!Replication.IsServer() || GetManager() != this || m_bShutdown)
 			return;
@@ -24,19 +32,28 @@ modded class GC_LobbyManager
 			|| !GetGame().GetPlayerManager().IsPlayerConnected(playerId)
 			|| SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId) != identity))
 			return;
-		string existing;
+		if (!isNew)
+			rgb = -1;
+		else if (rgb < 0 || rgb > 0xFFFFFF)
+			rgb = GC_LobbyPalette.NEW_GUY_FALLBACK_RGB;
+		GC_NewGuyHighlight existing;
 		bool present = m_mGC_NewPlayers.Find(playerId, existing);
-		if ((!isNew && !present) || (isNew && present && existing == identity))
+		if ((!isNew && !present) || (isNew && present && existing.m_sIdentity == identity && existing.m_iRGB == rgb))
 			return;
-		GC_ApplyNewPlayer(playerId, identity, isNew);
-		Rpc(GC_RpcDo_NewPlayer, playerId, identity, isNew);
+		GC_ApplyNewPlayer(playerId, identity, rgb);
+		Rpc(GC_RpcDo_NewPlayer, playerId, identity, rgb);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void GC_ApplyNewPlayer(int playerId, string identity, bool isNew)
+	protected void GC_ApplyNewPlayer(int playerId, string identity, int rgb)
 	{
-		if (isNew)
-			m_mGC_NewPlayers.Set(playerId, identity);
+		if (rgb >= 0)
+		{
+			GC_NewGuyHighlight entry = new GC_NewGuyHighlight();
+			entry.m_sIdentity = identity;
+			entry.m_iRGB = rgb;
+			m_mGC_NewPlayers.Set(playerId, entry);
+		}
 		else
 			m_mGC_NewPlayers.Remove(playerId);
 		m_OnPlayerRoleChanged.Invoke(playerId);
@@ -44,22 +61,10 @@ modded class GC_LobbyManager
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
-	protected void GC_RpcDo_NewPlayer(int playerId, string identity, bool isNew)
+	protected void GC_RpcDo_NewPlayer(int playerId, string identity, int rgb)
 	{
 		if (!Replication.IsServer() && GetManager() == this && !m_bShutdown)
-			GC_ApplyNewPlayer(playerId, identity, isNew);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	override void OnWorldPostProcess(World world)
-	{
-		super.OnWorldPostProcess(world);
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (Replication.IsServer() && GetManager() == this && mode && mode.IsCollectionEnabled())
-		{
-			m_GC_PlayerHistory = new GC_PlayerHistory();
-			m_GC_PlayerHistory.Start(this);
-		}
+			GC_ApplyNewPlayer(playerId, identity, rgb);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -75,10 +80,11 @@ modded class GC_LobbyManager
 		if (!super.RplSave(writer))
 			return false;
 		writer.WriteInt(m_mGC_NewPlayers.Count());
-		foreach (int playerId, string identity : m_mGC_NewPlayers)
+		foreach (int playerId, GC_NewGuyHighlight entry : m_mGC_NewPlayers)
 		{
 			writer.WriteInt(playerId);
-			writer.WriteString(identity);
+			writer.WriteString(entry.m_sIdentity);
+			writer.WriteInt(entry.m_iRGB);
 		}
 		return true;
 	}
@@ -96,9 +102,10 @@ modded class GC_LobbyManager
 		{
 			int playerId;
 			string identity;
-			if (!reader.ReadInt(playerId) || !reader.ReadString(identity))
+			int rgb;
+			if (!reader.ReadInt(playerId) || !reader.ReadString(identity) || !reader.ReadInt(rgb))
 				return false;
-			GC_ApplyNewPlayer(playerId, identity, true);
+			GC_ApplyNewPlayer(playerId, identity, rgb);
 		}
 		return true;
 	}
@@ -106,9 +113,6 @@ modded class GC_LobbyManager
 	//------------------------------------------------------------------------------------------------
 	override void OnGameEnd()
 	{
-		if (m_GC_PlayerHistory)
-			m_GC_PlayerHistory.Stop();
-		m_GC_PlayerHistory = null;
 		m_mGC_NewPlayers.Clear();
 		super.OnGameEnd();
 	}
