@@ -12,6 +12,13 @@ class GC_AdminToolsMenu : ChimeraMenuBase
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override void OnMenuFocusGained()
+	{
+		super.OnMenuFocusGained();
+		WidgetManager.SetCursor(0);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void OnBack()
 	{
 		if (IsFocused())

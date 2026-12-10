@@ -1571,7 +1571,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (SCR_Global.IsAdmin(GetPlayerId()))
 		{
 			m_PauseMenu.Close();
-			GC_AdminToolsComponent.Open();
+			GetGame().GetCallqueue().CallLater(GC_AdminToolsComponent.Open, 0, false, -1, true, null);
 			return;
 		}
 
