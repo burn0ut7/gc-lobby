@@ -379,7 +379,9 @@ class GC_HeaderComponent : SCR_ScriptedWidgetComponent
 		else if (view == VIEW_DEBRIEF)
 		{
 			CloseCurrentMenu();
-			GetGame().GetMenuManager().OpenMenu(ChimeraMenuPreset.GC_Lobby_DebriefMenu, 0, true);
+			GC_LobbyPlayerController local = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
+			if (local)
+				local.GC_BeginPostgamePresentation();
 		}
     }
 

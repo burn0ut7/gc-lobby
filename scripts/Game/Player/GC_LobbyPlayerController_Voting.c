@@ -12,6 +12,7 @@ modded class GC_LobbyPlayerController
 	protected float m_fGC_LastVoteRequest = -1;
 	protected float m_fGC_LastVoteChange = -1;
 	protected bool m_bGC_WaitingForBallot;
+	protected string m_sGC_PresentedVoteRound;
 
 	bool GC_HasVoteChoices()
 	{
@@ -47,17 +48,22 @@ modded class GC_LobbyPlayerController
 		MenuManager menus = GetGame().GetMenuManager();
 		if (mode && mode.GetState() == SCR_EGameModeState.POSTGAME && !GetGame().GetPlayerController())
 			return;
-		if (mode && mode.GetState() == SCR_EGameModeState.POSTGAME && GetGame().GetPlayerController() == this && menus
-			&& !menus.FindMenuByPreset(ChimeraMenuPreset.GC_Lobby_DebriefMenu) && !menus.FindMenuByPreset(ChimeraMenuPreset.GC_Lobby_VotingMenu))
+		if (mode && mode.GetState() == SCR_EGameModeState.POSTGAME && GetGame().GetPlayerController() == this)
 		{
-			// The owner receives the ballot summary before its ordered mission cards.
-			if (m_sGC_VoteRound.IsEmpty() || m_aGC_VoteCards.Count() != m_aGC_VoteCounts.Count())
+			if (!menus || m_sGC_VoteRound.IsEmpty())
 				return;
+
+			// The server sends counts only for a populated ballot. Its cards can render as they arrive.
 			ChimeraMenuPreset preset = ChimeraMenuPreset.GC_Lobby_DebriefMenu;
-			if (GC_HasVoteChoices())
+			if (!m_bGC_VoteClosed && !m_aGC_VoteCounts.IsEmpty() && m_sGC_PresentedVoteRound != m_sGC_VoteRound)
 				preset = ChimeraMenuPreset.GC_Lobby_VotingMenu;
-			if (!menus.OpenMenu(preset, 0, true))
+			else if (menus.FindMenuByPreset(ChimeraMenuPreset.GC_Lobby_VotingMenu))
+				preset = ChimeraMenuPreset.GC_Lobby_VotingMenu;
+
+			if (!menus.FindMenuByPreset(preset) && !menus.OpenMenu(preset, 0, true))
 				return;
+			if (preset == ChimeraMenuPreset.GC_Lobby_VotingMenu)
+				m_sGC_PresentedVoteRound = m_sGC_VoteRound;
 		}
 		m_bGC_WaitingForBallot = false;
 		GetGame().GetCallqueue().Remove(GC_PollInitialBallot);
@@ -163,6 +169,7 @@ modded class GC_LobbyPlayerController
 		m_aGC_VoteCards.Clear();
 		m_aGC_VoteCounts.Clear();
 		m_sGC_VoteRound = string.Empty;
+		m_sGC_PresentedVoteRound = string.Empty;
 		super.ShutdownLobbyPresentation();
 	}
 }

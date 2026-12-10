@@ -1622,7 +1622,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			return;
 		if (lobbyManager.GetLobbyPhase() == SCR_EGameModeState.POSTGAME)
 		{
-			GetGame().GetMenuManager().OpenMenu(ChimeraMenuPreset.GC_Lobby_DebriefMenu, 0, true);
+			GC_LobbyPlayerController.Cast(this).GC_BeginPostgamePresentation();
 			return;
 		}
 

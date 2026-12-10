@@ -80,6 +80,7 @@ class GC_MissionVote
 			|| !json.ReadValue("rows", rows) || rows.Count() > 25 || !json.ReadValue("nextOffset", next))
 		{
 			m_sStatus = "#GC-Vote_InvalidResponse";
+			GC_AdminActionLogger.Log(0, "vote-catalog", "offset=" + m_iOffset, m_sStatus);
 			return;
 		}
 		foreach (string row : rows)
@@ -94,14 +95,18 @@ class GC_MissionVote
 		}
 		if (next >= 0)
 		{
-			if (next != m_iOffset + 25 || next > 1000)
+			if (next != m_iOffset + 25)
 			{
-				m_sStatus = "#GC-Vote_Limit";
+				m_sStatus = "#GC-Vote_InvalidResponse";
+				GC_AdminActionLogger.Log(0, "vote-catalog", "offset=" + m_iOffset, m_sStatus);
 				return;
 			}
-			m_iOffset = next;
-			FetchPage();
-			return;
+			if (next <= 1000)
+			{
+				m_iOffset = next;
+				FetchPage();
+				return;
+			}
 		}
 		if (m_bStarted)
 			SelectCandidates();
@@ -130,6 +135,7 @@ class GC_MissionVote
 		array<int> players = {};
 		GetGame().GetPlayerManager().GetPlayers(players);
 		SelectForPopulation(players.Count());
+		GC_AdminActionLogger.Log(0, "vote-catalog", "eligible=" + m_aCandidates.Count(), m_sStatus);
 	}
 
 	//------------------------------------------------------------------------------------------------
