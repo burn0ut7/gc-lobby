@@ -43,6 +43,7 @@ param(
     [string[]]$Project = @(),
     [string]$ServerDirectory = 'C:\steamCMD\steamapps\common\Arma Reforger Server',
     [string]$ServerExe,
+    [string]$SteamCmd = 'C:\steamCMD\steamcmd.exe',
     [string]$ProfileDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [string]$AddonDownloadDirectory = 'C:\Users\Administrator\Documents\My Games\ArmaReforger',
     [switch]$PlanOnly,
@@ -55,6 +56,18 @@ param(
     [ValidateRange(0,86400)][int]$StartupTimeoutSeconds = 0
 )
 $ErrorActionPreference = 'Stop'
+if (!$PlanOnly -and !$ExportMetadata) {
+    if (!$ServerExe) { $ServerExe = Join-Path $ServerDirectory 'ArmaReforgerServer.exe' }
+    $exe = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ServerExe)
+    $installDir = Split-Path $exe
+    if (![IO.Directory]::Exists($installDir)) { throw "Cannot find server folder: $installDir" }
+    # Check prerequisites before mission lookup or taking a running server offline.
+    if (!$Local) {
+        if (!(Test-Path -LiteralPath $SteamCmd -PathType Leaf)) { throw "Cannot find SteamCMD: $SteamCmd" }
+        $SteamCmd = (Get-Item -LiteralPath $SteamCmd).FullName
+    }
+    $exe = (Get-Item -LiteralPath $exe).FullName
+}
 if (-not ('GcNativeBlock' -as [type])) { Add-Type -TypeDefinition @'
 using System;
 using System.IO;
@@ -900,8 +913,6 @@ function Enter-LaunchProfile([string]$profilePath, [string]$exe, [bool]$handoff)
     } catch { $held.Dispose(); throw }
 }
 
-if (!$ServerExe) { $ServerExe = Join-Path $ServerDirectory 'ArmaReforgerServer.exe' }
-$exe = (Get-Item -LiteralPath $ServerExe).FullName
 $profilePath = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProfileDirectory)).FullName
 $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($AddonDownloadDirectory)
 $generatedPath = Join-Path $profilePath 'gc-launch.generated.json'
@@ -934,6 +945,15 @@ $stage = $null
 $ownsMarker = $false
 try {
     if (Test-Path -LiteralPath $active) { throw "Previous launcher exited without cleanup. Check its server and reconcile $active before restarting." }
+    # The previous server must release its files before SteamCMD can patch them.
+    if (!$Local) {
+        if ($WorkerDirectory -and [IO.File]::Exists($workerStop)) { throw 'Launch cancelled before server update.' }
+        Write-Host 'Checking for Arma Reforger Server updates with SteamCMD.'
+        & $SteamCmd '+@ShutdownOnFailedCommand' 1 '+force_install_dir' $installDir '+login' anonymous '+app_update' 1874900 '+quit' | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "SteamCMD server update failed (exit code $LASTEXITCODE)." }
+        if ($WorkerDirectory -and [IO.File]::Exists($workerStop)) { throw 'Launch cancelled during server update.' }
+        Write-Host 'Arma Reforger Server is up to date.'
+    }
     $nonce = [guid]::NewGuid().ToString()
     $ownerStop = Join-Path $profilePath ("gc-launch.stop." + $nonce)
     $arguments = @('-profile',$profilePath,'-gcLaunchId',$nonce,'-maxFPS','60')

@@ -1,5 +1,7 @@
 # Launch a GC mission on Windows
 
+Manual and website mission launches require `C:\steamCMD\steamcmd.exe` (override with `-SteamCmd`). The launcher checks paths first, validates the mission, then waits for the previous server to stop before running anonymous SteamCMD `app_update 1874900` in the selected server executable's directory. SteamCMD installs available updates automatically. A failed check or update blocks startup. Plans, metadata exports and `-Local` diagnostics skip SteamCMD.
+
 Run [Start-GCMission.bat](../../Start-GCMission.bat) with a unique GC mission filename, a repository path such as `Missions/Perfk/RaceDayKunar.conf`, or the GUID-qualified mission header ID. Duplicate filenames require a repository path. The batch file includes the launcher and native reader and uses Windows PowerShell 5.1.
 
 ```cmd

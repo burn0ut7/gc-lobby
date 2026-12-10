@@ -40,6 +40,36 @@ try {
         if ($managed.mods | Where-Object { $_.PSObject.Properties['version'] }) { throw 'Workshop launch pinned a mod version.' }
     }
     Write-Output 'Manual and managed plans match before and after editing the server baseline.'
+
+    # Stand-ins exercise the real launch path without downloading or starting Reforger.
+    $server = [IO.Directory]::CreateDirectory((Join-Path $root 'Test Server')).FullName
+    $steam = Join-Path $root 'Steam Test.cmd'
+    $exe = Join-Path $server 'ArmaReforgerServer.exe'
+    Add-Type -OutputAssembly $exe -OutputType ConsoleApplication -TypeDefinition @'
+public class TestServer {
+    public static int Main() {
+        System.IO.File.WriteAllText("started", "");
+        return 17;
+    }
+}
+'@
+    $options.Remove('PlanOnly')
+    $options.ServerExe = $exe
+    $options.SteamCmd = $steam
+    foreach ($code in 8,0) {
+        @('@echo off','echo %* > "%~dp0args.txt"', "exit /b $code") | Set-Content -Encoding Ascii -LiteralPath $steam
+        try { & $launcher @options; throw 'Expected launch to stop.' }
+        catch {
+            if ($code -and $_.Exception.Message -ne "SteamCMD server update failed (exit code $code).") { throw }
+            if (!$code -and $_.Exception.Message -notlike '*exited before mission readiness (code 17)*') { throw }
+        }
+        $actual = (Get-Content -Raw -LiteralPath (Join-Path $root 'args.txt')).Trim()
+        if ($actual -cne ('+@ShutdownOnFailedCommand 1 +force_install_dir "' + $server + '" +login anonymous +app_update 1874900 +quit')) {
+            throw "Unexpected SteamCMD arguments: $actual"
+        }
+        if ((Test-Path -LiteralPath (Join-Path $server 'started')) -ne ($code -eq 0)) { throw 'Server update gate failed.' }
+    }
+    Write-Output 'Only a successful SteamCMD update permits server startup.'
 } finally {
     [IO.Directory]::Delete($root, $true)
 }
