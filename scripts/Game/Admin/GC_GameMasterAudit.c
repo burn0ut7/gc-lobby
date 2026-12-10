@@ -5,6 +5,7 @@ class GC_GameMasterAudit
 	protected SCR_TransformingEditorComponent m_Transforming;
 	protected SCR_EditorManagerEntity m_Editor;
 	protected SCR_EditorModeEntity m_Mode;
+	protected SCR_PossessingManagerComponent m_Possessing;
 	protected SCR_PlacingEditorComponent m_Placing;
 	protected bool m_bEntered;
 
@@ -41,6 +42,9 @@ class GC_GameMasterAudit
 			return;
 		UnbindMode();
 		m_Mode = mode;
+		m_Possessing = SCR_PossessingManagerComponent.GetInstance();
+		if (m_Possessing)
+			m_Possessing.GetOnPossessed().Insert(OnPossessed);
 		m_Mode.GetOnActivateServer().Insert(QueueEntry);
 		m_Mode.GetOnDeactivateServer().Insert(ResetEntry);
 		m_Placing = SCR_PlacingEditorComponent.Cast(m_Mode.FindComponent(SCR_PlacingEditorComponent));
@@ -59,6 +63,9 @@ class GC_GameMasterAudit
 
 	protected void UnbindMode()
 	{
+		if (m_Possessing)
+			m_Possessing.GetOnPossessed().Remove(OnPossessed);
+		m_Possessing = null;
 		GetGame().GetCallqueue().Remove(AuditMoved);
 		if (m_Placing)
 			m_Placing.GetOnPlaceEntityServer().Remove(OnPlaced);
@@ -198,6 +205,41 @@ class GC_GameMasterAudit
 	}
 
 	static string TargetLabel(IEntity entity)
+	{
+		GC_LobbyManager lobby = GC_LobbyManager.GetManager();
+		if (entity && lobby)
+		{
+			PlayerManager players = GetGame().GetPlayerManager();
+			int playerId = players.GetPlayerIdFromControlledEntity(entity);
+			if (playerId > 0)
+				return players.GetPlayerName(playerId);
+			GC_Slot slot = lobby.GetSlotByEntity(entity);
+			if (slot)
+				return SlotLabel(slot);
+		}
+		return UnitLabel(entity);
+	}
+
+	static string SlotLabel(GC_Slot slot)
+	{
+		if (slot.HasClaim() && !slot.GetCachedPlayerName().IsEmpty())
+			return slot.GetCachedPlayerName();
+		SCR_UIInfo role = GC_Slot.GetPrefabRoleInfo(slot.GetAuthoredPrefab());
+		if (role && !role.GetName().IsEmpty())
+			return WidgetManager.Translate(role.GetName());
+		return FilePath.StripExtension(FilePath.StripPath(slot.GetAuthoredPrefab()));
+	}
+
+	protected void OnPossessed(int playerId, IEntity controlled, IEntity mainEntity, bool possessing)
+	{
+		if (!possessing || !m_Editor || m_Editor.GetPlayerID() != playerId || !ChimeraCharacter.Cast(controlled)
+			|| !m_Lobby || GC_LobbyManager.GetManager() != m_Lobby || !SCR_Global.IsAdmin(playerId))
+			return;
+		GC_AdminActionLogger.Log(playerId, "gm-take-control", "unit=" + GC_AdminGearAudit.Entity(controlled), "applied",
+			targetLabel: UnitLabel(controlled));
+	}
+
+	protected static string UnitLabel(IEntity entity)
 	{
 		SCR_EditableEntityComponent editable = SCR_EditableEntityComponent.GetEditableEntity(entity);
 		if (editable)

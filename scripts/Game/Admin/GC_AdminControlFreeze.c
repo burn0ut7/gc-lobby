@@ -118,6 +118,7 @@ modded class GC_LobbyManager
 			return error;
 
 		int applied;
+		array<string> affected = {};
 		int skipped;
 		foreach (int targetId : targets)
 		{
@@ -145,6 +146,7 @@ modded class GC_LobbyManager
 				continue;
 			}
 			applied++;
+			affected.Insert(GetGame().GetPlayerManager().GetPlayerName(targetId));
 			GC_AdminActionLogger.Log(requesterId, action, targetContext, "input-lock-policy-applied", targetId, GetPlayerVoiceIdentity(targetId));
 		}
 		GC_UpdateAdminFrozenBodies();
@@ -154,7 +156,7 @@ modded class GC_LobbyManager
 		string result = string.Format("Control freeze %1 for %2 player(s). Skipped %3.", state, applied, skipped);
 		if (!m_aGC_AdminFreezeUnavailable.IsEmpty())
 			result += string.Format(" Body hold unavailable for %1 frozen player(s); their inputs remain blocked.", m_aGC_AdminFreezeUnavailable.Count());
-		GC_AdminActionLogger.Log(requesterId, action, context, result);
+		GC_AdminActionLogger.Log(requesterId, action, context, result, targetLabel: string.Join(", ", affected, true));
 		return result;
 	}
 }

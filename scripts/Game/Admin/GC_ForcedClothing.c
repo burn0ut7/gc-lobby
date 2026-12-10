@@ -42,6 +42,7 @@ modded class GC_LobbyManager
 			return error;
 
 		int applied;
+		array<string> affected = {};
 		int skipped;
 		foreach (int targetId : targets)
 		{
@@ -62,6 +63,7 @@ modded class GC_LobbyManager
 				continue;
 			}
 			applied++;
+			affected.Insert(GetGame().GetPlayerManager().GetPlayerName(targetId));
 			GC_AdminActionLogger.Log(requesterId, action, context, "applied", targetId, GetPlayerVoiceIdentity(targetId));
 		}
 		string state = "locked";
@@ -70,7 +72,7 @@ modded class GC_LobbyManager
 		string result = string.Format("Clothing %1 for %2 player(s).", state, applied);
 		if (skipped > 0)
 			result += string.Format(" Skipped %1.", skipped);
-		GC_AdminActionLogger.Log(requesterId, action, context, result);
+		GC_AdminActionLogger.Log(requesterId, action, context, result, targetLabel: string.Join(", ", affected, true));
 		return result;
 	}
 }

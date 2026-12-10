@@ -2702,7 +2702,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 				}
 			}
 		}
-		GC_AdminActionLogger.Log(requesterId, "slot-assign", target, outcome);
+		GC_AdminActionLogger.Log(requesterId, "slot-assign", target, outcome, playerId, expectedIdentity);
 		return outcome;
 	}
 
@@ -2752,7 +2752,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 				m_bEnforceFactionBalance, m_aFactionUnlockedIdentities);
 			m_OnFactionRulesChanged.Invoke(m_iFactionRulesRevision);
 		}
-		GC_AdminActionLogger.Log(requesterId, "faction-unlock", target, outcome);
+		GC_AdminActionLogger.Log(requesterId, "faction-unlock", target, outcome, playerId, expectedIdentity);
 		return outcome;
 	}
 
@@ -3484,9 +3484,15 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return "rejected-not-logged-in";
 		GC_Slot slot = GetSlot(slotId);
 		string outcome = "rejected-stale-slot";
+		string label;
+		int targetId;
 		if (slot && slot.GetUUID() == expectedClaim)
+		{
+			label = GC_GameMasterAudit.SlotLabel(slot);
+			targetId = slot.GetPlayerId();
 			outcome = ApplyAdminSlotAction(slot, action);
-		GC_AdminActionLogger.Log(requesterId, actionName, target, outcome);
+		}
+		GC_AdminActionLogger.Log(requesterId, actionName, target, outcome, targetId, expectedClaim, targetLabel: label);
 		return outcome;
 	}
 
@@ -3876,7 +3882,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			m_mPriorityVoiceExpiry.Remove(targetId);
 		}
 		PublishVoiceAssignment(assignment);
-		GC_AdminActionLogger.Log(requesterId, action, target, "applied");
+		GC_AdminActionLogger.Log(requesterId, action, target, "applied", targetId, expectedIdentity);
 		return true;
 	}
 
@@ -4117,7 +4123,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			if (SetPlayerVoiceChannel(targetId, channelType, factionKey, groupRplId, personalOwnerIdentity, true, true))
 				outcome = "applied";
 		}
-		GC_AdminActionLogger.Log(requesterId, "voice-channel", context, outcome);
+		GC_AdminActionLogger.Log(requesterId, "voice-channel", context, outcome, targetId, expectedIdentity);
 		return outcome;
 	}
 

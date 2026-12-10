@@ -111,6 +111,7 @@ modded class GC_LobbyManager
 		if (origin)
 			centre = origin.GetOrigin();
 		int healed;
+		array<string> restoredNames = {};
 		int respawned;
 		int skipped;
 		foreach (int targetId : targets)
@@ -134,6 +135,7 @@ modded class GC_LobbyManager
 				{
 					UpdateSlot(slot);
 					respawned++;
+					restoredNames.Insert(GetGame().GetPlayerManager().GetPlayerName(targetId));
 				}
 				else
 					skipped++;
@@ -152,6 +154,7 @@ modded class GC_LobbyManager
 			if (restored)
 			{
 				healed++;
+				restoredNames.Insert(GetGame().GetPlayerManager().GetPlayerName(targetId));
 				GC_AdminActionLogger.Log(requesterId, "heal-player", targetContext, "applied", targetId, GetPlayerVoiceIdentity(targetId));
 			}
 			else
@@ -167,7 +170,10 @@ modded class GC_LobbyManager
 			string vehicleOutcome = repair.Execute(requesterId, centre, radiusMeters, context);
 			outcome = string.Format("Within %1m: %2 %3", radiusMeters, outcome, vehicleOutcome);
 		}
-		GC_AdminActionLogger.Log(requesterId, "heal", context, outcome);
+		string label = string.Join(", ", restoredNames, true);
+		if (label.IsEmpty())
+			label = outcome;
+		GC_AdminActionLogger.Log(requesterId, "heal", context, outcome, targetLabel: label);
 		GC_LobbyPlayerController requester = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(requesterId));
 		if (requester)
 			requester.SendAdminHealFeedback(outcome);

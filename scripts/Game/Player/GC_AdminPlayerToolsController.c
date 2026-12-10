@@ -15,7 +15,7 @@ modded class GC_LobbyPlayerController
 	protected bool m_bGC_TeleportFaction;
 	protected int m_iGC_FactionRequest = -1;
 	protected ref array<int> m_aGC_FactionPending = {};
-	protected int m_iGC_FactionVerified;
+	protected ref array<string> m_aGC_TeleportedNames = {};
 	protected int m_iGC_FactionSkipped;
 	protected int m_iGC_FactionUnverified;
 	protected string m_sGC_FactionContext;
@@ -52,7 +52,7 @@ modded class GC_LobbyPlayerController
 	{
 		m_iGC_FactionRequest = requestId;
 		m_aGC_FactionPending.Copy(players);
-		m_iGC_FactionVerified = 0;
+		m_aGC_TeleportedNames.Clear();
 		m_iGC_FactionSkipped = skipped;
 		m_iGC_FactionUnverified = 0;
 		m_sGC_FactionContext = context;
@@ -66,7 +66,7 @@ modded class GC_LobbyPlayerController
 			return;
 		m_aGC_FactionPending.RemoveItem(playerId);
 		if (verified)
-			m_iGC_FactionVerified++;
+			m_aGC_TeleportedNames.Insert(GetGame().GetPlayerManager().GetPlayerName(playerId));
 		else
 			m_iGC_FactionUnverified++;
 		if (m_aGC_FactionPending.IsEmpty())
@@ -80,8 +80,9 @@ modded class GC_LobbyPlayerController
 		if (m_iGC_FactionRequest < 0)
 			return;
 		string result = string.Format("Teleported %1 player(s). Skipped %2. Unverified %3; check their positions before retrying.",
-			m_iGC_FactionVerified, m_iGC_FactionSkipped, m_iGC_FactionUnverified + m_aGC_FactionPending.Count());
-		GC_AdminActionLogger.Log(GetPlayerId(), "teleport-group-result", m_sGC_FactionContext, result);
+			m_aGC_TeleportedNames.Count(), m_iGC_FactionSkipped, m_iGC_FactionUnverified + m_aGC_FactionPending.Count());
+		GC_AdminActionLogger.Log(GetPlayerId(), "teleport-group-result", m_sGC_FactionContext, result,
+			targetLabel: string.Join(", ", m_aGC_TeleportedNames, true));
 		GC_SendPlayerToolResult(m_iGC_FactionRequest, result);
 		m_iGC_FactionRequest = -1;
 		m_aGC_FactionPending.Clear();

@@ -19,7 +19,7 @@ class GC_AdminGearAudit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void Completion(int actorId, string actorIdentity, string context, bool success, string message)
+	static void Completion(int actorId, string actorIdentity, string context, bool success, string message, bool counted = false)
 	{
 		if (!Replication.IsServer())
 			return;
@@ -30,7 +30,10 @@ class GC_AdminGearAudit
 		PlayerManager players = GetGame().GetPlayerManager();
 		if (!players.IsPlayerConnected(actorId) || SCR_PlayerIdentityUtils.GetPlayerIdentityId(actorId) != actorIdentity)
 			actorId = 0;
-		GC_AdminActionLogger.Log(actorId, "gear-spawn", context, outcome);
+		string action = "gear-spawn";
+		if (counted)
+			action = "gear-spawn-item";
+		GC_AdminActionLogger.Log(actorId, action, context, outcome);
 	}
 
 	//------------------------------------------------------------------------------------------------

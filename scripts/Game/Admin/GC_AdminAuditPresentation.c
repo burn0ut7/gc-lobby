@@ -26,6 +26,10 @@ class GC_AdminAuditPresentation
 
 		switch (action)
 		{
+			case "gear-spawn-batch":
+				if (result == "completed")
+					return label;
+				break;
 			case "gm-take-control":
 				if (result == "applied")
 					return "Game Master took control";
@@ -145,6 +149,7 @@ class GC_AdminAuditPresentation
 			case "player-unban": return "Player unbanned";
 			case "player-warn": return "Player warning";
 			case "gear-spawn": return "Gear spawn";
+			case "gear-spawn-batch": return "Gear spawned";
 			case "gear-create-crate": return "Gear crate creation";
 			case "vehicle-spawn": return "Vehicle spawn";
 			case "teleport":

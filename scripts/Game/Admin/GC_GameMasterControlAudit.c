@@ -11,15 +11,11 @@ modded class SCR_ContextActionsEditorComponent
 			super.ActionPerform(action, hoveredEntityComponent, selectedEntityComponents, cursorWorldPosition, flags, param);
 			return;
 		}
-		bool possess = SCR_TakeControlContextAction.Cast(action) != null;
 		bool heal = SCR_HealEntitiesContextAction.Cast(action) != null;
 		bool remove = SCR_DeleteSelectedContextAction.Cast(action) != null;
 		bool resupply = SCR_ResupplyContextAction.Cast(action) != null;
-		IEntity previous;
 		array<ref GC_GameMasterActionTarget> targets;
 		GC_GameMasterResupplyAudit supply;
-		if (possess && param == controller.GetPlayerId())
-			previous = controller.GetControlledEntity();
 		if ((heal || remove) && selectedEntityComponents)
 		{
 			targets = {};
@@ -41,14 +37,6 @@ modded class SCR_ContextActionsEditorComponent
 
 		if (!controller || GC_GameMasterAudit.GetOwner(GetManager()) != controller)
 			return;
-		int playerId = controller.GetPlayerId();
-		if (possess && param == playerId)
-		{
-			IEntity controlled = controller.GetControlledEntity();
-			if (ChimeraCharacter.Cast(controlled) && !controlled.IsDeleted() && controlled != previous && controller.IsPossessing())
-				GC_AdminActionLogger.Log(playerId, "gm-take-control", "unit=" + GC_AdminGearAudit.Entity(controlled), "applied",
-					targetLabel: GC_GameMasterAudit.TargetLabel(controlled));
-		}
 		if (!targets)
 			return;
 		GC_LobbyManager lobby = GC_LobbyManager.GetManager();

@@ -12,6 +12,9 @@ modded class GC_LobbyPlayerController
 	protected ResourceName m_sGC_GearAmountPrefab;
 	protected int m_iGC_GearAmount;
 	protected int m_iGC_GearAdded;
+	protected int m_iGC_AuditAdded;
+	protected string m_sGC_AuditItem;
+	protected string m_sGC_AuditActor;
 	protected SCR_InventoryStorageManagerComponent m_GC_GearAuditInventory;
 	protected GC_LobbyGameMode m_GC_GearAuditMode;
 
@@ -250,13 +253,15 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	//! Quantity requests use storage capacity, never replacement of equipped items.
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void GC_RpcAskGearAmountItem(ResourceName prefab, RplId characterId, bool toCrate, RplId crateId)
+	protected void GC_RpcAskGearAmountItem(ResourceName prefab, RplId characterId, bool toCrate, RplId crateId, bool first, bool last)
 	{
-		GC_InsertGearItem(prefab, characterId, RplId.Invalid(), -1, true, toCrate, crateId, true);
+		if (first)
+			GC_FlushGearCount();
+		GC_InsertGearItem(prefab, characterId, RplId.Invalid(), -1, true, toCrate, crateId, true, last);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void GC_InsertGearItem(ResourceName prefab, RplId characterId, RplId storageId, int slot, bool automatic, bool toCrate, RplId crateId, bool depositOnly = false)
+	protected void GC_InsertGearItem(ResourceName prefab, RplId characterId, RplId storageId, int slot, bool automatic, bool toCrate, RplId crateId, bool depositOnly = false, bool last = false)
 	{
 		m_iGC_GearAuditRequest++;
 		string context = string.Format("request=%1 prefab=%2 quantity=1 requested-character=%3 requested-storage=%4 requested-slot=%5 automatic=%6 to-crate=%7 requested-crate=%8",
@@ -370,6 +375,13 @@ modded class GC_LobbyPlayerController
 		callback.m_sContext = context;
 		callback.m_iActorId = GetPlayerId();
 		callback.m_sActorIdentity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(GetPlayerId());
+		if (depositOnly)
+		{
+			callback.m_sCountedItem = WidgetManager.Translate(entry.m_sName);
+			if (callback.m_sCountedItem.IsEmpty())
+				callback.m_sCountedItem = FilePath.StripExtension(FilePath.StripPath(prefab));
+			callback.m_bLast = last;
+		}
 		m_bGC_GearServerBusy = true;
 		bool accepted;
 		if (replace)
@@ -463,7 +475,35 @@ modded class GC_LobbyPlayerController
 			return;
 		}
 		m_bGC_GearPending = true;
-		Rpc(GC_RpcAskGearAmountItem, m_sGC_GearAmountPrefab, GC_GearEntityId(GetControlledEntity()), GC_GearSession.s_bCrate, m_GC_GearCrate);
+		Rpc(GC_RpcAskGearAmountItem, m_sGC_GearAmountPrefab, GC_GearEntityId(GetControlledEntity()), GC_GearSession.s_bCrate, m_GC_GearCrate,
+			m_iGC_GearAdded == 0, m_iGC_GearAdded + 1 == m_iGC_GearAmount);
+	}
+
+	void GC_CountGearInsertion(string item, string identity, bool last)
+	{
+		if (item != m_sGC_AuditItem || identity != m_sGC_AuditActor)
+			GC_FlushGearCount();
+		m_sGC_AuditItem = item;
+		m_sGC_AuditActor = identity;
+		m_iGC_AuditAdded++;
+		GetGame().GetCallqueue().Remove(GC_FlushGearCount);
+		if (last)
+			GC_FlushGearCount();
+		else
+			GetGame().GetCallqueue().CallLater(GC_FlushGearCount, 10000);
+	}
+
+	protected void GC_FlushGearCount()
+	{
+		GetGame().GetCallqueue().Remove(GC_FlushGearCount);
+		if (!m_iGC_AuditAdded)
+			return;
+		int actor = GetPlayerId();
+		if (SCR_PlayerIdentityUtils.GetPlayerIdentityId(actor) != m_sGC_AuditActor)
+			actor = 0;
+		string label = string.Format("%1 × %2", m_iGC_AuditAdded, m_sGC_AuditItem);
+		GC_AdminActionLogger.Log(actor, "gear-spawn-batch", label, "completed", targetLabel: label);
+		m_iGC_AuditAdded = 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -597,6 +637,7 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	override void ShutdownLobbyPresentation()
 	{
+		GC_FlushGearCount();
 		GC_UnbindGearAudit();
 		if (Replication.IsServer() && m_bGC_GearAuditOpen)
 		{
@@ -617,6 +658,8 @@ class GC_AdminGearInsertCallback : ScriptedInventoryOperationCallback
 	string m_sContext;
 	int m_iActorId;
 	string m_sActorIdentity;
+	string m_sCountedItem;
+	bool m_bLast;
 	protected bool m_bFinished;
 
 	//------------------------------------------------------------------------------------------------
@@ -625,7 +668,10 @@ class GC_AdminGearInsertCallback : ScriptedInventoryOperationCallback
 		if (m_bFinished)
 			return;
 		m_bFinished = true;
-		GC_AdminGearAudit.Completion(m_iActorId, m_sActorIdentity, m_sContext, true, "Item added.");
+		bool counted = m_Controller && !m_sCountedItem.IsEmpty();
+		GC_AdminGearAudit.Completion(m_iActorId, m_sActorIdentity, m_sContext, true, "Item added.", counted);
+		if (counted)
+			m_Controller.GC_CountGearInsertion(m_sCountedItem, m_sActorIdentity, m_bLast);
 		if (m_Controller)
 			m_Controller.GC_FinishGear(true, m_sContext, "Item added.", false);
 	}
