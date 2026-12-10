@@ -3,7 +3,7 @@ VerticalLayoutWidgetClass {
  Slot LayoutSlot "{6A30000100000002}" {
   HorizontalAlign 3
   VerticalAlign 0
-  Padding 0 6 0 0
+  Padding 0 0 0 6
  }
  components {
   GC_GroupWidgetComponent "{6A30000100000001}" {
