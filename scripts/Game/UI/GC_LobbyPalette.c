@@ -32,5 +32,5 @@ class GC_LobbyPalette
 		return Color.FromRGBA(235, 82, 82, 255);
 	}
 
-	static const int NEW_GUY_FALLBACK_RGB = 0xFFDA40;
+	static const int NEW_GUY_FALLBACK_RGB = 0xB29900;
 }

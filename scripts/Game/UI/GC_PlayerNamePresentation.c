@@ -37,7 +37,7 @@ class GC_PlayerNamePresentation
 	static Color ResolveColor(bool isAdmin, int rgb = -1)
 	{
 		if (rgb >= 0)
-			return Color.FromRGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
+			return Color.FromSRGBA((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
 		if (isAdmin)
 			return GC_LobbyPalette.AdminName();
 		return GC_LobbyPalette.Text();
