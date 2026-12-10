@@ -1,6 +1,35 @@
 [BaseContainerProps()]
 class GC_BriefingMapCursorModule : SCR_MapCursorModule
 {
+	protected bool m_bMenuFocused;
+
+	void SetMenuFocused(bool focused)
+	{
+		if (m_bMenuFocused == focused)
+			return;
+
+		m_bMenuFocused = focused;
+		if (focused)
+			super.OnPauseMenuClosed();
+		else
+			super.OnPauseMenuOpened();
+	}
+
+	// Pause can close into Admin Tools while the underlying map is still covered.
+	override protected void OnPauseMenuClosed()
+	{
+		if (m_bMenuFocused)
+			super.OnPauseMenuClosed();
+	}
+
+	override void OnMapOpen(MapConfiguration config)
+	{
+		super.OnMapOpen(config);
+		m_bMenuFocused = true;
+		MenuBase top = GetGame().GetMenuManager().GetTopMenu();
+		SetMenuFocused(top && top.GetRootWidget() == config.RootWidgetRef);
+	}
+
 	override protected void OnInputZoomWheelUp(float value, EActionTrigger reason)
 	{
 		if (IsPointerOverScrollableUI())

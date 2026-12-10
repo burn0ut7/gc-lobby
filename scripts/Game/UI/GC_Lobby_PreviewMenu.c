@@ -88,6 +88,7 @@ class GC_Lobby_PreviewMenu : GC_LobbyPhaseMenu
 	override void OnMenuFocusGained()
 	{
 		super.OnMenuFocusGained();
+		SetMapCursorFocused(true);
 		if (m_MenuChat)
 			m_MenuChat.Show();
 	}
@@ -95,9 +96,20 @@ class GC_Lobby_PreviewMenu : GC_LobbyPhaseMenu
 	//------------------------------------------------------------------------------------------------
 	override void OnMenuFocusLost()
 	{
+		SetMapCursorFocused(false);
 		if (m_MenuChat)
 			m_MenuChat.Hide();
 		super.OnMenuFocusLost();
+	}
+
+	protected void SetMapCursorFocused(bool focused)
+	{
+		if (!m_MapEntity || !m_MapEntity.IsOpen() || m_MapEntity.GetMapConfig().RootWidgetRef != GetRootWidget())
+			return;
+
+		GC_BriefingMapCursorModule cursor = GC_BriefingMapCursorModule.Cast(m_MapEntity.GetMapModule(GC_BriefingMapCursorModule));
+		if (cursor)
+			cursor.SetMenuFocused(focused);
 	}
 
     override void OnMenuClose()
