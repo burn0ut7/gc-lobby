@@ -1,4 +1,4 @@
-//! Wire values shared with the optional Core adapter. No CSI dependency in Lobby.
+//! Stable slot wire values match CSI_EColorTeam even when CSI is absent.
 enum GC_ESlotTeam
 {
 	NONE,
@@ -32,30 +32,14 @@ class GC_SlotTeams
 
 modded class GC_LobbyManager
 {
-	protected ref Managed m_SlotTeamAdapter;
-
-	//------------------------------------------------------------------------------------------------
-	protected Managed GetSlotTeamAdapter()
-	{
-		if (!m_SlotTeamAdapter)
-		{
-			typename adapter = "GCC_SlotTeamAdapter".ToType();
-			if (adapter)
-				m_SlotTeamAdapter = Managed.Cast(adapter.Spawn());
-		}
-
-		return m_SlotTeamAdapter;
-	}
-
 	//------------------------------------------------------------------------------------------------
 	Color GetSlotTeamTint(int team)
 	{
-		Managed adapter = GetSlotTeamAdapter();
-		int tint;
-		if (!adapter || !GetGame().GetScriptModule().Call(adapter, "GetTeamTint", false, tint, team))
-			return null;
-
-		return Color.FromInt(tint);
+#ifdef CSI_CoalitionSquadInterface
+		return CSI_UIHelper.ConvertColorTeamToColor(team);
+#else
+		return null;
+#endif
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -81,10 +65,14 @@ modded class GC_LobbyManager
 	//------------------------------------------------------------------------------------------------
 	bool CanSetSlotTeam(int playerId, GC_Slot slot)
 	{
-		if (!CanSeeSlotTeam(playerId, slot) || GetSlot(slot.GetID()) != slot || !GetSlotTeamAdapter())
+#ifdef CSI_CoalitionSquadInterface
+		if (!CanSeeSlotTeam(playerId, slot) || GetSlot(slot.GetID()) != slot)
 			return false;
 
 		return CanEditSquadColor(playerId, slot);
+#else
+		return false;
+#endif
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -98,17 +86,21 @@ modded class GC_LobbyManager
 		if (slot.GetPlayerId() == playerId)
 			return true;
 
-		// The authored lead role is only a fallback before the match starts.
+		// Before deployment the engine can elect whoever joined first. Only
+		// the squad's lead slot or its CO may edit another role in this group.
 		if (GetLobbyPhase() == SCR_EGameModeState.GAME)
 			return group.IsPlayerLeader(playerId);
 
-		return IsFactionSquadLeader(playerId, group.GetFaction());
+		GC_Slot own = GetSlotByPlayerId(playerId);
+		return own && own.GetGroup() == group && !own.IsKIA()
+			&& (own.GetGroupSlotIndex() == 0 || own == GetFactionCommanderSlot(group.GetFaction().GetFactionKey()));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! CSI's live settings identify a player, never an empty role.
 	bool CanSetPlayerTeam(int requesterId, int targetId)
 	{
+#ifdef CSI_CoalitionSquadInterface
 		if (requesterId <= 0 || targetId <= 0 || GetManager() != this || m_bShutdown)
 			return false;
 
@@ -120,6 +112,9 @@ modded class GC_LobbyManager
 			return IsSquadSlot(requesterId, slot) && CanEditSquadColor(requesterId, slot);
 
 		return CanSetSlotTeam(requesterId, slot);
+#else
+		return false;
+#endif
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -151,6 +146,7 @@ modded class GC_LobbyManager
 		return true;
 	}
 
+#ifdef CSI_CoalitionSquadInterface
 	//------------------------------------------------------------------------------------------------
 	override protected bool AssignSlotEntity(int playerId, GC_Slot slot)
 	{
@@ -176,19 +172,24 @@ modded class GC_LobbyManager
 			return;
 
 		GC_Slot slot = GetSlotByPlayerId(playerId);
-		if (!slot || !slot.GetGroup() || !GetSlotTeamAdapter() || !GetGame().GetPlayerManager().IsPlayerConnected(playerId))
+		if (!slot || !slot.GetGroup() || !GetGame().GetPlayerManager().IsPlayerConnected(playerId))
 			return;
 
 		if (retries < 5 && (!slot.GetEntity() || GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId) != slot.GetEntity()))
 			return;
 
-		bool applied;
-		if (GetPlayerGroup(playerId) == slot.GetGroup())
-			GetGame().GetScriptModule().Call(m_SlotTeamAdapter, "ApplyTeam", false, applied, playerId, slot.GetTeamColor());
+		CSI_RplBroadcastManager broadcast = CSI_RplBroadcastManager.GetInstance();
+		CSI_PlayerDataManager players = CSI_PlayerDataManager.GetInstance();
+		if (GetPlayerGroup(playerId) == slot.GetGroup() && broadcast && players && players.GetPlayerData(playerId))
+		{
+			broadcast.UpdatePlayerColorTeam(playerId, slot.GetTeamColor());
+			return;
+		}
 
-		if (!applied && retries > 0)
+		if (retries > 0)
 			GetGame().GetCallqueue().CallLater(ApplySlotTeam, 250, false, playerId, retries - 1);
 	}
+#endif
 }
 
 modded class GC_LobbyPlayerController
