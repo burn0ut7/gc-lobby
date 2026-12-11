@@ -68,6 +68,12 @@ modded class GC_LobbyManager
 		if (phase != SCR_EGameModeState.SLOTTING && phase != SCR_EGameModeState.BRIEFING)
 			return false;
 
+		return IsSquadSlot(playerId, slot);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool IsSquadSlot(int playerId, GC_Slot slot)
+	{
 		GC_Slot own = GetSlotByPlayerId(playerId);
 		return own && own.GetGroup() && own.GetGroup() == slot.GetGroup() && own.GetState() != GC_SlotState.DISCONNECTED;
 	}
@@ -78,8 +84,57 @@ modded class GC_LobbyManager
 		if (!CanSeeSlotTeam(playerId, slot) || GetSlot(slot.GetID()) != slot || !GetSlotTeamAdapter())
 			return false;
 
+		return CanEditSquadColor(playerId, slot);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only a current claim grants self-service. Vacant roles always require the squad leader.
+	protected bool CanEditSquadColor(int playerId, GC_Slot slot)
+	{
 		SCR_AIGroup group = slot.GetGroup();
-		return group.GetFaction() && GetPlayerGroup(playerId) == group && IsFactionSquadLeader(playerId, group.GetFaction());
+		if (!group || !group.GetFaction() || GetPlayerGroup(playerId) != group)
+			return false;
+
+		if (slot.GetPlayerId() == playerId)
+			return true;
+
+		// The authored lead role is only a fallback before the match starts.
+		if (GetLobbyPhase() == SCR_EGameModeState.GAME)
+			return group.IsPlayerLeader(playerId);
+
+		return IsFactionSquadLeader(playerId, group.GetFaction());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! CSI's live settings identify a player, never an empty role.
+	bool CanSetPlayerTeam(int requesterId, int targetId)
+	{
+		if (requesterId <= 0 || targetId <= 0 || GetManager() != this || m_bShutdown)
+			return false;
+
+		GC_Slot slot = GetSlotByPlayerId(targetId);
+		if (!slot || !slot.GetGroup() || GetPlayerGroup(targetId) != slot.GetGroup())
+			return false;
+
+		if (GetLobbyPhase() == SCR_EGameModeState.GAME)
+			return IsSquadSlot(requesterId, slot) && CanEditSquadColor(requesterId, slot);
+
+		return CanSetSlotTeam(requesterId, slot);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool TrySetPlayerTeam(int requesterId, int targetId, int team)
+	{
+		if (!Replication.IsServer() || team < GC_ESlotTeam.NONE || team > GC_ESlotTeam.YELLOW)
+			return false;
+
+		PlayerManager players = GetGame().GetPlayerManager();
+		if (!players.IsPlayerConnected(requesterId) || !players.IsPlayerConnected(targetId) || !CanSetPlayerTeam(requesterId, targetId))
+			return false;
+
+		GC_Slot slot = GetSlotByPlayerId(targetId);
+		slot.SetTeamColor(team);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
