@@ -339,16 +339,7 @@ class GC_GroupWidgetComponent : SCR_ScriptedWidgetComponent
 		if (!HasCurrentSlotTopology())
 			Refresh();
 		else
-		{
 			UpdatePlayerCount();
-			// A local claim or release changes visibility for every colored role.
-			foreach (Widget widget : m_aSlotWidgets)
-			{
-				GC_SlotButtonComponent button = GC_SlotButtonComponent.Cast(widget.FindHandler(GC_SlotButtonComponent));
-				if (button && button.GetSlot() && button.GetSlot() != slot && button.GetSlot().GetTeamColor())
-					button.RefreshTeamAccent();
-			}
-		}
 	}
 
 	protected void ClearSlotWidgets()

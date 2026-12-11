@@ -240,7 +240,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected void OnTeamSlotChanged(GC_Slot changed)
 	{
-		if (changed && m_Slot && m_Slot.GetTeamColor() && changed.GetGroup() == m_Slot.GetGroup())
+		if (changed && changed == m_Slot)
 			UpdateSelectionVisuals();
 	}
 

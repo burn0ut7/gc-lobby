@@ -77,6 +77,7 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 	protected GC_LobbyManager m_LobbyManager;
 	protected InputManager m_InputManager;
 	protected float m_fMenuHeight;
+	protected float m_fMenuWidth = MENU_WIDTH;
 	protected bool m_bTeamPicker;
 
 	override void HandlerAttached(Widget w)
@@ -204,6 +205,29 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 		else
 			GC_ContextMenuActionRegistry.CollectVisible(context, actions);
 
+		// Keep the full CSI palette inside short windowed clients.
+		if (teamPicker && actions.Count() > 10)
+		{
+			Widget second = m_wRoot.FindAnyWidget("ContextMoreColors");
+			if (!second)
+				return false;
+
+			second.SetVisible(true);
+			int rows = (actions.Count() + 1) / 2;
+			foreach (int index, GC_ContextMenuAction choice : actions)
+			{
+				Widget column = m_wActions;
+				if (index >= rows)
+					column = second;
+				if (!AddAction(choice, context, column))
+					return false;
+			}
+
+			m_fMenuWidth = 2 * MENU_WIDTH - MENU_PADDING;
+			m_fMenuHeight = HEADER_HEIGHT + rows * ACTION_HEIGHT + MENU_PADDING;
+			return true;
+		}
+
 		array<string> groupLabels = {};
 		int renderedActionCount;
 		int renderedGroupCount;
@@ -218,7 +242,7 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 				continue;
 			}
 
-			if (AddAction(action, context))
+			if (AddAction(action, context, m_wActions))
 				renderedActionCount++;
 		}
 
@@ -229,7 +253,7 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 
 			foreach (GC_ContextMenuAction action : actions)
 			{
-				if (action.GetGroupLabel(context) == groupLabel && AddAction(action, context))
+				if (action.GetGroupLabel(context) == groupLabel && AddAction(action, context, m_wActions))
 					renderedActionCount++;
 			}
 		}
@@ -254,9 +278,9 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 		return true;
 	}
 
-	protected bool AddAction(GC_ContextMenuAction action, GC_ContextMenuContext context)
+	protected bool AddAction(GC_ContextMenuAction action, GC_ContextMenuContext context, Widget column)
 	{
-		Widget actionWidget = GetGame().GetWorkspace().CreateWidgets(ACTION_LAYOUT, m_wActions);
+		Widget actionWidget = GetGame().GetWorkspace().CreateWidgets(ACTION_LAYOUT, column);
 		if (!actionWidget)
 			return false;
 
@@ -276,7 +300,7 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 
 		float screenWidth = workspace.DPIUnscale(workspace.GetWidth());
 		float screenHeight = workspace.DPIUnscale(workspace.GetHeight());
-		float x = Math.Clamp(FrameSlot.GetPosX(m_wRoot), 0.0, Math.Max(0.0, screenWidth - MENU_WIDTH));
+		float x = Math.Clamp(FrameSlot.GetPosX(m_wRoot), 0.0, Math.Max(0.0, screenWidth - m_fMenuWidth));
 		float y = Math.Clamp(FrameSlot.GetPosY(m_wRoot), 0.0, Math.Max(0.0, screenHeight - m_fMenuHeight));
 		FrameSlot.SetPos(m_wRoot, x, y);
 	}

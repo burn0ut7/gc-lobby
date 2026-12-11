@@ -17,7 +17,7 @@ class GC_SlotTeams
 			return false;
 
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
-		if (!manager || !manager.CanSeeSlotTeam(SCR_PlayerController.GetLocalPlayerId(), slot))
+		if (!manager)
 			return false;
 
 		Color tint = manager.GetSlotTeamTint(slot.GetTeamColor());
@@ -43,16 +43,15 @@ modded class GC_LobbyManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool CanSeeSlotTeam(int playerId, GC_Slot slot)
+	protected bool IsSupportedTeam(int team)
 	{
-		if (playerId <= 0 || !slot || GetManager() != this || m_bShutdown)
-			return false;
-
-		SCR_EGameModeState phase = GetLobbyPhase();
-		if (phase != SCR_EGameModeState.SLOTTING && phase != SCR_EGameModeState.BRIEFING)
-			return false;
-
-		return IsSquadSlot(playerId, slot);
+#ifdef CSI_CoalitionSquadInterface
+		array<int> teams = {};
+		SCR_Enum.GetEnumValues(CSI_EColorTeam, teams);
+		return teams.Contains(team);
+#else
+		return false;
+#endif
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -66,7 +65,11 @@ modded class GC_LobbyManager
 	bool CanSetSlotTeam(int playerId, GC_Slot slot)
 	{
 #ifdef CSI_CoalitionSquadInterface
-		if (!CanSeeSlotTeam(playerId, slot) || GetSlot(slot.GetID()) != slot)
+		if (playerId <= 0 || !slot || GetManager() != this || GetSlot(slot.GetID()) != slot)
+			return false;
+
+		SCR_EGameModeState phase = GetLobbyPhase();
+		if ((phase != SCR_EGameModeState.SLOTTING && phase != SCR_EGameModeState.BRIEFING) || !IsSquadSlot(playerId, slot))
 			return false;
 
 		return CanEditSquadColor(playerId, slot);
@@ -120,7 +123,7 @@ modded class GC_LobbyManager
 	//------------------------------------------------------------------------------------------------
 	bool TrySetPlayerTeam(int requesterId, int targetId, int team)
 	{
-		if (!Replication.IsServer() || team < GC_ESlotTeam.NONE || team > GC_ESlotTeam.YELLOW)
+		if (!Replication.IsServer() || !IsSupportedTeam(team))
 			return false;
 
 		PlayerManager players = GetGame().GetPlayerManager();
@@ -135,7 +138,7 @@ modded class GC_LobbyManager
 	//------------------------------------------------------------------------------------------------
 	bool TrySetSlotTeam(int playerId, int slotId, int team)
 	{
-		if (!Replication.IsServer() || team < GC_ESlotTeam.NONE || team > GC_ESlotTeam.YELLOW)
+		if (!Replication.IsServer() || !IsSupportedTeam(team))
 			return false;
 
 		GC_Slot slot = GetSlot(slotId);
@@ -191,6 +194,30 @@ modded class GC_LobbyManager
 	}
 #endif
 }
+
+#ifdef CSI_CoalitionSquadInterface
+//! Only this RPC exposes the controller that requested a manual change. CSI's
+//! data notifications also fire on automatic group resets and cannot authorize edits.
+modded class CSI_RplToAuthorityManager
+{
+	override protected void RpcAsk_UpdatePlayerColorTeam(PlayerId playerID, CSI_EColorTeam colorTeam)
+	{
+		GC_LobbyManager lobby = GC_LobbyManager.GetManager();
+		if (lobby)
+		{
+			PlayerController requester = PlayerController.Cast(GetOwner());
+			CSI_PlayerDataManager players = CSI_PlayerDataManager.GetInstance();
+			if (!requester || !m_RplBroadcastManager || !players || !players.GetPlayerData(playerID))
+				return;
+
+			if (!lobby.TrySetPlayerTeam(requester.GetPlayerId(), playerID, colorTeam))
+				return;
+		}
+
+		super.RpcAsk_UpdatePlayerColorTeam(playerID, colorTeam);
+	}
+}
+#endif
 
 modded class GC_LobbyPlayerController
 {

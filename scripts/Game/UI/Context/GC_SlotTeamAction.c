@@ -19,6 +19,20 @@ class GC_SlotTeamAction : GC_ContextMenuAction
 		actions.Insert(new GC_SlotTeamAction(GC_ESlotTeam.YELLOW, "Yellow"));
 		actions.Insert(new GC_SlotTeamAction(GC_ESlotTeam.GREEN, "Green"));
 		actions.Insert(new GC_SlotTeamAction(GC_ESlotTeam.NONE, "No team"));
+#ifdef CSI_CoalitionSquadInterface
+		array<int> teams = {};
+		SCR_Enum.GetEnumValues(CSI_EColorTeam, teams);
+		foreach (int team : teams)
+		{
+			if (team <= GC_ESlotTeam.YELLOW)
+				continue;
+
+			string label = SCR_Enum.GetEnumName(CSI_EColorTeam, team);
+			label.Replace("GCC_", "");
+			label.Replace("_", " ");
+			actions.Insert(new GC_SlotTeamAction(team, label));
+		}
+#endif
 	}
 
 	//------------------------------------------------------------------------------------------------

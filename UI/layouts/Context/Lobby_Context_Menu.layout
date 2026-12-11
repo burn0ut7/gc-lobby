@@ -75,13 +75,32 @@ OverlayWidgetClass {
       }
      }
     }
-    VerticalLayoutWidgetClass "{6A5700000000001F}" {
-     Name "ContextActions"
-     Slot LayoutSlot "{6A57000000000020}" {
+    HorizontalLayoutWidgetClass "{6A57000000000021}" {
+     Name "ContextColumns"
+     Slot LayoutSlot "{6A57000000000022}" {
       HorizontalAlign 3
       VerticalAlign 0
      }
      "Ignore Cursor" 0
+     {
+      VerticalLayoutWidgetClass "{6A5700000000001F}" {
+       Name "ContextActions"
+       Slot LayoutSlot "{6A57000000000020}" {
+        HorizontalAlign 0
+        VerticalAlign 0
+       }
+       "Ignore Cursor" 0
+      }
+      VerticalLayoutWidgetClass "{6A57000000000023}" {
+       Name "ContextMoreColors"
+       Slot LayoutSlot "{6A57000000000024}" {
+        HorizontalAlign 0
+        VerticalAlign 0
+       }
+       Visible 0
+       "Ignore Cursor" 0
+      }
+     }
     }
    }
   }
