@@ -25,7 +25,7 @@ FrameWidgetClass : "{6A58000000000001}UI/layouts/Common/Lobby_Slide_Out.layout" 
      HeightOverride 820
      Slot OverlayWidgetSlot {
       HorizontalAlign 0
-      VerticalAlign 0
+      VerticalAlign 1
      }
      {
       OverlayWidgetClass "{6A41000000000028}" {
@@ -33,8 +33,18 @@ FrameWidgetClass : "{6A58000000000001}UI/layouts/Common/Lobby_Slide_Out.layout" 
        {
         HorizontalLayoutWidgetClass "{6A41000000000006}" {
          Prefab "{6A41000000000006}"
+         Slot OverlayWidgetSlot "{6A41000000000007}" {
+          Padding 0 0 0 0
+         }
          "Fill Origin" Right
          {
+          SizeLayoutWidgetClass "{6A41000000000008}" {
+           Prefab "{6A41000000000008}"
+           Slot LayoutSlot "{6A41000000000009}" {
+            VerticalAlign 1
+           }
+           WidthOverride 287
+          }
           OverlayWidgetClass "{6A41000000000014}" {
            Prefab "{6A41000000000014}"
            Slot LayoutSlot "{6A41000000000015}" {

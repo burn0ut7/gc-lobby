@@ -118,18 +118,23 @@ class GC_BriefingTitlesComponent : SCR_ScriptedWidgetComponent
 
         float contentWidth;
         float contentHeight;
-        float viewX;
-        float viewY;
+        float indexX;
+        float indexY;
         float viewWidth;
         float viewHeight;
         float scrollX;
         float scrollY;
         m_wRoot.GetScreenSize(contentWidth, contentHeight);
-        m_wBriefingView.GetScreenPos(viewX, viewY);
+        // The map centers the index. Its temporary one-pixel viewport must
+        // not count the space above the index as part of the header.
+        Widget indexPanel = m_wBriefingView.FindAnyWidget("BriefingIndexPanel");
+        if (!indexPanel)
+            return;
+        indexPanel.GetScreenPos(indexX, indexY);
         m_wBriefingView.GetScreenSize(viewWidth, viewHeight);
         m_wScroll.GetScreenPos(scrollX, scrollY);
 
-        float maxViewportHeight = viewY + viewHeight - scrollY;
+        float maxViewportHeight = viewHeight - (scrollY - indexY);
         WorkspaceWidget workspace = GetGame().GetWorkspace();
         if (workspace)
             maxViewportHeight -= workspace.DPIScale(BOTTOM_MARGIN);
