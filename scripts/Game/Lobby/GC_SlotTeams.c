@@ -38,6 +38,20 @@ modded class GC_LobbyManager
 #ifdef CSI_CoalitionSquadInterface
 		return CSI_UIHelper.ConvertColorTeamToColor(team);
 #else
+		switch (team)
+		{
+			case GC_ESlotTeam.BLUE:
+				return Color.FromRGBA(60, 135, 255, 255);
+			case GC_ESlotTeam.RED:
+				return Color.FromRGBA(240, 65, 65, 255);
+			case GC_ESlotTeam.GREEN:
+				return Color.FromRGBA(45, 185, 80, 255);
+			case GC_ESlotTeam.YELLOW:
+				return Color.FromRGBA(255, 235, 0, 255);
+			case GC_ESlotTeam.NONE:
+				return Color.FromRGBA(225, 225, 225, 255);
+		}
+
 		return null;
 #endif
 	}
@@ -50,7 +64,7 @@ modded class GC_LobbyManager
 		SCR_Enum.GetEnumValues(CSI_EColorTeam, teams);
 		return teams.Contains(team);
 #else
-		return false;
+		return team >= GC_ESlotTeam.NONE && team <= GC_ESlotTeam.YELLOW;
 #endif
 	}
 
@@ -64,8 +78,7 @@ modded class GC_LobbyManager
 	//------------------------------------------------------------------------------------------------
 	bool CanSetSlotTeam(int playerId, GC_Slot slot)
 	{
-#ifdef CSI_CoalitionSquadInterface
-		if (playerId <= 0 || !slot || GetManager() != this || GetSlot(slot.GetID()) != slot)
+		if (playerId <= 0 || !slot || GetManager() != this || m_bShutdown || GetSlot(slot.GetID()) != slot)
 			return false;
 
 		SCR_EGameModeState phase = GetLobbyPhase();
@@ -82,9 +95,6 @@ modded class GC_LobbyManager
 			return false;
 
 		return CanEditSquadColor(playerId, slot);
-#else
-		return false;
-#endif
 	}
 
 	//------------------------------------------------------------------------------------------------
