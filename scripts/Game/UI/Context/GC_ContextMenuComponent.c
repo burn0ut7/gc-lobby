@@ -28,6 +28,10 @@ class GC_ContextMenuActionButtonComponent : SCR_ButtonBaseComponent
 			}
 		}
 
+		GC_SlotTeamAction team = GC_SlotTeamAction.Cast(action);
+		if (team && icon)
+			team.TintChoice(icon);
+
 		SetEnabled(m_Action && m_Action.CanExecute(m_Context));
 	}
 
@@ -35,6 +39,10 @@ class GC_ContextMenuActionButtonComponent : SCR_ButtonBaseComponent
 	{
 		if (button != 0 || !m_Action || !m_Action.CanExecute(m_Context))
 			return true;
+
+		GC_SlotTeamAction team = GC_SlotTeamAction.Cast(m_Action);
+		if (team && team.OpensPicker())
+			return GC_ContextMenuComponent.Open(m_Context, m_wRoot, true);
 
 		m_Action.Execute(m_Context);
 		GC_ContextMenuComponent.Close();
@@ -69,6 +77,7 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 	protected GC_LobbyManager m_LobbyManager;
 	protected InputManager m_InputManager;
 	protected float m_fMenuHeight;
+	protected bool m_bTeamPicker;
 
 	override void HandlerAttached(Widget w)
 	{
@@ -131,9 +140,8 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 		super.HandlerDeattached(w);
 	}
 
-	static bool Open(GC_ContextMenuContext context, Widget sourceWidget)
+	static bool Open(GC_ContextMenuContext context, Widget sourceWidget, bool teamPicker = false)
 	{
-		Close();
 		if (!context || !sourceWidget || !GC_LobbyManager.GetManager())
 			return false;
 
@@ -145,12 +153,13 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 		while (screenRoot.GetParent())
 			screenRoot = screenRoot.GetParent();
 
+		Close();
 		s_wActiveMenu = workspace.CreateWidgets(MENU_LAYOUT, screenRoot);
 		if (!s_wActiveMenu)
 			return false;
 
 		GC_ContextMenuComponent component = GC_ContextMenuComponent.Cast(s_wActiveMenu.FindHandler(GC_ContextMenuComponent));
-		if (!component || !component.Build(context))
+		if (!component || !component.Build(context, teamPicker))
 		{
 			Close();
 			return false;
@@ -174,17 +183,27 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 		menu.RemoveFromHierarchy();
 	}
 
-	protected bool Build(GC_ContextMenuContext context)
+	protected bool Build(GC_ContextMenuContext context, bool teamPicker)
 	{
 		if (!context || !m_wActions || !m_wHeader)
 			return false;
 
 		m_Context = context;
-		m_wHeader.SetTextFormat("%1  /  %2", context.GetTargetTypeName(), context.GetTargetLabel());
-		GC_PlayerNamePresentation.Apply(m_wHeader, context.GetLabelPlayerId());
+		m_bTeamPicker = teamPicker;
+		if (teamPicker)
+			m_wHeader.SetTextFormat("TEAM COLOR  /  %1", context.GetTargetLabel());
+		else
+		{
+			m_wHeader.SetTextFormat("%1  /  %2", context.GetTargetTypeName(), context.GetTargetLabel());
+			GC_PlayerNamePresentation.Apply(m_wHeader, context.GetLabelPlayerId());
+		}
 
 		array<ref GC_ContextMenuAction> actions = {};
-		GC_ContextMenuActionRegistry.CollectVisible(context, actions);
+		if (teamPicker)
+			GC_SlotTeamAction.CollectChoices(actions);
+		else
+			GC_ContextMenuActionRegistry.CollectVisible(context, actions);
+
 		array<string> groupLabels = {};
 		int renderedActionCount;
 		int renderedGroupCount;
@@ -274,7 +293,7 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 			return;
 		}
 
-		if (m_Context.GetLabelPlayerId() == playerId)
+		if (!m_bTeamPicker && m_Context.GetLabelPlayerId() == playerId)
 			GC_PlayerNamePresentation.Apply(m_wHeader, playerId);
 	}
 

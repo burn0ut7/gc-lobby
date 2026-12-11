@@ -21,6 +21,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		{
 			m_SelectionManager.m_OnAdminSelectionChanged.Remove(Refresh);
 			m_SelectionManager.m_OnVoiceAssignmentChanged.Remove(OnVoiceAssignmentChanged);
+			m_SelectionManager.m_OnSlotPresentationChanged.Remove(OnTeamSlotChanged);
 		}
 		m_SelectionManager = null;
         super.HandlerDeattached(w);
@@ -79,12 +80,14 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 			{
 				m_SelectionManager.m_OnAdminSelectionChanged.Remove(Refresh);
 				m_SelectionManager.m_OnVoiceAssignmentChanged.Remove(OnVoiceAssignmentChanged);
+				m_SelectionManager.m_OnSlotPresentationChanged.Remove(OnTeamSlotChanged);
 			}
 			m_SelectionManager = manager;
 			if (manager)
 			{
 				manager.m_OnAdminSelectionChanged.Insert(Refresh);
 				manager.m_OnVoiceAssignmentChanged.Insert(OnVoiceAssignmentChanged);
+				manager.m_OnSlotPresentationChanged.Insert(OnTeamSlotChanged);
 			}
 		}
         m_iPlayerId = playerId;
@@ -220,7 +223,15 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 	}
 
 
-    //! Selection uses the row surface and edge; player identity colors affect only names.
+	//------------------------------------------------------------------------------------------------
+	protected void OnTeamSlotChanged(GC_Slot changed)
+	{
+		if (changed && m_Slot && m_Slot.GetTeamColor() && changed.GetGroup() == m_Slot.GetGroup())
+			UpdateSelectionVisuals();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Selection keeps its background when a squad color owns the edge.
     protected void UpdateSelectionVisuals()
     {
 		bool selected = m_VoiceController && m_VoiceController.GC_CanJumpSpectatorCamera()
@@ -238,6 +249,8 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
         ImageWidget accent = ImageWidget.Cast(m_wRoot.FindAnyWidget("FactionAccent"));
         if (!accent)
             return;
+		if (m_Slot && m_Slot.GetPlayerId() == m_iPlayerId && GC_SlotTeams.ShowAccent(accent, m_Slot))
+			return;
 		if (selected)
 		{
 			accent.SetColor(GC_LobbyPalette.Selection(255));

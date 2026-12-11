@@ -48,6 +48,9 @@ class GC_Slot
 	//! Stable index into the owning group's authored unit-prefab array.
 	protected int m_iGroupSlotIndex = -1;
 
+	//! Slot presentation survives release, reservation and reconnect.
+	protected int m_iTeamColor;
+
 	//! Per-unit policy reserved for the future respawn system.
 	protected GC_SlotVariantPolicy m_eVariantPolicy = GC_SlotVariantPolicy.KEEP_VARIANT;
 
@@ -65,6 +68,22 @@ class GC_Slot
 
 	//! Authority-only geometry, deliberately excluded from presentation replication.
 	protected ref GC_SlotSpawnPoint m_AdminSpawnPoint;
+
+	//------------------------------------------------------------------------------------------------
+	int GetTeamColor()
+	{
+		return m_iTeamColor;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetTeamColor(int team)
+	{
+		if (m_iTeamColor == team)
+			return;
+
+		m_iTeamColor = team;
+		NotifyChanged();
+	}
 
 	//------------------------------------------------------------------------------------------------
 	static SCR_UIInfo GetPrefabRoleInfo(ResourceName prefab)
@@ -479,6 +498,7 @@ class GC_Slot
 		m_Prefab = source.m_Prefab;
 		m_ResolvedPrefab = source.m_ResolvedPrefab;
 		m_iGroupSlotIndex = source.m_iGroupSlotIndex;
+		m_iTeamColor = source.m_iTeamColor;
 		m_eVariantPolicy = source.m_eVariantPolicy;
 		m_pGroup = source.m_pGroup;
 		m_GroupRplId = source.m_GroupRplId;
@@ -506,6 +526,7 @@ class GC_Slot
 		writer.WriteResourceName(m_Prefab);
 		writer.WriteResourceName(m_ResolvedPrefab);
 		writer.WriteInt(m_iGroupSlotIndex);
+		writer.WriteInt(m_iTeamColor);
 		writer.WriteIntRange(m_eVariantPolicy, GC_SlotVariantPolicy.KEEP_VARIANT, GC_SlotVariantPolicy.REROLL_ON_RESPAWN);
 
 		writer.WriteRplId(GetGroupRplId());
@@ -570,6 +591,8 @@ class GC_Slot
 			PrintFormat("GC | JIP load slot failed: slot=%1 field=groupSlotIndex", m_iID, level: LogLevel.ERROR);
 			return false;
 		}
+		if (!reader.ReadInt(m_iTeamColor))
+			return false;
 		if (!reader.ReadIntRange(m_eVariantPolicy, GC_SlotVariantPolicy.KEEP_VARIANT, GC_SlotVariantPolicy.REROLL_ON_RESPAWN))
 		{
 			PrintFormat("GC | JIP load slot failed: slot=%1 field=variantPolicy", m_iID, level: LogLevel.ERROR);
@@ -619,6 +642,7 @@ class GC_Slot
 		ResourceName resolvedPrefab = instance.m_ResolvedPrefab;
 		snapshot.SerializeString(resolvedPrefab);
 		snapshot.SerializeInt(instance.m_iGroupSlotIndex);
+		snapshot.SerializeInt(instance.m_iTeamColor);
 		snapshot.SerializeInt(instance.m_eVariantPolicy);
 
 		RplId groupRplId = instance.GetGroupRplId();
@@ -654,6 +678,7 @@ class GC_Slot
 		snapshot.SerializeString(resolvedPrefab);
 		instance.m_ResolvedPrefab = resolvedPrefab;
 		snapshot.SerializeInt(instance.m_iGroupSlotIndex);
+		snapshot.SerializeInt(instance.m_iTeamColor);
 
 		int variantPolicy;
 		snapshot.SerializeInt(variantPolicy);
@@ -690,6 +715,7 @@ class GC_Slot
 		snapshot.EncodeString(packet);
 		snapshot.EncodeInt(packet);
 		snapshot.EncodeInt(packet);
+		snapshot.EncodeInt(packet);
 
 		RplId groupRplId;
 		snapshot.SerializeBytes(groupRplId, 4);
@@ -713,6 +739,7 @@ class GC_Slot
 		snapshot.DecodeInt(packet);
 		snapshot.DecodeString(packet);
 		snapshot.DecodeString(packet);
+		snapshot.DecodeInt(packet);
 		snapshot.DecodeInt(packet);
 		snapshot.DecodeInt(packet);
 
@@ -744,6 +771,7 @@ class GC_Slot
 			&& lhs.CompareSnapshots(rhs, 4)
 			&& lhs.CompareSnapshots(rhs, 4)
 			&& lhs.CompareSnapshots(rhs, 4)
+			&& lhs.CompareSnapshots(rhs, 4)
 			&& lhs.CompareSnapshots(rhs, 4);
 	}
 
@@ -766,6 +794,7 @@ class GC_Slot
 			&& snapshot.CompareString(prefab)
 			&& snapshot.CompareString(resolvedPrefab)
 			&& snapshot.CompareInt(groupSlotIndex)
+			&& snapshot.CompareInt(instance.m_iTeamColor)
 			&& snapshot.CompareInt(instance.m_eVariantPolicy)
 			&& snapshot.Compare(groupRplId, 4)
 			&& snapshot.Compare(entityRplId, 4)

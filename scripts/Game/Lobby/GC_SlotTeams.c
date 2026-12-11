@@ -1,0 +1,155 @@
+//! Wire values shared with the optional Core adapter. No CSI dependency in Lobby.
+enum GC_ESlotTeam
+{
+	NONE,
+	BLUE,
+	RED,
+	GREEN,
+	YELLOW
+}
+
+class GC_SlotTeams
+{
+	//------------------------------------------------------------------------------------------------
+	static bool ShowAccent(ImageWidget accent, GC_Slot slot)
+	{
+		if (!slot || slot.GetTeamColor() == GC_ESlotTeam.NONE)
+			return false;
+
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (!manager || !manager.CanSeeSlotTeam(SCR_PlayerController.GetLocalPlayerId(), slot))
+			return false;
+
+		Color tint = manager.GetSlotTeamTint(slot.GetTeamColor());
+		if (!tint)
+			return false;
+
+		accent.SetColor(tint);
+		accent.SetOpacity(1);
+		return true;
+	}
+}
+
+modded class GC_LobbyManager
+{
+	protected ref Managed m_SlotTeamAdapter;
+
+	//------------------------------------------------------------------------------------------------
+	protected Managed GetSlotTeamAdapter()
+	{
+		if (!m_SlotTeamAdapter)
+		{
+			typename adapter = "GCC_SlotTeamAdapter".ToType();
+			if (adapter)
+				m_SlotTeamAdapter = Managed.Cast(adapter.Spawn());
+		}
+
+		return m_SlotTeamAdapter;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	Color GetSlotTeamTint(int team)
+	{
+		Managed adapter = GetSlotTeamAdapter();
+		int tint;
+		if (!adapter || !GetGame().GetScriptModule().Call(adapter, "GetTeamTint", false, tint, team))
+			return null;
+
+		return Color.FromInt(tint);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CanSeeSlotTeam(int playerId, GC_Slot slot)
+	{
+		if (playerId <= 0 || !slot || GetManager() != this || m_bShutdown)
+			return false;
+
+		SCR_EGameModeState phase = GetLobbyPhase();
+		if (phase != SCR_EGameModeState.SLOTTING && phase != SCR_EGameModeState.BRIEFING)
+			return false;
+
+		GC_Slot own = GetSlotByPlayerId(playerId);
+		return own && own.GetGroup() && own.GetGroup() == slot.GetGroup() && own.GetState() != GC_SlotState.DISCONNECTED;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CanSetSlotTeam(int playerId, GC_Slot slot)
+	{
+		if (!CanSeeSlotTeam(playerId, slot) || GetSlot(slot.GetID()) != slot || !GetSlotTeamAdapter())
+			return false;
+
+		SCR_AIGroup group = slot.GetGroup();
+		return group.GetFaction() && GetPlayerGroup(playerId) == group && IsFactionSquadLeader(playerId, group.GetFaction());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool TrySetSlotTeam(int playerId, int slotId, int team)
+	{
+		if (!Replication.IsServer() || team < GC_ESlotTeam.NONE || team > GC_ESlotTeam.YELLOW)
+			return false;
+
+		GC_Slot slot = GetSlot(slotId);
+		if (!CanSetSlotTeam(playerId, slot) || !GetGame().GetPlayerManager().IsPlayerConnected(playerId))
+			return false;
+
+		slot.SetTeamColor(team);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected bool AssignSlotEntity(int playerId, GC_Slot slot)
+	{
+		if (!super.AssignSlotEntity(playerId, slot))
+			return false;
+
+		ApplySlotTeam(playerId);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnGameEnd()
+	{
+		GetGame().GetCallqueue().Remove(ApplySlotTeam);
+		super.OnGameEnd();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Resolve the canonical claim even when possession uses a temporary respawn slot.
+	protected void ApplySlotTeam(int playerId, int retries = 5)
+	{
+		if (!Replication.IsServer() || GetManager() != this || m_bShutdown || GetLobbyPhase() != SCR_EGameModeState.GAME)
+			return;
+
+		GC_Slot slot = GetSlotByPlayerId(playerId);
+		if (!slot || !slot.GetGroup() || !GetSlotTeamAdapter() || !GetGame().GetPlayerManager().IsPlayerConnected(playerId))
+			return;
+
+		if (retries < 5 && (!slot.GetEntity() || GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId) != slot.GetEntity()))
+			return;
+
+		bool applied;
+		if (GetPlayerGroup(playerId) == slot.GetGroup())
+			GetGame().GetScriptModule().Call(m_SlotTeamAdapter, "ApplyTeam", false, applied, playerId, slot.GetTeamColor());
+
+		if (!applied && retries > 0)
+			GetGame().GetCallqueue().CallLater(ApplySlotTeam, 250, false, playerId, retries - 1);
+	}
+}
+
+modded class GC_LobbyPlayerController
+{
+	//------------------------------------------------------------------------------------------------
+	void RequestSlotTeam(int slotId, int team)
+	{
+		Rpc(RpcAsk_SetSlotTeam, slotId, team);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RpcAsk_SetSlotTeam(int slotId, int team)
+	{
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (manager)
+			manager.TrySetSlotTeam(GetPlayerId(), slotId, team);
+	}
+}

@@ -201,14 +201,6 @@ class GC_SlotButtonComponent : SCR_ButtonBaseComponent
 				background.SetColor(GC_LobbyPalette.Surface(140));
 		}
 
-		ImageWidget accent = ImageWidget.Cast(m_wRoot.FindAnyWidget("SelectionAccent"));
-		if (accent)
-		{
-			UpdateFactionAccent(accent);
-			// Keep the accent and its layout space for a later slice.
-			accent.SetOpacity(0);
-		}
-
 		string statusImage;
 		string playerName;
 		if (m_Slot)
@@ -237,9 +229,7 @@ class GC_SlotButtonComponent : SCR_ButtonBaseComponent
 			playerName = "Lottery open";
 		}
 
-		Widget statusSection = m_wRoot.FindAnyWidget("StatusSection");
-		if (statusSection)
-			statusSection.SetVisible(!statusImage.IsEmpty());
+		RefreshTeamAccent();
 
 		ImageWidget statusIcon = ImageWidget.Cast(m_wRoot.FindAnyWidget("StatusIcon"));
 		if (statusIcon)
@@ -256,6 +246,14 @@ class GC_SlotButtonComponent : SCR_ButtonBaseComponent
 			statusText.SetVisible(!playerName.IsEmpty());
 			RefreshAdminNamePresentation();
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RefreshTeamAccent()
+	{
+		ImageWidget accent = ImageWidget.Cast(m_wRoot.FindAnyWidget("SelectionAccent"));
+		if (accent && !GC_SlotTeams.ShowAccent(accent, m_Slot))
+			accent.SetOpacity(0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -284,23 +282,6 @@ class GC_SlotButtonComponent : SCR_ButtonBaseComponent
 			GC_PlayerNamePresentation.Apply(statusText, playerId);
 	}
 
-	protected void UpdateFactionAccent(ImageWidget accent)
-	{
-		if (!accent || !m_Slot)
-			return;
-
-		SCR_AIGroup group = m_Slot.GetGroup();
-		if (!group)
-			return;
-
-		Faction faction = group.GetFaction();
-		if (!faction)
-			return;
-
-		accent.SetColor(faction.GetFactionColor());
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected void UpdateRoleVisuals()
 	{
 		TextWidget roleName = TextWidget.Cast(m_wRoot.FindAnyWidget("RoleName"));
