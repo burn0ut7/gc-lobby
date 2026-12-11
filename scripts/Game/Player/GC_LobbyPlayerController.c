@@ -239,6 +239,20 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		ApplyLobbyRadio();
 	}
 
+	//------------------------------------------------------------------------------------------------
+	protected bool IsLobbyVoiceSlotAvailable(int slot, bool spectator)
+	{
+		if (slot == GC_LobbyRadio.ADMIN)
+			return SCR_Global.IsAdmin(GetPlayerId());
+		if (!spectator || m_bLobbyVoiceDeafened)
+			return false;
+		if (slot == GC_LobbyRadio.CHAT)
+			return m_iLobbyChatFrequency != GC_LobbyRadio.INACTIVE_FREQUENCY;
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		return slot == GC_LobbyRadio.FACTION && manager && manager.GetLobbyPhase() != SCR_EGameModeState.PREGAME && m_iLobbyFactionFrequency != GC_LobbyRadio.INACTIVE_FREQUENCY;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void ApplyLobbyRadio()
 	{
 		if (!GC_LobbyGameMode.GetGameMode())
@@ -260,10 +274,12 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			}
 		}
 		BaseRadioComponent radio = GC_LobbyRadio.FindRadio(body);
+		// Channel changes retune the same authorized slot. Only cancel a hold if it loses its route.
+		bool held = m_bLobbyVoiceHeld && GetGame().GetPlayerController() == this;
+		if (held && (!radio || radio.TransceiversCount() < 3 || !IsLobbyVoiceSlotAvailable(m_iLobbyVoiceSlot, spectator)))
+			StopLobbyVoice();
 		if (!radio || radio.TransceiversCount() < 3)
 			return;
-		if (GetGame().GetPlayerController() == this)
-			StopLobbyVoice();
 		radio.SetPower(true);
 		radio.GetTransceiver(GC_LobbyRadio.ADMIN).SetFrequency(0);
 		radio.GetTransceiver(GC_LobbyRadio.ADMIN).SetMuteState(false);
@@ -272,6 +288,11 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		radio.GetTransceiver(GC_LobbyRadio.FACTION).SetFrequency(m_iLobbyFactionFrequency);
 		//! Avoid a duplicate receiver when selected chat is already faction HQ.
 		radio.GetTransceiver(GC_LobbyRadio.FACTION).SetMuteState(!spectator || m_bLobbyVoiceDeafened || m_iLobbyFactionFrequency == GC_LobbyRadio.INACTIVE_FREQUENCY || m_iLobbyFactionFrequency == m_iLobbyChatFrequency);
+		if (held && m_LobbyCapture)
+		{
+			m_LobbyCapture.SetTransmitRadio(radio.GetTransceiver(m_iLobbyVoiceSlot));
+			m_LobbyCapture.GC_SetLobbyCapture(true, GetPlayerId(), m_iLobbyVoiceSlot);
+		}
 	}
 
 	//! Native capture/receive callbacks describe locally observed speech only.
@@ -395,24 +416,14 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		IEntity body = GetControlledEntity();
-		bool allowed = manager && body && GetGame().GetPlayerManager().IsPlayerConnected(GetPlayerId());
+		bool spectator = body && body.FindComponent(GC_LobbySpectatorBodyComponent);
+		bool allowed = manager && body && GetGame().GetPlayerManager().IsPlayerConnected(GetPlayerId()) && IsLobbyVoiceSlotAvailable(slot, spectator);
 		if (slot == GC_LobbyRadio.ADMIN)
 		{
-			allowed = allowed && SCR_Global.IsAdmin(GetPlayerId());
 			string outcome = "rejected-not-logged-in";
 			if (allowed)
 				outcome = "authorized";
 			GC_AdminActionLogger.Log(GetPlayerId(), "voice-broadcast", "all-players", outcome);
-		}
-		else
-		{
-			allowed = allowed && body.FindComponent(GC_LobbySpectatorBodyComponent) && !m_bLobbyVoiceDeafened;
-			if (slot == GC_LobbyRadio.CHAT)
-				allowed = allowed && m_iLobbyChatFrequency != GC_LobbyRadio.INACTIVE_FREQUENCY;
-			else if (slot == GC_LobbyRadio.FACTION)
-				allowed = allowed && manager.GetLobbyPhase() != SCR_EGameModeState.PREGAME && m_iLobbyFactionFrequency != GC_LobbyRadio.INACTIVE_FREQUENCY;
-			else
-				allowed = false;
 		}
 		m_iServerLobbyVoiceSlot = -1;
 		if (allowed)
