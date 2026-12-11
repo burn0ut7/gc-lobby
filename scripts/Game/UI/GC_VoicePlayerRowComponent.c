@@ -241,9 +241,9 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		if (visibleIcon == priorityIcon)
 		{
 			if (speaking)
-				priorityIcon.SetOpacity(1);
+				priorityIcon.SetOpacity(speakingIcon.GetOpacity());
 			else
-				priorityIcon.SetOpacity(0.55);
+				priorityIcon.SetOpacity(idleIcon.GetOpacity());
 		}
 
 		broadcastIcon.SetVisible(visibleIcon == broadcastIcon);
