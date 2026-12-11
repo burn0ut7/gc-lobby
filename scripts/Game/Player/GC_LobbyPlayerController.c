@@ -303,8 +303,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		radio.GetTransceiver(GC_LobbyRadio.CHAT).SetFrequency(m_iLobbyChatFrequency);
 		radio.GetTransceiver(GC_LobbyRadio.CHAT).SetMuteState(!spectator || m_bLobbyVoiceDeafened || m_iLobbyChatFrequency == GC_LobbyRadio.INACTIVE_FREQUENCY);
 		radio.GetTransceiver(GC_LobbyRadio.FACTION).SetFrequency(m_iLobbyFactionFrequency);
-		//! Avoid a duplicate receiver when selected chat is already faction HQ.
-		radio.GetTransceiver(GC_LobbyRadio.FACTION).SetMuteState(!spectator || m_bLobbyVoiceDeafened || m_iLobbyFactionFrequency == GC_LobbyRadio.INACTIVE_FREQUENCY || m_iLobbyFactionFrequency == m_iLobbyChatFrequency);
+		radio.GetTransceiver(GC_LobbyRadio.FACTION).SetMuteState(!spectator || m_bLobbyVoiceDeafened || m_iLobbyFactionFrequency == GC_LobbyRadio.INACTIVE_FREQUENCY);
 		if (held && m_LobbyCapture)
 		{
 			m_LobbyCapture.SetTransmitRadio(radio.GetTransceiver(m_iLobbyVoiceSlot));

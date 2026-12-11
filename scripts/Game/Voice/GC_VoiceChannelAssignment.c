@@ -88,7 +88,8 @@ class GC_VoiceChannelAssignment
 		switch (m_eChannelType)
 		{
 			case GC_VoiceChannelType.FACTION:
-				return "faction:" + m_sFactionKey;
+				// The selectable HQ room is separate from the faction-wide Caps Lock broadcast.
+				return "hq:" + m_sFactionKey;
 			case GC_VoiceChannelType.GROUP:
 				return string.Format("group:%1", m_GroupRplId);
 			case GC_VoiceChannelType.PERSONAL:
