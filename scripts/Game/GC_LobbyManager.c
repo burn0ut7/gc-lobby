@@ -3974,6 +3974,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool IsAdminBroadcasting(int playerId)
+	{
+		return m_VoiceState.GetPriorityRoom(playerId) == GC_LobbyVoiceState.ADMIN_BROADCAST;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool IsPriorityTransmitting(int playerId)
 	{
 		string room = m_VoiceState.GetPriorityRoom(playerId);

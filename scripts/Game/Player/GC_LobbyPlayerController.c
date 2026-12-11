@@ -91,7 +91,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	protected bool m_bLobbyVoiceHeld;
 	protected SCR_VoNComponent m_LobbyObservedVoice;
 	protected SCR_VoNComponent m_LobbyObservedCapture;
-	ref ScriptInvoker<int, bool> m_OnVoiceActivity = new ScriptInvoker<int, bool>();
+	ref ScriptInvoker<int, bool, bool> m_OnVoiceActivity = new ScriptInvoker<int, bool, bool>();
 	ref ScriptInvoker<bool, int> m_OnScenarioParameterResult = new ScriptInvoker<bool, int>();
 	protected int m_iScenarioParameterRequest;
 	protected SCR_VoNComponent m_LobbyCapture;
@@ -301,14 +301,23 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 	protected void OnLobbyVoiceCaptured(BaseTransceiver transmitter)
 	{
-		m_OnVoiceActivity.Invoke(GetPlayerId(), m_iLobbyVoiceSlot == GC_LobbyRadio.ADMIN && m_LobbyCapture && IsLobbyAdminTransceiver(transmitter));
+		// Capture can deliver a final callback while the lobby radio is being disconnected.
+		if (m_LobbyCapture)
+		{
+			if (m_bLobbyVoiceHeld)
+				m_OnVoiceActivity.Invoke(GetPlayerId(), m_iLobbyVoiceSlot == GC_LobbyRadio.ADMIN, true);
+			return;
+		}
+		if (GC_SpectatorTransmitVoNComponent.Cast(m_LobbyObservedCapture) || IsLobbyAdminTransceiver(transmitter))
+			return;
+		m_OnVoiceActivity.Invoke(GetPlayerId(), false, true);
 	}
 
 	protected void OnLobbyVoiceReceived(int playerId, BaseTransceiver receiver, int frequency, float quality)
 	{
 		if (receiver && receiver.IsMuted())
 			return;
-		m_OnVoiceActivity.Invoke(playerId, IsLobbyAdminTransceiver(receiver) && SCR_Global.IsAdmin(playerId));
+		m_OnVoiceActivity.Invoke(playerId, IsLobbyAdminTransceiver(receiver) && SCR_Global.IsAdmin(playerId), true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -355,6 +364,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 	protected void StopLobbyVoice(bool releaseNativeVoice = false)
 	{
+		bool endingBroadcast = m_LobbyCapture && m_iLobbyVoiceSlot == GC_LobbyRadio.ADMIN;
 		if (m_bLobbyVoiceHeld && GetGame().GetPlayerController() == this)
 			Rpc(RpcAsk_ReleaseLobbyVoice);
 		m_iLobbyVoiceRequest++;
@@ -368,6 +378,8 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			m_LobbyCapture.SetCommMethod(ECommMethod.DIRECT);
 			m_LobbyCapture = null;
 		}
+		if (endingBroadcast)
+			m_OnVoiceActivity.Invoke(GetPlayerId(), true, false);
 		IEntity body = GetControlledEntity();
 		if (m_bLobbyDisabledNativeVoice && (releaseNativeVoice || !GC_LobbyGameMode.GetGameMode() || !body || !body.FindComponent(GC_LobbySpectatorBodyComponent)))
 		{

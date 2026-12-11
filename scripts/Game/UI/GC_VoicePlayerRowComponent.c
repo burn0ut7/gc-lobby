@@ -28,15 +28,16 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
         super.HandlerDeattached(w);
     }
 
-    protected void OnVoiceActivity(int playerId, bool adminBroadcast)
+    protected void OnVoiceActivity(int playerId, bool adminBroadcast, bool active)
     {
         if (playerId != m_iPlayerId)
             return;
-		m_bAdminBroadcast = adminBroadcast;
-        m_bSpeaking = true;
-        UpdateVoiceVisuals();
         GetGame().GetCallqueue().Remove(EndVoiceActivity);
-        GetGame().GetCallqueue().CallLater(EndVoiceActivity, 500);
+		m_bAdminBroadcast = adminBroadcast;
+		m_bSpeaking = active;
+		UpdateVoiceVisuals();
+		if (active)
+			GetGame().GetCallqueue().CallLater(EndVoiceActivity, 500);
     }
 
     protected void EndVoiceActivity()
@@ -207,13 +208,17 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 			priorityBlocked = body && body.FindComponent(GC_LobbySpectatorBodyComponent);
 		}
 
-		bool speaking = m_bSpeaking || transmitting;
+		// Local key-up takes precedence over the server's round trip for the broadcast.
+		bool broadcast = transmitting && lobbyManager.IsAdminBroadcasting(m_iPlayerId);
+		bool local = m_VoiceController && m_VoiceController.GetPlayerId() == m_iPlayerId;
+		bool priorityActive = transmitting && !broadcast;
+		bool speaking = m_bSpeaking || priorityActive;
 		Widget visibleIcon = idleIcon;
-		if (m_bSpeaking && m_bAdminBroadcast)
+		if ((broadcast && !local) || (m_bSpeaking && m_bAdminBroadcast))
 			visibleIcon = broadcastIcon;
 		else if (adminMuted || priorityBlocked)
 			visibleIcon = adminMuteIcon;
-		else if (speaking && (prioritySpeaker || transmitting))
+		else if (speaking && (prioritySpeaker || priorityActive))
 			visibleIcon = priorityIcon;
 		else if (speaking)
 			visibleIcon = speakingIcon;
