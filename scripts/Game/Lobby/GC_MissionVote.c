@@ -3,6 +3,7 @@ class GC_MissionVote
 {
 	protected GC_LobbyManager m_Manager;
 	protected RestContext m_Context;
+	protected ref GC_WebsiteRoutes m_Routes = new GC_WebsiteRoutes();
 	protected ref RestCallback m_Callback;
 	protected ref RestCallback m_LaunchCallback;
 	protected ref array<string> m_aCandidates = {};
@@ -37,7 +38,7 @@ class GC_MissionVote
 	//------------------------------------------------------------------------------------------------
 	protected void Prepare()
 	{
-		m_Context = GC_MissionServerConnection.Open(m_sStatus);
+		m_Context = GC_MissionServerConnection.Open(m_sStatus, m_Routes);
 		if (!m_Context)
 		{
 			GC_AdminActionLogger.Log(0, "vote-catalog", "", m_sStatus);
@@ -53,7 +54,7 @@ class GC_MissionVote
 	protected void FetchPage()
 	{
 		m_bFetchingCatalog = true;
-		m_Context.GET(m_Callback, "api/v1/catalog/voting?offset=" + m_iOffset);
+		m_Context.GET(m_Callback, m_Routes.m_sVoting + "?offset=" + m_iOffset);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -319,7 +320,7 @@ class GC_MissionVote
 		body.WriteValue("requestId", m_sRound);
 		body.WriteValue("missionId", m_sWinnerId);
 		GC_AdminActionLogger.Log(0, "vote-launch", m_sWinnerId, "submitted round=" + m_sRound);
-		m_Context.POST(m_LaunchCallback, "api/v1/catalog/voting/launch", body.SaveToString());
+		m_Context.POST(m_LaunchCallback, m_Routes.m_sVoteLaunch, body.SaveToString());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -372,7 +373,7 @@ class GC_MissionVote
 		m_LaunchCallback = new RestCallback();
 		m_LaunchCallback.SetOnSuccess(OnLaunchResponse);
 		m_LaunchCallback.SetOnError(OnLaunchStatusError);
-		m_Context.GET(m_LaunchCallback, "api/v1/catalog/voting/launch/" + m_sRound);
+		m_Context.GET(m_LaunchCallback, m_Routes.WithId(m_Routes.m_sVoteStatus, m_sRound));
 	}
 
 	//------------------------------------------------------------------------------------------------

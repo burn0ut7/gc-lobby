@@ -189,8 +189,8 @@ class GC_ItemCatalogue
 	{
 		m_iAuthoredRevision = s_iAuthoredRevision;
 		string directory;
-		m_sDiscovering = "GlobalConflictsUnitsDev";
-		if (Workbench.GetAbsolutePath(GC_LoadoutPaths.UNITS_MOUNT + GC_LoadoutPaths.LEGACY, directory, false))
+		m_sDiscovering = GC_LoadoutPaths.SharedAddon();
+		if (GC_LoadoutPaths.Resolve(GC_LoadoutPaths.LEGACY, directory, false))
 			FileIO.FindFiles(OnAuthoredWeapon, directory, ".et");
 		string mount;
 		string world = GC_LoadoutPaths.WorldDirectory(mount);

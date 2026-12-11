@@ -3,6 +3,7 @@ class GC_LinkedAdminSession
 {
 	protected GC_LobbyManager m_Manager;
 	protected RestContext m_Context;
+	protected ref GC_WebsiteRoutes m_Routes;
 	protected PlayerController m_Controller;
 	protected ref RestCallback m_Callback;
 	protected string m_sSteamId;
@@ -17,10 +18,11 @@ class GC_LinkedAdminSession
 	protected bool m_bStopped;
 
 	//------------------------------------------------------------------------------------------------
-	void GC_LinkedAdminSession(GC_LobbyManager manager, RestContext context, int playerId)
+	void GC_LinkedAdminSession(GC_LobbyManager manager, RestContext context, int playerId, GC_WebsiteRoutes routes)
 	{
 		m_Manager = manager;
 		m_Context = context;
+		m_Routes = routes;
 		m_iPlayerId = playerId;
 		m_bAdminCheckEnded = SCR_Global.IsAdmin(playerId);
 		GetGame().GetCallqueue().CallLater(Tick, Math.RandomInt(1000, 6000));
@@ -87,7 +89,7 @@ class GC_LinkedAdminSession
 		m_Callback = new RestCallback();
 		m_Callback.SetOnSuccess(OnResponse);
 		m_Callback.SetOnError(OnError);
-		m_Context.GET(m_Callback, "api/v1/players/steam/" + steamId + "/game-admin");
+		m_Context.GET(m_Callback, m_Routes.WithId(m_Routes.m_sAdmin, steamId));
 	}
 
 	//------------------------------------------------------------------------------------------------

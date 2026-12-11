@@ -4,6 +4,7 @@ class GC_AdminMissionRequest
 	protected GC_LobbyPlayerController m_Controller;
 	protected GC_LobbyManager m_Manager;
 	protected RestContext m_Context;
+	protected ref GC_WebsiteRoutes m_Routes = new GC_WebsiteRoutes();
 	protected ref RestCallback m_Callback;
 	protected bool m_bBusy;
 	protected int m_iRequest;
@@ -54,7 +55,7 @@ class GC_AdminMissionRequest
 			return;
 		}
 		string status;
-		m_Context = GC_MissionServerConnection.Open(status);
+		m_Context = GC_MissionServerConnection.Open(status, m_Routes);
 		if (!m_Context)
 		{
 			Fail(status);
@@ -75,17 +76,17 @@ class GC_AdminMissionRequest
 		{
 			json.WriteValue("search", query);
 			json.WriteValue("offset", offset);
-			m_Context.POST(m_Callback, "api/v1/catalog/selection/query", json.SaveToString());
+			m_Context.POST(m_Callback, m_Routes.m_sQuery, json.SaveToString());
 		}
 		else if (action == "detail")
-			m_Context.GET(m_Callback, "api/v1/catalog/selection/" + mission);
+			m_Context.GET(m_Callback, m_Routes.WithId(m_Routes.m_sDetail, mission));
 		else
 		{
 			json.WriteValue("requestId", launchId);
 			json.WriteValue("missionId", mission);
 			json.WriteValue("requesterIdentity", m_sIdentity);
 			GC_AdminActionLogger.Log(player, "mission-launch", mission, "submitted-to-website");
-			m_Context.POST(m_Callback, "api/v1/catalog/selection/launch", json.SaveToString());
+			m_Context.POST(m_Callback, m_Routes.m_sLaunch, json.SaveToString());
 		}
 	}
 

@@ -25,7 +25,9 @@ class GC_LoadoutDependencies
 	//! UI policy for the GC authoring baseline; Encode/Save retain all requirements.
 	bool IsImplied(GC_LoadoutDependencyMod mod)
 	{
-		array<string> authoring = {"GlobalConflictsCoreDev", "GlobalConflictsUnitsDev", "GlobalConflictsLobbyDev", "GlobalConflictsMissionsDev", "GlobalConflictsWorkshopDev"};
+		if (GC_LoadoutPaths.SharedAddon() != GC_LoadoutPaths.DEFAULT_ADDON)
+			return mod.m_sId == GC_LoadoutPaths.SharedAddon() || mod.m_sId == "GlobalConflictsLobbyDev";
+		array<string> authoring = {"GlobalConflictsCoreDev", GC_LoadoutPaths.DEFAULT_ADDON, "GlobalConflictsLobbyDev", "GlobalConflictsMissionsDev", "GlobalConflictsWorkshopDev"};
 		if (authoring.Contains(mod.m_sId))
 			return true;
 		if (!m_mGuids.Contains("GlobalConflictsCoreDev"))
@@ -226,7 +228,7 @@ class GC_LoadoutDependencies
 		if (!m_sError.IsEmpty() || !GC_LoadoutPrefab.IsWritable(m_sPrefab))
 			return false;
 		string path;
-		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(m_sPrefab.GetPath()) + m_sPrefab.GetPath(), path))
+		if (!GC_LoadoutPaths.Resolve(m_sPrefab.GetPath(), path))
 			return false;
 		FileHandle file = FileIO.OpenFile(path + ".dependencies.json", FileMode.WRITE);
 		if (!file)

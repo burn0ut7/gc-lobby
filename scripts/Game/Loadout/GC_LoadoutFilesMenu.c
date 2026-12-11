@@ -187,7 +187,7 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 		foreach (string relative : roots)
 		{
 			string directory;
-			if (Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(relative) + relative, directory, false))
+			if (GC_LoadoutPaths.Resolve(relative, directory, false))
 				FileIO.FindFiles(OnFile, directory, ".et");
 		}
 		m_sBuiltScope = "!refresh";
@@ -1208,9 +1208,9 @@ class GC_LoadoutFilesMenu : ChimeraMenuBase
 			return;
 		}
 		string unitsRoot;
-		if (m_Faction.GetText() != GC_LoadoutPaths.WORLD && !Workbench.GetAbsolutePath(GC_LoadoutPaths.UNITS_MOUNT, unitsRoot))
+		if (m_Faction.GetText() != GC_LoadoutPaths.WORLD && (GC_LoadoutPaths.SharedAddon().IsEmpty() || !Workbench.GetAbsolutePath(GC_LoadoutPaths.SharedMount(), unitsRoot)))
 		{
-			m_Status.SetText("Load GC Units Dev to save loadouts.");
+			m_Status.SetText("Load the shared addon selected by -gcLoadoutAddon or choose World.");
 			return;
 		}
 		string path = GC_LoadoutPrefab.Destination(m_Faction.GetText(), m_Group.GetText(), m_Name.GetText());

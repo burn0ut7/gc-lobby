@@ -1,3 +1,63 @@
+//! Relative paths only. Dynamic values and pagination stay under caller control.
+class GC_WebsiteRoutes
+{
+	string m_sQuery = "api/v1/catalog/selection/query";
+	string m_sDetail = "api/v1/catalog/selection/{id}";
+	string m_sLaunch = "api/v1/catalog/selection/launch";
+	string m_sSnapshot = "api/v1/catalog/selection/snapshot";
+	string m_sVoting = "api/v1/catalog/voting";
+	string m_sVoteLaunch = "api/v1/catalog/voting/launch";
+	string m_sVoteStatus = "api/v1/catalog/voting/launch/{id}";
+	string m_sAdmin = "api/v1/players/steam/{id}/game-admin";
+	string m_sBriefing = "api/game/launch/{id}/briefing";
+
+	//------------------------------------------------------------------------------------------------
+	string WithId(string path, string id)
+	{
+		path.Replace("{id}", id);
+		return path;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool ReadPath(JsonLoadContext json, string key, inout string path, bool needsId = false)
+	{
+		string value;
+		if (!json.DoesKeyExist(key))
+			return true;
+		if (!json.ReadValue(key, value))
+			return false;
+		string check = value;
+		int ids = check.Replace("{id}", "x");
+		if (ids > 1 || (ids == 1) != needsId || check.IsEmpty() || check.StartsWith("/") || check.Contains("//"))
+			return false;
+		for (int i; i < check.Length(); i++)
+		{
+			if (!"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_-.~".Contains(check.Substring(i, 1)))
+				return false;
+		}
+		array<string> segments = {};
+		check.Split("/", segments, true);
+		if (segments.Contains(".") || segments.Contains(".."))
+			return false;
+		path = value;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Load(JsonLoadContext json)
+	{
+		if (!json.DoesKeyExist("routes"))
+			return true;
+		if (!json.StartObject("routes"))
+			return false;
+		return ReadPath(json, "query", m_sQuery) && ReadPath(json, "detail", m_sDetail, true)
+			&& ReadPath(json, "launch", m_sLaunch) && ReadPath(json, "snapshot", m_sSnapshot)
+			&& ReadPath(json, "voting", m_sVoting) && ReadPath(json, "voteLaunch", m_sVoteLaunch)
+			&& ReadPath(json, "voteStatus", m_sVoteStatus, true) && ReadPath(json, "admin", m_sAdmin, true)
+			&& ReadPath(json, "briefing", m_sBriefing, true);
+	}
+}
+
 //! Private machine credentials shared by voting and authenticated admin catalogue requests.
 class GC_MissionServerConnection
 {
@@ -34,7 +94,7 @@ class GC_MissionServerConnection
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RestContext Open(out string status)
+	static RestContext Open(out string status, GC_WebsiteRoutes routes)
 	{
 		status = "#GC-Vote_NotConfigured";
 		if (!Replication.IsServer())
@@ -74,13 +134,20 @@ class GC_MissionServerConnection
 			status = "#GC-Vote_InvalidConfig";
 			return null;
 		}
+		int timeout = 15;
+		if ((json.DoesKeyExist("timeoutSeconds") && (!json.ReadValue("timeoutSeconds", timeout) || timeout < 1 || timeout > 120))
+			|| !routes.Load(json))
+		{
+			status = "#GC-Vote_InvalidConfig";
+			return null;
+		}
 		if (!url.EndsWith("/"))
 			url += "/";
 		RestContext context = GetGame().GetRestApi().GetContext(url);
 		if (!context)
 			return null;
 		context.SetHeaders("Authorization,Bearer " + key + ",Content-Type,application/json");
-		context.SetTimeout(15);
+		context.SetTimeout(timeout);
 		return context;
 	}
 

@@ -2,6 +2,7 @@ modded class GC_LobbyManager
 {
 	protected ref map<int, ref GC_LinkedAdminSession> m_GC_LinkedAdmins = new map<int, ref GC_LinkedAdminSession>();
 	protected RestContext m_GC_LinkedAdminContext;
+	protected ref GC_WebsiteRoutes m_GC_AdminRoutes = new GC_WebsiteRoutes();
 	protected bool m_bGC_LinkedAdminConfigured;
 
 	//------------------------------------------------------------------------------------------------
@@ -13,10 +14,10 @@ modded class GC_LobbyManager
 		{
 			m_bGC_LinkedAdminConfigured = true;
 			string status;
-			m_GC_LinkedAdminContext = GC_MissionServerConnection.Open(status);
+			m_GC_LinkedAdminContext = GC_MissionServerConnection.Open(status, m_GC_AdminRoutes);
 		}
 		if (m_GC_LinkedAdminContext)
-			m_GC_LinkedAdmins.Insert(playerId, new GC_LinkedAdminSession(this, m_GC_LinkedAdminContext, playerId));
+			m_GC_LinkedAdmins.Insert(playerId, new GC_LinkedAdminSession(this, m_GC_LinkedAdminContext, playerId, m_GC_AdminRoutes));
 	}
 
 	//------------------------------------------------------------------------------------------------

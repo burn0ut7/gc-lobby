@@ -21,7 +21,8 @@ modded class GC_LobbyManager
 		if (!Replication.IsServer() || GetManager() != this || m_sGC_EventLaunch.IsEmpty())
 			return;
 		string status;
-		RestContext context = GC_MissionServerConnection.Open(status);
+		GC_WebsiteRoutes routes = new GC_WebsiteRoutes();
+		RestContext context = GC_MissionServerConnection.Open(status, routes);
 		if (!context)
 		{
 			PrintFormat("GC | Event briefing | website connection unavailable (%1)", status, level: LogLevel.WARNING);
@@ -31,7 +32,7 @@ modded class GC_LobbyManager
 		m_GC_EventCallback = new RestCallback();
 		m_GC_EventCallback.SetOnSuccess(GC_OnEventBriefing);
 		m_GC_EventCallback.SetOnError(GC_OnEventError);
-		context.GET(m_GC_EventCallback, "api/game/launch/" + m_sGC_EventLaunch + "/briefing");
+		context.GET(m_GC_EventCallback, routes.WithId(routes.m_sBriefing, m_sGC_EventLaunch));
 	}
 
 	protected void GC_OnEventError(RestCallback callback)

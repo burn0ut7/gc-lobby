@@ -1,12 +1,49 @@
 #ifdef WORKBENCH
-//! GC Units and current-world authoring locations. Folder categories do not change native affiliation.
+//! Shared addon and current-world authoring locations. Folder categories do not change native affiliation.
 class GC_LoadoutPaths
 {
 	static const string CHARACTERS = "Prefabs/Characters/Factions/";
 	static const string LEGACY = "Prefabs/Loadouts/";
 	static const string ROOT_TEAM = "(Root)";
-	static const string UNITS_MOUNT = "$GlobalConflictsUnitsDev:";
+	static const string DEFAULT_ADDON = "GlobalConflictsUnitsDev";
 	static const string WORLD = "World";
+	protected static string s_sSharedAddon;
+	protected static bool s_bResolved;
+
+	//------------------------------------------------------------------------------------------------
+	static string SharedAddon()
+	{
+		if (s_bResolved)
+			return s_sSharedAddon;
+
+		s_bResolved = true;
+		string requested;
+		if (!System.GetCLIParam("gcLoadoutAddon", requested))
+			s_sSharedAddon = DEFAULT_ADDON;
+		else
+		{
+			// Resolve an actual project ID. Never interpret a user-supplied path as a mount.
+			array<string> guids = {};
+			GameProject.GetLoadedAddons(guids);
+			foreach (string guid : guids)
+			{
+				if (GameProject.GetAddonID(guid) == requested && requested != "ArmaReforger" && requested != "core")
+				{
+					s_sSharedAddon = requested;
+					break;
+				}
+			}
+		}
+		return s_sSharedAddon;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string SharedMount()
+	{
+		if (SharedAddon().IsEmpty())
+			return string.Empty;
+		return "$" + SharedAddon() + ":";
+	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Resolve only a saved world on disk. Packed worlds cannot host authored resources.
@@ -43,8 +80,15 @@ class GC_LoadoutPaths
 		if (!WorldPrefix(relative, mount).IsEmpty())
 			return mount;
 		if (relative.StartsWith(CHARACTERS) || relative.StartsWith(LEGACY))
-			return UNITS_MOUNT;
+			return SharedMount();
 		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool Resolve(string relative, out string absolute, bool mustExist = true)
+	{
+		string mount = MountFor(relative);
+		return !mount.IsEmpty() && Workbench.GetAbsolutePath(mount + relative, absolute, mustExist);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -53,8 +97,11 @@ class GC_LoadoutPaths
 		absolute.Replace("\\", "/");
 		string mount;
 		string world = WorldDirectory(mount);
-		array<string> mounts = {UNITS_MOUNT};
-		if (!world.IsEmpty() && mount != UNITS_MOUNT)
+		string shared = SharedMount();
+		array<string> mounts = {};
+		if (!shared.IsEmpty())
+			mounts.Insert(shared);
+		if (!world.IsEmpty() && mount != shared)
 			mounts.Insert(mount);
 		foreach (string candidate : mounts)
 		{

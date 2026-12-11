@@ -54,7 +54,7 @@ class GC_LoadoutPrefab
 		if (!GC_LoadoutPaths.Allowed(resourceName.GetPath()))
 			return false;
 		string path;
-		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(resourceName.GetPath()) + resourceName.GetPath(), path))
+		if (!GC_LoadoutPaths.Resolve(resourceName.GetPath(), path))
 			return false;
 		ResourceManager manager = Workbench.GetModule(ResourceManager);
 		if (!manager)
@@ -70,7 +70,8 @@ class GC_LoadoutPrefab
 		if (relative.IsEmpty() || !ValidName(name))
 			return string.Empty;
 		string root;
-		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(relative), root))
+		string mount = GC_LoadoutPaths.MountFor(relative);
+		if (mount.IsEmpty() || !Workbench.GetAbsolutePath(mount, root))
 			return string.Empty;
 		root = FilePath.Concat(root, relative);
 		array<string> files = {};
@@ -185,7 +186,7 @@ class GC_LoadoutPrefab
 		if (!ValidName(faction) || !ValidName(pool))
 			return false;
 		string directory;
-		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(parent.GetPath()) + FilePath.StripFileName(parent.GetPath()), directory, false))
+		if (!GC_LoadoutPaths.Resolve(FilePath.StripFileName(parent.GetPath()), directory, false))
 			return false;
 		string path;
 		string name;
@@ -405,7 +406,7 @@ class GC_LoadoutPrefab
 			stem = "Weapon";
 		bool weapon = item.FindComponent(BaseWeaponComponent) != null;
 		string directory;
-		if (!Workbench.GetAbsolutePath(GC_LoadoutPaths.MountFor(m_sResource.GetPath()) + GC_LoadoutPaths.EquipmentDirectory(m_sResource, weapon), directory, false))
+		if (!GC_LoadoutPaths.Resolve(GC_LoadoutPaths.EquipmentDirectory(m_sResource, weapon), directory, false))
 			return string.Empty;
 		ResourceManager manager = Workbench.GetModule(ResourceManager);
 		string path;

@@ -117,6 +117,58 @@ Use **Plugins > GC > Open Wiki** to open the
 [GC mission-making wiki](https://github.com/Global-Conflicts-ArmA/gc-reforger-missions/wiki)
 in your default browser.
 
+## Community settings
+
+To save shared loadouts in your own addon, load its writable project in
+Workbench and add `-gcLoadoutAddon MyCommunityUnits` to the Workbench launch
+arguments. Use the exact project ID from its `addon.gproj`, without a dollar
+sign or colon. Restart Workbench to switch. Without the option, shared
+authoring uses `GlobalConflictsUnitsDev`. An unavailable override blocks
+shared saves. **World** still uses the saved world's own addon.
+
+This setting controls the shared library, new prefabs, associated gear and
+dependency exports. It doesn't move existing files or change GC Tools.
+
+For a compatible website, supply your own HTTPS base URL and private key
+under `website` in the server settings below. Omit `website` to run offline.
+Only include the paths you want to change. For example, these settings
+send linked-admin requests to `https://community.example/lobby/members/{id}/admin`.
+
+```json
+{
+  "website": {
+    "url": "https://community.example/lobby/",
+    "apiKey": "<replace-with-your-private-key-of-at-least-32-characters>",
+    "timeoutSeconds": 15,
+    "routes": {
+      "admin": "members/{id}/admin",
+      "query": "missions/search",
+      "detail": "missions/{id}"
+    }
+  }
+}
+```
+
+| Route key | Method | Default relative path | ID |
+| --- | --- | --- | --- |
+| query | POST | `api/v1/catalog/selection/query` | |
+| detail | GET | `api/v1/catalog/selection/{id}` | Mission |
+| launch | POST | `api/v1/catalog/selection/launch` | |
+| snapshot | GET | `api/v1/catalog/selection/snapshot` | |
+| voting | GET | `api/v1/catalog/voting` | |
+| voteLaunch | POST | `api/v1/catalog/voting/launch` | |
+| voteStatus | GET | `api/v1/catalog/voting/launch/{id}` | Voting round |
+| admin | GET | `api/v1/players/steam/{id}/game-admin` | Steam account |
+| briefing | GET | `api/game/launch/{id}/briefing` | Launch |
+
+Paths are relative to the base URL. Use letters, digits, slash, dot,
+underscore, tilde and hyphen. Keep exactly one `{id}` where shown. Leading
+slashes, empty interior segments, traversal, query strings and full URLs
+are invalid. Lobby adds pagination parameters. The request timeout defaults
+to 15 seconds and accepts 1–120 seconds. These settings cover game-server
+requests only. Bearer authentication, JSON schemas, retry policies and the
+external launch worker's own API remain unchanged.
+
 ## Server settings
 
 Save the GC Lobby settings in the active Reforger profile at
