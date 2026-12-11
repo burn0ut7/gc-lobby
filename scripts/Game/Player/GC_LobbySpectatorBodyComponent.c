@@ -5,6 +5,26 @@ class GC_LobbySpectatorBodyComponentClass : ScriptComponentClass
 
 class GC_LobbySpectatorBodyComponent : ScriptComponent
 {
+	// Owner teleports replicate back later. Keep a second simultaneous jump
+	// from choosing the same point before the first body has moved.
+	protected vector m_vFollowDestination;
+	protected float m_fFollowDestinationExpiry;
+
+	//------------------------------------------------------------------------------------------------
+	void ReserveFollowDestination(vector position)
+	{
+		m_vFollowDestination = position;
+		// A dropped unreliable move must not reserve empty space indefinitely.
+		m_fFollowDestinationExpiry = GetGame().GetWorld().GetWorldTime() + 1500;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsFollowingTo(vector position, float distanceSq)
+	{
+		return vector.DistanceSq(m_vFollowDestination, position) < distanceSq
+			&& GetGame().GetWorld().GetWorldTime() < m_fFollowDestinationExpiry;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	protected void ConfigureSpectatorBody()
 	{

@@ -35,7 +35,10 @@ modded class GC_LobbyPlayerController
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		IEntity body = GetControlledEntity();
 		if (!Replication.IsServer() || !manager || GetLobbyPlayerState() != GC_ELobbyPlayerState.SPECTATOR
-			|| !body || !body.FindComponent(GC_LobbySpectatorBodyComponent) || Replication.FindItemId(body) != bodyId)
+			|| !body || Replication.FindItemId(body) != bodyId)
+			return;
+		GC_LobbySpectatorBodyComponent spectator = GC_LobbySpectatorBodyComponent.Cast(body.FindComponent(GC_LobbySpectatorBodyComponent));
+		if (!spectator)
 			return;
 		SCR_EGameModeState phase = manager.GetLobbyPhase();
 		if (phase != SCR_EGameModeState.GAME && phase != SCR_EGameModeState.BRIEFING)
@@ -46,6 +49,19 @@ modded class GC_LobbyPlayerController
 		if (now < m_fGC_NextBodyFollowRequest)
 			return;
 		m_fGC_NextBodyFollowRequest = now + 100;
+		// Keep the camera exact. Spread only the invisible listeners within
+		// the existing two-metre follow tolerance when cameras coincide.
+		vector centre = position;
+		int attempt;
+		while (!manager.IsSpectatorPositionFree(position, body) || !SCR_Global.IsPositionWithinTerrainBounds(position))
+		{
+			if (++attempt > 144)
+				return;
+			float angle = attempt * 2.399963;
+			float radius = 0.16 * Math.Sqrt(attempt);
+			position = centre + Vector(Math.Sin(angle) * radius, 0, Math.Cos(angle) * radius);
+		}
+		spectator.ReserveFollowDestination(position);
 		// Native character teleport executes on the owner, as in the stock editor.
 		Rpc(GC_RpcDoSpectatorBodyPosition, bodyId, position);
 	}

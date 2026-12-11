@@ -63,12 +63,6 @@ SCR_ChimeraCharacter : "{37578B1666981FCE}Prefabs/Characters/Core/Character_Base
    MaxItemSize 10 10 10
    m_fMaxWeight 1
   }
-  GC_SpectatorReceiveVoNComponent "{D392A10030000023}" {
-   Filename "{D392A10030000021}Sounds/VON/von_spectator_receive.acp"
-  }
-  GC_SpectatorTransmitVoNComponent "{D392A10030000022}" {
-   Filename "{B6D87652D0F9BC15}Sounds/VON/von_spectator.acp"
-  }
   SCR_CharacterDamageManagerComponent "{55872AD7B4E959F2}" {
    EnableDamage 0
   }
@@ -80,6 +74,12 @@ SCR_ChimeraCharacter : "{37578B1666981FCE}Prefabs/Characters/Core/Character_Base
   }
   SCR_VoNComponent "{520EA1D2F659C856}" {
    Enabled 0
+  }
+  GC_SpectatorTransmitVoNComponent "{D392A10030000022}" {
+   Filename "{B6D87652D0F9BC15}Sounds/VON/von_spectator.acp"
+  }
+  GC_SpectatorReceiveVoNComponent "{D392A10030000023}" {
+   Filename "{D392A10030000021}Sounds/VON/von_spectator_receive.acp"
   }
  }
  Flags 0 0x1

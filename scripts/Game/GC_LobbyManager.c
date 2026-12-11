@@ -47,6 +47,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	protected string m_sEndMessage;
 
 	protected const ResourceName SPECTATOR_PREFAB = "{8A578DE95771CC1D}Prefabs/Characters/Core/Character_Spectator.et";
+	protected const float SPECTATOR_CLEARANCE_SQ = 0.2 * 0.2;
 	protected const ResourceName DEFAULT_FORMATION_SOURCE = "{E0A05C76552E7F58}Prefabs/AI/SCR_AIWorld.et";
 	protected const string DEFAULT_FORMATION_NAME = "File";
 	protected const int JIP_REFERENCE_RETRY_MS = 1000;
@@ -832,6 +833,29 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
         super.OnPlayerDisconnected(playerId, cause, timeout);
     }
     
+	//------------------------------------------------------------------------------------------------
+	//! Only inspect registered spectator bodies, including those held for reconnect.
+	bool IsSpectatorPositionFree(vector position, IEntity movingBody = null)
+	{
+		foreach (int id, IEntity body : m_mLobbySpectators)
+		{
+			if (!body || body == movingBody)
+				continue;
+			if (vector.DistanceSq(body.GetOrigin(), position) < SPECTATOR_CLEARANCE_SQ)
+				return false;
+
+			GC_LobbySpectatorBodyComponent spectator = GC_LobbySpectatorBodyComponent.Cast(body.FindComponent(GC_LobbySpectatorBodyComponent));
+			if (spectator && spectator.IsFollowingTo(position, SPECTATOR_CLEARANCE_SQ))
+				return false;
+		}
+		foreach (UUID identity, IEntity reserved : m_mReservedSpectators)
+		{
+			if (reserved && reserved != movingBody && vector.DistanceSq(reserved.GetOrigin(), position) < SPECTATOR_CLEARANCE_SQ)
+				return false;
+		}
+		return true;
+	}
+
     //! Make the player enter spectator mode from the server
     void SetSpectator(int playerId, bool state)
     {
@@ -878,8 +902,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 				m_mLobbySpectators.Remove(playerId);
 			}
 
-            EntitySpawnParams params = new EntitySpawnParams();
-            params.Transform[3] = GetOwner().GetOrigin() + Vector(playerId, 0, 0);
+			EntitySpawnParams params = new EntitySpawnParams();
+			params.TransformMode = ETransformMode.WORLD;
+			vector spawnPosition = GetOwner().GetOrigin() + Vector(playerId, 0, 0);
+			while (!IsSpectatorPositionFree(spawnPosition))
+				spawnPosition[0] = spawnPosition[0] + 1;
+			params.Transform[3] = spawnPosition;
             Resource spectatorPrefab = Resource.Load(SPECTATOR_PREFAB);
 			PrintFormat("GC | Lifecycle | spectator prefab loaded: valid=%1", spectatorPrefab != null);
 			if (!spectatorPrefab)

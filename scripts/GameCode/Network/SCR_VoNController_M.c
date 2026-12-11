@@ -1,14 +1,30 @@
 modded class SCR_VONController
 {
 	//------------------------------------------------------------------------------------------------
+	protected bool GC_IsLobbySpectator()
+	{
+		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetOwner());
+		if (!controller || !GC_LobbyManager.GetManager())
+			return false;
+
+		IEntity body = controller.GetControlledEntity();
+		return body && body.FindComponent(GC_LobbySpectatorBodyComponent);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Shared PTT actions still reach native input listeners with VON disabled. Block
+	//! before entry activation, which radio addons can replace without calling super.
+	override protected void ActivateVON(EVONTransmitType transmitType)
+	{
+		if (!GC_IsLobbySpectator())
+			super.ActivateVON(transmitType);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Cycling a selected radio bypasses the transmit-type overload.
 	override protected bool ActivateVON(notnull SCR_VONEntry entry, EVONTransmitType transmitType = EVONTransmitType.NONE)
 	{
-		PlayerController controller = PlayerController.Cast(GetOwner());
-		IEntity body;
-		if (controller)
-			body = controller.GetControlledEntity();
-		// Spectator capture belongs exclusively to the authorized lobby channels.
-		if (GC_LobbyManager.GetManager() && body && body.FindComponent(GC_LobbySpectatorBodyComponent))
+		if (GC_IsLobbySpectator())
 			return false;
 		return super.ActivateVON(entry, transmitType);
 	}

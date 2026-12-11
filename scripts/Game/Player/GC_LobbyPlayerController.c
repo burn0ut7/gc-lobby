@@ -324,7 +324,11 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	}
 
 	protected void LobbyChatDown() { BeginLobbyVoice(GC_LobbyRadio.CHAT); }
-	protected void LobbyFactionDown() { BeginLobbyVoice(GC_LobbyRadio.FACTION); }
+	protected void LobbyFactionDown()
+	{
+		if (!GetGame().GetMenuManager().FindMenuByPreset(ChimeraMenuPreset.GC_Lobby_PreviewMenu))
+			BeginLobbyVoice(GC_LobbyRadio.FACTION);
+	}
 	protected void LobbyAdminDown() { BeginLobbyVoice(GC_LobbyRadio.ADMIN); }
 	protected void LobbyChatUp() { ReleaseLobbyVoice(GC_LobbyRadio.CHAT); }
 	protected void LobbyFactionUp() { ReleaseLobbyVoice(GC_LobbyRadio.FACTION); }
@@ -394,7 +398,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			if (slot == GC_LobbyRadio.CHAT)
 				allowed = allowed && m_iLobbyChatFrequency != GC_LobbyRadio.INACTIVE_FREQUENCY;
 			else if (slot == GC_LobbyRadio.FACTION)
-				allowed = allowed && m_iLobbyFactionFrequency != GC_LobbyRadio.INACTIVE_FREQUENCY;
+				allowed = allowed && manager.GetLobbyPhase() != SCR_EGameModeState.PREGAME && m_iLobbyFactionFrequency != GC_LobbyRadio.INACTIVE_FREQUENCY;
 			else
 				allowed = false;
 		}
