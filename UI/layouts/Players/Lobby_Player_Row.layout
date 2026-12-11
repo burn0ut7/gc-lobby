@@ -128,18 +128,6 @@ ButtonWidgetClass {
             OutlineColor 0 0 0 1
            }
           }
-          ImageWidgetClass "{649F2F2EA9C83655}" {
-           Name "PriorityFloorLock"
-           "Ignore Cursor" 1
-           "Is Visible" 0
-           Slot LayoutSlot "{971EB32CD79F72B6}" {
-            VerticalAlign 1
-            Padding 4 0 0 0
-           }
-           Texture "{CB9C19A2219A4BFC}UI/Textures/Icons/Lobby_PS_Atlas_x64.imageset"
-           Image "Lock"
-           Size 20 20
-          }
           ImageWidgetClass "{6A33000000000071}" {
            Name "GameMasterIcon"
            "Ignore Cursor" 1
