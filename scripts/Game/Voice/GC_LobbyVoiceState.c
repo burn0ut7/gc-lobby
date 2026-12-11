@@ -2,7 +2,9 @@
 //! membership remain owned by the base game.
 class GC_LobbyVoiceState
 {
-	protected ref array<ref GC_VoiceChannelAssignment> m_aAssignments = {};
+	static const string ADMIN_BROADCAST = "admin";
+	protected ref map<int, string> m_mPriorityRooms = new map<int, string>();
+	protected ref map<int, ref GC_VoiceChannelAssignment> m_mAssignments = new map<int, ref GC_VoiceChannelAssignment>();
 	protected ref array<UUID> m_aPersonalChannelOwners = {};
 	//! Server-only transport allocation; controllers replicate resolved frequencies.
 	protected ref map<string, int> m_mFrequencies = new map<string, int>();
@@ -40,13 +42,7 @@ class GC_LobbyVoiceState
 
 	GC_VoiceChannelAssignment Get(int playerId)
 	{
-		foreach (GC_VoiceChannelAssignment assignment : m_aAssignments)
-		{
-			if (assignment && assignment.GetPlayerId() == playerId)
-				return assignment;
-		}
-
-		return null;
+		return m_mAssignments.Get(playerId);
 	}
 
 	UUID GetPlayerIdentity(int playerId)
@@ -63,7 +59,7 @@ class GC_LobbyVoiceState
 		if (identity.IsEmpty())
 			return -1;
 
-		foreach (GC_VoiceChannelAssignment assignment : m_aAssignments)
+		foreach (int id, GC_VoiceChannelAssignment assignment : m_mAssignments)
 		{
 			if (assignment && assignment.GetPlayerIdentity() == identity)
 				return assignment.GetPlayerId();
@@ -82,7 +78,7 @@ class GC_LobbyVoiceState
 		{
 			changed = new GC_VoiceChannelAssignment();
 			changed.Set(playerId, GC_VoiceChannelType.GLOBAL);
-			m_aAssignments.Insert(changed);
+			m_mAssignments.Set(playerId, changed);
 		}
 		else if (changed.GetPlayerIdentity() == identity)
 		{
@@ -100,22 +96,38 @@ class GC_LobbyVoiceState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Priority speakers and current admins share the floor; explicit mute takes precedence.
-	//! Admin immunity does not designate a speaker or acquire a priority lease.
-	bool CanTransmit(int playerId, bool isAdmin = false)
+	string GetPriorityRoom(int playerId)
 	{
-		GC_VoiceChannelAssignment speaker = Get(playerId);
-		if (!speaker || speaker.IsAdminMuted())
-			return false;
-		if (speaker.IsPrioritySpeaker() || isAdmin)
-			return true;
+		return m_mPriorityRooms.Get(playerId);
+	}
 
-		foreach (GC_VoiceChannelAssignment assignment : m_aAssignments)
+	//------------------------------------------------------------------------------------------------
+	bool HasActivePriority()
+	{
+		return !m_mPriorityRooms.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetPriorityRoom(int playerId, string room)
+	{
+		if (room.IsEmpty())
+			m_mPriorityRooms.Remove(playerId);
+		else
+			m_mPriorityRooms.Set(playerId, room);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only active speakers are scanned. An admin broadcast overrides even faction priority.
+	bool CanTransmit(string room, bool priority)
+	{
+		if (room == ADMIN_BROADCAST)
+			return true;
+		foreach (int playerId, string activeRoom : m_mPriorityRooms)
 		{
-			if (assignment && assignment.IsPrioritySpeaker() && !assignment.IsAdminMuted() && assignment.IsPriorityTransmitting())
+			if (activeRoom == ADMIN_BROADCAST || (!priority && activeRoom == room))
 				return false;
 		}
-		return true;
+		return !room.IsEmpty();
 	}
 
 	bool SetDeafened(int playerId, bool deafened, out GC_VoiceChannelAssignment changed)
@@ -125,7 +137,7 @@ class GC_LobbyVoiceState
 		{
 			changed = new GC_VoiceChannelAssignment();
 			changed.Set(playerId, GC_VoiceChannelType.GLOBAL);
-			m_aAssignments.Insert(changed);
+			m_mAssignments.Set(playerId, changed);
 		}
 
 		if (changed.IsDeafened() == deafened)
@@ -141,7 +153,7 @@ class GC_LobbyVoiceState
 		if (!changed)
 		{
 			changed = new GC_VoiceChannelAssignment();
-			m_aAssignments.Insert(changed);
+			m_mAssignments.Set(playerId, changed);
 		}
 		else if (changed.GetChannelType() == channelType && changed.GetFactionKey() == factionKey && changed.GetGroupRplId() == groupRplId && changed.GetPersonalOwnerIdentity() == personalOwnerIdentity)
 		{
@@ -157,7 +169,7 @@ class GC_LobbyVoiceState
 	array<int> GetPersonalChannelMembers(UUID ownerIdentity)
 	{
 		array<int> members = {};
-		foreach (GC_VoiceChannelAssignment assignment : m_aAssignments)
+		foreach (int id, GC_VoiceChannelAssignment assignment : m_mAssignments)
 		{
 			if (assignment && assignment.GetChannelType() == GC_VoiceChannelType.PERSONAL && assignment.GetPersonalOwnerIdentity() == ownerIdentity)
 				members.Insert(assignment.GetPlayerId());
@@ -168,17 +180,11 @@ class GC_LobbyVoiceState
 
 	bool Remove(int playerId)
 	{
-		for (int i = m_aAssignments.Count() - 1; i >= 0; i--)
-		{
-			GC_VoiceChannelAssignment assignment = m_aAssignments[i];
-			if (!assignment || assignment.GetPlayerId() != playerId)
-				continue;
-
-			m_aAssignments.RemoveOrdered(i);
-			return true;
-		}
-
-		return false;
+		if (!m_mAssignments.Contains(playerId))
+			return false;
+		m_mPriorityRooms.Remove(playerId);
+		m_mAssignments.Remove(playerId);
+		return true;
 	}
 
 	void ApplyAssignment(int playerId, UUID identity, GC_VoiceChannelType channel, string factionKey, RplId groupId, UUID personalOwner, int flags)
@@ -187,7 +193,7 @@ class GC_LobbyVoiceState
 		if (!assignment)
 		{
 			assignment = new GC_VoiceChannelAssignment();
-			m_aAssignments.Insert(assignment);
+			m_mAssignments.Set(playerId, assignment);
 		}
 
 		assignment.Set(playerId, channel, factionKey, groupId, personalOwner);
@@ -204,11 +210,15 @@ class GC_LobbyVoiceState
 			writer.WriteString(serializedIdentity);
 		}
 
-		writer.WriteInt(m_aAssignments.Count());
-		foreach (GC_VoiceChannelAssignment assignment : m_aAssignments)
+		writer.WriteInt(m_mAssignments.Count());
+		foreach (int id, GC_VoiceChannelAssignment assignment : m_mAssignments)
 		{
 			if (!assignment || !assignment.RplSave(writer))
 				return false;
+			string room = GetPriorityRoom(id);
+			writer.WriteBool(!room.IsEmpty());
+			if (!room.IsEmpty())
+				writer.WriteString(room);
 		}
 
 		return true;
@@ -233,14 +243,25 @@ class GC_LobbyVoiceState
 		if (!reader.ReadInt(assignmentCount) || assignmentCount < 0)
 			return false;
 
-		m_aAssignments.Clear();
+		m_mAssignments.Clear();
+		m_mPriorityRooms.Clear();
 		for (int assignmentIndex; assignmentIndex < assignmentCount; assignmentIndex++)
 		{
 			GC_VoiceChannelAssignment assignment = new GC_VoiceChannelAssignment();
 			if (!assignment.RplLoad(reader))
 				return false;
 
-			m_aAssignments.Insert(assignment);
+			bool active;
+			if (!reader.ReadBool(active))
+				return false;
+			if (active)
+			{
+				string room;
+				if (!reader.ReadString(room))
+					return false;
+				SetPriorityRoom(assignment.GetPlayerId(), room);
+			}
+			m_mAssignments.Set(assignment.GetPlayerId(), assignment);
 		}
 
 		return true;
@@ -248,9 +269,10 @@ class GC_LobbyVoiceState
 
 	void Clear()
 	{
+		m_mPriorityRooms.Clear();
 		m_mFrequencies.Clear();
 		m_iNextFrequency = 2;
-		m_aAssignments.Clear();
+		m_mAssignments.Clear();
 		m_aPersonalChannelOwners.Clear();
 	}
 }

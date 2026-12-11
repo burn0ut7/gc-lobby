@@ -123,6 +123,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
     ref ScriptInvoker<Faction> m_OnFactionPresentationChanged = new ScriptInvoker<Faction>();
     ref ScriptInvoker<GC_Slot> m_OnSlotPresentationChanged = new ScriptInvoker<GC_Slot>();
     ref ScriptInvoker<int> m_OnVoiceAssignmentChanged = new ScriptInvoker<int>();
+	ref ScriptInvoker m_OnPriorityVoiceChanged = new ScriptInvoker();
     ref ScriptInvoker<int> m_OnVoiceTopologyChanged = new ScriptInvoker<int>();
     ref ScriptInvoker<int> m_OnPlayerRoleChanged = new ScriptInvoker<int>();
     //! Signals that the complete local briefing view changed. Consumers re-query
@@ -365,6 +366,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (Replication.IsServer() && !SCR_Global.IsEditMode())
 		{
 			StartPhaseClock(GetLobbyPhase());
+			SCR_VoNComponent.GetOnVoNUsed().Insert(ObserveLobbyVoiceTransmission);
 			StartMissionRules();
 			GC_LobbyManager.Cast(this).GC_StartGameMasterAudit();
 		}
@@ -3876,40 +3878,113 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			assignment.SetPrioritySpeaker(enabled);
 		else
 			assignment.SetAdminMuted(enabled);
-		if (!assignment.IsPrioritySpeaker() || assignment.IsAdminMuted())
-		{
-			assignment.SetPriorityTransmitting(false);
-			m_mPriorityVoiceExpiry.Remove(targetId);
-		}
+		if (assignment.IsAdminMuted() || (!enabled && priorityControl && !HasAutomaticPriority(targetId, m_VoiceState.GetPriorityRoom(targetId))))
+			ReleaseLobbyVoiceTransmission(targetId);
 		PublishVoiceAssignment(assignment);
 		GC_AdminActionLogger.Log(requesterId, action, target, "applied", targetId, expectedIdentity);
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool CanTransmitLobbyVoice(int playerId)
+	bool IsVoiceCommander(int playerId, string room = "")
 	{
-		return !m_bShutdown && m_VoiceState.CanTransmit(playerId, SCR_Global.IsAdmin(playerId));
+		Faction faction = GetPlayerFaction(playerId);
+		if (!faction || (!room.IsEmpty() && room != "faction:" + faction.GetFactionKey()))
+			return false;
+		return GetFactionCommanderPlayerId(faction.GetFactionKey()) == playerId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string GetVoiceRoom(GC_VoiceChannelAssignment assignment, int slot)
+	{
+		if (slot == GC_LobbyRadio.CHAT)
+			return assignment.GetRoomKey();
+		if (slot == GC_LobbyRadio.ADMIN && SCR_Global.IsAdmin(assignment.GetPlayerId()))
+			return GC_LobbyVoiceState.ADMIN_BROADCAST;
+		if (slot == GC_LobbyRadio.FACTION)
+		{
+			Faction faction = GetPlayerFaction(assignment.GetPlayerId());
+			if (faction)
+				return "faction:" + faction.GetFactionKey();
+		}
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool HasAutomaticPriority(int playerId, string room)
+	{
+		if (room == GC_LobbyVoiceState.ADMIN_BROADCAST)
+			return SCR_Global.IsAdmin(playerId);
+		return room.StartsWith("faction:") && IsVoiceCommander(playerId, room);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool CanTransmitLobbyVoice(int playerId, int slot = GC_LobbyRadio.CHAT)
+	{
+		GC_VoiceChannelAssignment assignment = m_VoiceState.Get(playerId);
+		if (m_bShutdown || !assignment || assignment.IsAdminMuted())
+			return false;
+		if (!m_VoiceState.HasActivePriority() && slot != GC_LobbyRadio.ADMIN)
+			return true;
+		string room = GetVoiceRoom(assignment, slot);
+		return m_VoiceState.CanTransmit(room, assignment.IsPrioritySpeaker() || HasAutomaticPriority(playerId, room));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsPriorityTransmitting(int playerId)
+	{
+		return !m_VoiceState.GetPriorityRoom(playerId).IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string GetAuthorizedPriorityRoom(int playerId)
+	{
+		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
+		if (!controller || !controller.HasAuthorizedLobbyCapture())
+			return string.Empty;
+		GC_VoiceChannelAssignment assignment = m_VoiceState.Get(playerId);
+		if (!assignment || assignment.IsAdminMuted())
+			return string.Empty;
+		string room = GetVoiceRoom(assignment, controller.GetServerLobbyVoiceSlot());
+		if (assignment.IsPrioritySpeaker() || HasAutomaticPriority(playerId, room))
+			return room;
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Replicate only the active speaker's route. Renewals and listener decisions stay local.
+	protected void PublishPriorityRoom(int playerId, string room)
+	{
+		if (m_VoiceState.GetPriorityRoom(playerId) == room)
+			return;
+		m_VoiceState.SetPriorityRoom(playerId, room);
+		Rpc(RpcDo_PriorityRoom, playerId, room);
+		m_OnPriorityVoiceChanged.Invoke();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
+	protected void RpcDo_PriorityRoom(int playerId, string room)
+	{
+		if (Replication.IsServer() || GetManager() != this || m_bShutdown)
+			return;
+		m_VoiceState.SetPriorityRoom(playerId, room);
+		m_OnPriorityVoiceChanged.Invoke();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Only the server's native VoN-used event acquires/renews a priority lease.
 	void ObserveLobbyVoiceTransmission(int playerId)
 	{
-		if (m_bShutdown || !Replication.IsServer())
+		if (m_bShutdown || !Replication.IsServer() || GetManager() != this)
 			return;
-		GC_VoiceChannelAssignment assignment = m_VoiceState.Get(playerId);
-		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
-		if (!assignment || !assignment.IsPrioritySpeaker() || assignment.IsAdminMuted() || !controller || !controller.HasAuthorizedLobbyCapture())
+		string room = GetAuthorizedPriorityRoom(playerId);
+		if (room.IsEmpty())
 			return;
 
 		bool startExpiry = m_mPriorityVoiceExpiry.IsEmpty();
 		m_mPriorityVoiceExpiry.Set(playerId, GetGame().GetWorld().GetWorldTime() + 750);
-		if (!assignment.IsPriorityTransmitting())
-		{
-			assignment.SetPriorityTransmitting(true);
-			PublishVoiceAssignment(assignment);
-		}
+		PublishPriorityRoom(playerId, room);
 		if (startExpiry)
 		{
 			GetGame().GetCallqueue().Remove(ExpirePriorityVoice);
@@ -3923,12 +3998,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (!Replication.IsServer())
 			return;
 		m_mPriorityVoiceExpiry.Remove(playerId);
-		GC_VoiceChannelAssignment assignment = m_VoiceState.Get(playerId);
-		if (assignment && assignment.IsPriorityTransmitting())
-		{
-			assignment.SetPriorityTransmitting(false);
-			PublishVoiceAssignment(assignment);
-		}
+		PublishPriorityRoom(playerId, string.Empty);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3940,8 +4010,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		for (int i = m_mPriorityVoiceExpiry.Count() - 1; i >= 0; i--)
 		{
 			int playerId = m_mPriorityVoiceExpiry.GetKey(i);
-			GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
-			if (m_mPriorityVoiceExpiry.GetElement(i) <= now || !controller || !controller.HasAuthorizedLobbyCapture())
+			if (m_mPriorityVoiceExpiry.GetElement(i) <= now || GetAuthorizedPriorityRoom(playerId) != m_VoiceState.GetPriorityRoom(playerId))
 				ReleaseLobbyVoiceTransmission(playerId);
 		}
 		if (!m_mPriorityVoiceExpiry.IsEmpty())
@@ -4004,21 +4073,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (faction)
 			factionFrequency = m_VoiceState.GetFrequency("faction:" + faction.GetFactionKey());
 		GC_VoiceChannelAssignment assignment = GetPlayerVoiceAssignment(playerId);
-		if (assignment)
-		{
-			switch (assignment.GetChannelType())
-			{
-				case GC_VoiceChannelType.FACTION:
-					chatFrequency = m_VoiceState.GetFrequency("faction:" + assignment.GetFactionKey());
-					break;
-				case GC_VoiceChannelType.GROUP:
-					chatFrequency = m_VoiceState.GetFrequency(string.Format("group:%1", assignment.GetGroupRplId()));
-					break;
-				case GC_VoiceChannelType.PERSONAL:
-					chatFrequency = m_VoiceState.GetFrequency("personal:" + assignment.GetPersonalOwnerIdentity());
-					break;
-			}
-		}
+		if (assignment && assignment.GetChannelType() != GC_VoiceChannelType.GLOBAL)
+			chatFrequency = m_VoiceState.GetFrequency(assignment.GetRoomKey());
 		controller.SetLobbyRadioChannels(chatFrequency, factionFrequency, IsPlayerVoiceDeafened(playerId));
 	}
 	UUID GetPlayerVoiceIdentity(int playerId) { return m_VoiceState.GetPlayerIdentity(playerId); }
@@ -5145,6 +5201,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		m_bShutdown = true;
+		if (Replication.IsServer())
+			SCR_VoNComponent.GetOnVoNUsed().Remove(ObserveLobbyVoiceTransmission);
 		GC_LobbyManager.Cast(this).GC_StopGameMasterAudits();
 		GC_LobbyManager.Cast(this).GC_StopLinkedAdmins();
 		GetGame().GetCallqueue().Remove(FinishReadyCountdown);

@@ -432,7 +432,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		m_LobbyCapture = voice;
 		voice.SetTransmitRadio(radio.GetTransceiver(slot));
 		voice.SetCommMethod(ECommMethod.SQUAD_RADIO);
-		voice.GC_SetLobbyCapture(true, GetPlayerId());
+		voice.GC_SetLobbyCapture(true, GetPlayerId(), slot);
 		GetGame().GetCallqueue().CallLater(CheckLobbyVoiceHold, 50, true);
 	}
 
@@ -446,7 +446,13 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (!GC_LobbyGameMode.GetGameMode() || !m_LobbyInputManager || m_LobbyInputManager.GetActionValue(action) <= 0 || (m_iLobbyVoiceSlot == GC_LobbyRadio.ADMIN && !SCR_Global.IsAdmin(GetPlayerId())))
 			StopLobbyVoice();
 		else if (m_LobbyCapture)
-			m_LobbyCapture.GC_SetLobbyCapture(true, GetPlayerId());
+			m_LobbyCapture.GC_SetLobbyCapture(true, GetPlayerId(), m_iLobbyVoiceSlot);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int GetServerLobbyVoiceSlot()
+	{
+		return m_iServerLobbyVoiceSlot;
 	}
 
 	//------------------------------------------------------------------------------------------------

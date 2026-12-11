@@ -21,6 +21,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		{
 			m_SelectionManager.m_OnAdminSelectionChanged.Remove(Refresh);
 			m_SelectionManager.m_OnVoiceAssignmentChanged.Remove(OnVoiceAssignmentChanged);
+			m_SelectionManager.m_OnPriorityVoiceChanged.Remove(UpdateVoiceVisuals);
 			m_SelectionManager.m_OnSlotPresentationChanged.Remove(OnTeamSlotChanged);
 		}
 		m_SelectionManager = null;
@@ -80,6 +81,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 			{
 				m_SelectionManager.m_OnAdminSelectionChanged.Remove(Refresh);
 				m_SelectionManager.m_OnVoiceAssignmentChanged.Remove(OnVoiceAssignmentChanged);
+				m_SelectionManager.m_OnPriorityVoiceChanged.Remove(UpdateVoiceVisuals);
 				m_SelectionManager.m_OnSlotPresentationChanged.Remove(OnTeamSlotChanged);
 			}
 			m_SelectionManager = manager;
@@ -87,6 +89,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 			{
 				manager.m_OnAdminSelectionChanged.Insert(Refresh);
 				manager.m_OnVoiceAssignmentChanged.Insert(OnVoiceAssignmentChanged);
+				manager.m_OnPriorityVoiceChanged.Insert(UpdateVoiceVisuals);
 				manager.m_OnSlotPresentationChanged.Insert(OnTeamSlotChanged);
 			}
 		}
@@ -158,6 +161,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 
         UpdateSelectionVisuals();
         UpdateRoleVisuals();
+		UpdatePriorityIcon();
         UpdateVoiceVisuals();
     }
 
@@ -171,14 +175,26 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 
 
 	//------------------------------------------------------------------------------------------------
-	//! A different row's priority transmission can change this player's eligibility.
 	protected void OnVoiceAssignmentChanged(int playerId)
 	{
+		if (playerId != m_iPlayerId)
+			return;
+		UpdatePriorityIcon();
 		UpdateVoiceVisuals();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The replicated designation stays visible alongside the current voice state.
+	//! Speaker activity never changes the designation or requires a new commander lookup.
+	protected void UpdatePriorityIcon()
+	{
+		Widget icon = m_wRoot.FindAnyWidget("VoicePriorityIcon");
+		if (!icon || !m_SelectionManager)
+			return;
+		GC_VoiceChannelAssignment assignment = m_SelectionManager.GetPlayerVoiceAssignment(m_iPlayerId);
+		icon.SetVisible(assignment && (assignment.IsPrioritySpeaker() || m_SelectionManager.IsVoiceCommander(m_iPlayerId)));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void UpdateVoiceVisuals()
 	{
 		GC_LobbyManager lobbyManager = GC_LobbyManager.GetManager();
@@ -188,11 +204,10 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		Widget idleIcon = m_wRoot.FindAnyWidget("VoiceIcon");
 		Widget speakingIcon = m_wRoot.FindAnyWidget("VoiceSpeakingIcon");
 		Widget disabledIcon = m_wRoot.FindAnyWidget("VoiceDisabledIcon");
-		Widget priorityIcon = m_wRoot.FindAnyWidget("VoicePriorityIcon");
 		Widget broadcastIcon = m_wRoot.FindAnyWidget("VoiceAdminBroadcastIcon");
 		Widget adminMuteIcon = m_wRoot.FindAnyWidget("VoiceAdminMutedIcon");
 		Widget floorLock = m_wRoot.FindAnyWidget("PriorityFloorLock");
-		if (!idleIcon || !speakingIcon || !disabledIcon || !priorityIcon || !adminMuteIcon || !floorLock || !broadcastIcon)
+		if (!idleIcon || !speakingIcon || !disabledIcon || !adminMuteIcon || !floorLock || !broadcastIcon)
 			return;
 
 		bool adminMuted = assignment && assignment.IsAdminMuted();
@@ -208,7 +223,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 			visibleIcon = broadcastIcon;
 		else if (adminMuted)
 			visibleIcon = adminMuteIcon;
-		else if (!priorityBlocked && (m_bSpeaking || (assignment && assignment.IsPriorityTransmitting())))
+		else if (!priorityBlocked && (m_bSpeaking || (assignment && lobbyManager.IsPriorityTransmitting(m_iPlayerId))))
 			visibleIcon = speakingIcon;
 		else if (lobbyManager && lobbyManager.IsPlayerVoiceDeafened(m_iPlayerId))
 			visibleIcon = disabledIcon;
@@ -219,7 +234,6 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 		idleIcon.SetVisible(visibleIcon == idleIcon);
 		speakingIcon.SetVisible(visibleIcon == speakingIcon);
 		disabledIcon.SetVisible(visibleIcon == disabledIcon);
-		priorityIcon.SetVisible(assignment && assignment.IsPrioritySpeaker());
 	}
 
 

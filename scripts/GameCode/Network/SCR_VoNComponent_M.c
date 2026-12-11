@@ -4,7 +4,7 @@ modded class SCR_VoNComponent : VoNComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Explicit Lobby VON boundary; never changes normal game capture or social mute.
-	bool GC_SetLobbyCapture(bool requested, int playerId)
+	bool GC_SetLobbyCapture(bool requested, int playerId, int slot)
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		if (!manager)
@@ -22,7 +22,7 @@ modded class SCR_VoNComponent : VoNComponent
 		if (capture != this)
 			return false;
 		if (body.FindComponent(GC_LobbySpectatorBodyComponent))
-			allowed = requested && manager.CanTransmitLobbyVoice(playerId);
+			allowed = requested && manager.CanTransmitLobbyVoice(playerId, slot);
 		if (allowed == m_bGC_LobbyCaptureActive)
 			return m_bGC_LobbyCaptureActive;
 		if (allowed)
@@ -39,14 +39,5 @@ modded class SCR_VoNComponent : VoNComponent
 		if (m_bGC_LobbyCaptureActive)
 			SetCapture(false);
 		m_bGC_LobbyCaptureActive = false;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	override protected event void OnVoNUsed(int senderId)
-	{
-		super.OnVoNUsed(senderId);
-		GC_LobbyManager manager = GC_LobbyManager.GetManager();
-		if (manager)
-			manager.ObserveLobbyVoiceTransmission(senderId);
 	}
 }

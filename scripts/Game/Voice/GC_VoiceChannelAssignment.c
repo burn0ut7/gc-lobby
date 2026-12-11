@@ -16,8 +16,7 @@ enum GC_EVoiceAssignmentFlags
 {
 	DEAFENED = 1,
 	MUTED = 2,
-	PRIORITY = 4,
-	TRANSMITTING = 8
+	PRIORITY = 4
 }
 
 //! One server-authoritative active voice channel for one connected player.
@@ -35,7 +34,6 @@ class GC_VoiceChannelAssignment
 	protected bool m_bDeafened;
 	protected bool m_bAdminMuted;
 	protected bool m_bPrioritySpeaker;
-	protected bool m_bPriorityTransmitting;
 
 
 	//------------------------------------------------------------------------------------------------
@@ -75,15 +73,18 @@ class GC_VoiceChannelAssignment
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool IsPriorityTransmitting()
+	string GetRoomKey()
 	{
-		return m_bPriorityTransmitting;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	void SetPriorityTransmitting(bool value)
-	{
-		m_bPriorityTransmitting = value;
+		switch (m_eChannelType)
+		{
+			case GC_VoiceChannelType.FACTION:
+				return "faction:" + m_sFactionKey;
+			case GC_VoiceChannelType.GROUP:
+				return string.Format("group:%1", m_GroupRplId);
+			case GC_VoiceChannelType.PERSONAL:
+				return "personal:" + m_PersonalOwnerIdentity;
+		}
+		return "global";
 	}
 
 	int GetPlayerId()
@@ -149,8 +150,6 @@ class GC_VoiceChannelAssignment
 			flags |= GC_EVoiceAssignmentFlags.MUTED;
 		if (m_bPrioritySpeaker)
 			flags |= GC_EVoiceAssignmentFlags.PRIORITY;
-		if (m_bPriorityTransmitting)
-			flags |= GC_EVoiceAssignmentFlags.TRANSMITTING;
 		return flags;
 	}
 
@@ -159,7 +158,6 @@ class GC_VoiceChannelAssignment
 		m_bDeafened = (flags & GC_EVoiceAssignmentFlags.DEAFENED) != 0;
 		m_bAdminMuted = (flags & GC_EVoiceAssignmentFlags.MUTED) != 0;
 		m_bPrioritySpeaker = (flags & GC_EVoiceAssignmentFlags.PRIORITY) != 0;
-		m_bPriorityTransmitting = (flags & GC_EVoiceAssignmentFlags.TRANSMITTING) != 0;
 	}
 
 	bool RplSave(ScriptBitWriter writer)
@@ -175,7 +173,6 @@ class GC_VoiceChannelAssignment
 		writer.WriteBool(m_bDeafened);
 		writer.WriteBool(m_bAdminMuted);
 		writer.WriteBool(m_bPrioritySpeaker);
-		writer.WriteBool(m_bPriorityTransmitting);
 
 		return true;
 	}
@@ -203,8 +200,6 @@ class GC_VoiceChannelAssignment
 		if (!reader.ReadBool(m_bAdminMuted))
 			return false;
 		if (!reader.ReadBool(m_bPrioritySpeaker))
-			return false;
-		if (!reader.ReadBool(m_bPriorityTransmitting))
 			return false;
 
 
