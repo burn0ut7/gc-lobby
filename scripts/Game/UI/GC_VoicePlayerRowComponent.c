@@ -241,7 +241,10 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
 	protected void OnTeamSlotChanged(GC_Slot changed)
 	{
 		if (changed && changed == m_Slot)
+		{
 			UpdateSelectionVisuals();
+			UpdateRoleVisuals();
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -315,14 +318,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
         if (!roleIcon)
             return;
 
-        SCR_UIInfo roleInfo = GetRoleInfo();
-        if (!roleInfo || !roleInfo.SetIconTo(roleIcon))
-        {
-            roleIcon.SetOpacity(0);
-            return;
-        }
-
-        roleIcon.SetOpacity(1);
+        GC_SlotButtonComponent.ApplyRoleIcon(roleIcon, m_Slot, GetRoleInfo());
     }
 
     //! Role presentation is derived from the authored slot prefab, never from
@@ -337,20 +333,7 @@ class GC_VoicePlayerRowComponent : SCR_ScriptedWidgetComponent
             return m_RoleInfo;
 
         m_RoleInfoPrefab = prefab;
-        m_RoleInfo = null;
-
-        Resource prefabResource = Resource.Load(prefab);
-        if (!prefabResource || !prefabResource.IsValid())
-            return null;
-
-        IEntityComponentSource editableCharacterSource = SCR_EditableEntityComponentClass.GetEditableEntitySource(prefabResource);
-        if (!editableCharacterSource)
-            return null;
-
-        BaseContainer uiInfoContainer = editableCharacterSource.GetObject("m_UIInfo");
-        if (uiInfoContainer)
-            m_RoleInfo = SCR_UIInfo.Cast(BaseContainerTools.CreateInstanceFromContainer(uiInfoContainer));
-
+        m_RoleInfo = GC_Slot.GetPrefabRoleInfo(prefab);
         return m_RoleInfo;
     }
 }

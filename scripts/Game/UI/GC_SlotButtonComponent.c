@@ -301,12 +301,19 @@ class GC_SlotButtonComponent : SCR_ButtonBaseComponent
 		if (!roleIcon)
 			return;
 
+		ApplyRoleIcon(roleIcon, m_Slot, roleInfo);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Slot and voice rows share the authored commander's star and faction tint.
+	static void ApplyRoleIcon(ImageWidget roleIcon, GC_Slot slot, SCR_UIInfo roleInfo)
+	{
 		roleIcon.SetColor(Color.White);
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		SCR_AIGroup group;
-		if (m_Slot)
-			group = m_Slot.GetGroup();
-		if (manager && group && group.GetFaction() && manager.GetFactionCommanderSlot(group.GetFaction().GetFactionKey()) == m_Slot)
+		if (slot)
+			group = slot.GetGroup();
+		if (manager && group && group.GetFaction() && manager.GetFactionCommanderSlot(group.GetFaction().GetFactionKey()) == slot)
 		{
 			roleIcon.LoadImageFromSet(0, "{EE0B4CDEA86FC24A}UI/Textures/DeployMenu/LoadoutIcons/LoadoutIcons.imageset", "EditableEntity_Character_SquadLeaderALT");
 			roleIcon.SetColor(group.GetFaction().GetFactionColor());
