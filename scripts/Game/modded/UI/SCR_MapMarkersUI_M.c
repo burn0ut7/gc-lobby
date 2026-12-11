@@ -36,7 +36,8 @@ modded class SCR_MapMarkersUI
 	//------------------------------------------------------------------------------------------------
 	override protected void OnInputQuickMarkerMenu(float value, EActionTrigger reason)
 	{
-		if (GC_IsMarkerPlacementBlocked())
+		GC_BriefingMapCursorModule cursor = GC_BriefingMapCursorModule.Cast(m_CursorModule);
+		if (GC_IsMarkerPlacementBlocked() || (cursor && cursor.BlocksMarkerInput()))
 			return;
 
 		if (GC_LobbyPhase.UsesBriefingLeaderMarkers())

@@ -2,6 +2,7 @@
 class GC_BriefingMapCursorModule : SCR_MapCursorModule
 {
 	protected bool m_bMenuFocused;
+	protected Widget m_wMapFrame;
 
 	void SetMenuFocused(bool focused)
 	{
@@ -25,9 +26,34 @@ class GC_BriefingMapCursorModule : SCR_MapCursorModule
 	override void OnMapOpen(MapConfiguration config)
 	{
 		super.OnMapOpen(config);
+		m_wMapFrame = config.RootWidgetRef.FindAnyWidget("MapFrame");
 		m_bMenuFocused = true;
 		MenuBase top = GetGame().GetMenuManager().GetTopMenu();
 		SetMenuFocused(top && top.GetRootWidget() == config.RootWidgetRef);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Map actions bypass widget click consumption. Only the exposed map owns pointer input.
+	bool BlocksMarkerInput()
+	{
+		if (!GC_LobbyGameMode.GetGameMode())
+			return false;
+
+		MenuBase top = GetGame().GetMenuManager().GetTopMenu();
+		if (!m_bMenuFocused || !top || !m_wMapFrame || top.GetRootWidget() != m_wMapFrame.GetParent())
+			return true;
+		if (!GetGame().GetInputManager().IsUsingMouseAndKeyboard())
+			return false;
+
+		Widget hit = WidgetManager.GetWidgetUnderCursor();
+		while (hit)
+		{
+			if (hit == m_wMapFrame)
+				return false;
+			hit = hit.GetParent();
+		}
+
+		return true;
 	}
 
 	override protected void OnInputZoomWheelUp(float value, EActionTrigger reason)
