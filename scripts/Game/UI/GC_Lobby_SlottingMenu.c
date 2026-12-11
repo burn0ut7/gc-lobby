@@ -27,6 +27,8 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 	protected GC_Slot m_PendingHoveredSlot;
 	protected bool m_bWasManipulatingPreview;
 	protected ref GC_LobbyMenuChat m_MenuChat;
+	protected GC_LobbyPlayerController m_VoiceController;
+	protected RichTextWidget m_wVoiceBindings;
 
     override void OnMenuOpen()
     {
@@ -41,6 +43,12 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 
 
         m_wRoot = GetRootWidget();
+		Widget hints = m_wRoot.FindAnyWidget("VoiceHints");
+		if (hints)
+			m_wVoiceBindings = RichTextWidget.Cast(hints.FindAnyWidget("Bindings"));
+		m_VoiceController = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
+		if (m_VoiceController)
+			m_VoiceController.m_OnLobbyRadioChanged.Insert(RefreshVoiceHints);
 		m_SlotViewToggle = SCR_ButtonTextComponent.GetButtonText("ToggleAllSlotsButton", m_wRoot);
 		m_wSlotViewToggleImage = ImageWidget.Cast(m_wRoot.FindAnyWidget("SlotViewToggleImage"));
 		if (m_SlotViewToggle)
@@ -50,6 +58,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 
         InitializeFactionList();
         InitializeGroupWidget();
+		RefreshVoiceHints();
         SelectLocalPlayerFaction();
         InitializePlayerPreview();
 
@@ -70,6 +79,24 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 		// LOBBY is a local view, not a game-mode phase.
         m_Header.SetActiveState(1);
     }
+
+	//------------------------------------------------------------------------------------------------
+	protected void RefreshVoiceHints()
+	{
+		if (!m_wVoiceBindings)
+			return;
+		if (m_VoiceController && m_VoiceController.CanUseLobbyFactionVoice())
+			m_wVoiceBindings.SetText("#GC-Voice_MenuBindings");
+		else
+			m_wVoiceBindings.SetText("#GC-Voice_PreviewBindings");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnVoiceAssignmentChanged(int playerId)
+	{
+		if (m_VoiceController && playerId == m_VoiceController.GetPlayerId())
+			RefreshVoiceHints();
+	}
 
     override void OnMenuUpdate(float tDelta)
     {
@@ -162,12 +189,19 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
         if (m_FactionList)
             m_FactionList.m_OnFactionSelected.Remove(OnFactionSelected);
 
+		if (m_VoiceController)
+			m_VoiceController.m_OnLobbyRadioChanged.Remove(RefreshVoiceHints);
+		m_VoiceController = null;
+		m_wVoiceBindings = null;
+
 		if (m_LobbyManager)
 		{
 			m_LobbyManager.m_OnRegistryReset.Remove(OnRegistryReset);
 			m_LobbyManager.m_OnFactionTopologyChanged.Remove(OnLobbyFactionUpdated);
 			m_LobbyManager.m_OnFactionPresentationChanged.Remove(OnLobbyFactionUpdated);
 			m_LobbyManager.m_OnPlayerAffiliationChanged.Remove(OnPlayerAffiliationChanged);
+			m_LobbyManager.m_OnVoiceAssignmentChanged.Remove(OnVoiceAssignmentChanged);
+			m_LobbyManager.m_OnPriorityVoiceChanged.Remove(RefreshVoiceHints);
 			m_LobbyManager.m_OnLobbyPhaseChanged.Remove(OnLobbyPhaseChanged);
 			m_LobbyManager.m_OnFactionRulesChanged.Remove(OnFactionRulesChanged);
 			m_LobbyManager.m_OnPlayerConnected.Remove(OnBalancePopulationChanged);
@@ -308,6 +342,8 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 		m_LobbyManager.m_OnRegistryReset.Insert(OnRegistryReset);
 		m_LobbyManager.m_OnFactionPresentationChanged.Insert(OnLobbyFactionUpdated);
 		m_LobbyManager.m_OnPlayerAffiliationChanged.Insert(OnPlayerAffiliationChanged);
+		m_LobbyManager.m_OnVoiceAssignmentChanged.Insert(OnVoiceAssignmentChanged);
+		m_LobbyManager.m_OnPriorityVoiceChanged.Insert(RefreshVoiceHints);
 		m_LobbyManager.m_OnLobbyPhaseChanged.Insert(OnLobbyPhaseChanged);
 		m_LobbyManager.m_OnFactionRulesChanged.Insert(OnFactionRulesChanged);
 		m_LobbyManager.m_OnPlayerConnected.Insert(OnBalancePopulationChanged);
@@ -321,6 +357,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 	//! resolved all replicated group references.
 	protected void OnRegistryReset(int revision)
 	{
+		RefreshVoiceHints();
 		m_InspectedSlot = null;
 		m_PendingHoveredSlot = null;
 		RefreshBalanceInteraction();
@@ -339,6 +376,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 		if (!playerController || playerController.GetPlayerId() != playerId)
 			return;
 
+		RefreshVoiceHints();
 		RefreshBalanceInteraction();
 		if (m_Header)
 			m_Header.SetActiveState(1);
@@ -346,6 +384,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 
 	protected void OnLobbyPhaseChanged(SCR_EGameModeState phase)
 	{
+		RefreshVoiceHints();
 		RefreshBalanceInteraction();
 	}
 

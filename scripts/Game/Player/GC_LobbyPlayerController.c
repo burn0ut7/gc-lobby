@@ -92,6 +92,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	protected SCR_VoNComponent m_LobbyObservedVoice;
 	protected SCR_VoNComponent m_LobbyObservedCapture;
 	ref ScriptInvoker<int, bool, bool> m_OnVoiceActivity = new ScriptInvoker<int, bool, bool>();
+	ref ScriptInvoker m_OnLobbyRadioChanged = new ScriptInvoker();
 	ref ScriptInvoker<bool, int> m_OnScenarioParameterResult = new ScriptInvoker<bool, int>();
 	protected int m_iScenarioParameterRequest;
 	protected SCR_VoNComponent m_LobbyCapture;
@@ -253,6 +254,19 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool CanUseLobbyFactionVoice()
+	{
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		IEntity body = GetControlledEntity();
+		if (!manager || !body || !IsLobbyVoiceSlotAvailable(GC_LobbyRadio.FACTION, body.FindComponent(GC_LobbySpectatorBodyComponent) != null))
+			return false;
+		if (!manager.GetPlayerFaction(GetPlayerId()) || !manager.CanTransmitLobbyVoice(GetPlayerId(), GC_LobbyRadio.FACTION))
+			return false;
+		BaseRadioComponent radio = GC_LobbyRadio.FindRadio(body);
+		return radio && radio.IsPowered() && radio.TransceiversCount() > GC_LobbyRadio.FACTION;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void ApplyLobbyRadio()
 	{
 		if (!GC_LobbyGameMode.GetGameMode())
@@ -279,7 +293,10 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (held && (!radio || radio.TransceiversCount() < 3 || !IsLobbyVoiceSlotAvailable(m_iLobbyVoiceSlot, spectator)))
 			StopLobbyVoice();
 		if (!radio || radio.TransceiversCount() < 3)
+		{
+			m_OnLobbyRadioChanged.Invoke();
 			return;
+		}
 		radio.SetPower(true);
 		radio.GetTransceiver(GC_LobbyRadio.ADMIN).SetFrequency(0);
 		radio.GetTransceiver(GC_LobbyRadio.ADMIN).SetMuteState(false);
@@ -293,6 +310,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			m_LobbyCapture.SetTransmitRadio(radio.GetTransceiver(m_iLobbyVoiceSlot));
 			m_LobbyCapture.GC_SetLobbyCapture(true, GetPlayerId(), m_iLobbyVoiceSlot);
 		}
+		m_OnLobbyRadioChanged.Invoke();
 	}
 
 	//! Native capture/receive callbacks describe locally observed speech only.
