@@ -150,9 +150,28 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 		if (!workspace)
 			return false;
 
+		// A submenu inherits the displayed frame position, including any edge
+		// adjustment. A fresh right-click elsewhere starts at the cursor.
+		float anchorX;
+		float anchorY;
 		Widget screenRoot = sourceWidget;
-		while (screenRoot.GetParent())
+		while (screenRoot.GetParent() && screenRoot != s_wActiveMenu)
 			screenRoot = screenRoot.GetParent();
+
+		if (screenRoot == s_wActiveMenu)
+		{
+			anchorX = FrameSlot.GetPosX(s_wActiveMenu);
+			anchorY = FrameSlot.GetPosY(s_wActiveMenu);
+			screenRoot = s_wActiveMenu.GetParent();
+		}
+		else
+		{
+			int mouseX;
+			int mouseY;
+			WidgetManager.GetMousePos(mouseX, mouseY);
+			anchorX = workspace.DPIUnscale(mouseX);
+			anchorY = workspace.DPIUnscale(mouseY);
+		}
 
 		Close();
 		s_wActiveMenu = workspace.CreateWidgets(MENU_LAYOUT, screenRoot);
@@ -166,10 +185,7 @@ class GC_ContextMenuComponent : SCR_ScriptedWidgetComponent
 			return false;
 		}
 
-		int mouseX;
-		int mouseY;
-		WidgetManager.GetMousePos(mouseX, mouseY);
-		FrameSlot.SetPos(s_wActiveMenu, workspace.DPIUnscale(mouseX), workspace.DPIUnscale(mouseY));
+		FrameSlot.SetPos(s_wActiveMenu, anchorX, anchorY);
 		component.MoveInsideScreen();
 		return true;
 	}
