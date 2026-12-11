@@ -3875,7 +3875,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		}
 
 		if (priorityControl)
-			assignment.SetPrioritySpeaker(enabled);
+			assignment.SetPrioritySpeaker(enabled, IsVoiceCommander(targetId));
 		else
 			assignment.SetAdminMuted(enabled);
 		if (assignment.IsAdminMuted() || (!enabled && priorityControl && GetAuthorizedPriorityRoom(targetId) != m_VoiceState.GetPriorityRoom(targetId)))
@@ -3916,9 +3916,17 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	{
 		if (slot == GC_LobbyRadio.ADMIN)
 			return SCR_Global.IsAdmin(assignment.GetPlayerId());
-		if (assignment.IsPrioritySpeaker())
+		if (assignment.HasManualPriority())
 			return true;
-		return slot == GC_LobbyRadio.FACTION && IsVoiceCommander(assignment.GetPlayerId());
+		return slot == GC_LobbyRadio.FACTION && !assignment.IsCommanderPriorityDisabled() && IsVoiceCommander(assignment.GetPlayerId());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The admin toggle covers both manual grants and the CO's faction-only priority.
+	bool IsPrioritySpeaker(int playerId)
+	{
+		GC_VoiceChannelAssignment assignment = m_VoiceState.Get(playerId);
+		return assignment && HasVoicePriority(assignment, GC_LobbyRadio.FACTION);
 	}
 
 	//------------------------------------------------------------------------------------------------

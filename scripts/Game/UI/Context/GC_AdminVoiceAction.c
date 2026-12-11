@@ -41,7 +41,7 @@ class GC_AdminVoiceAction : GC_ContextMenuAction
 			return string.Empty;
 		if (m_bPriorityControl)
 		{
-			if (assignment.IsPrioritySpeaker())
+			if (manager.IsPrioritySpeaker(context.GetPlayerId()))
 				return "Remove priority speaker";
 			return "Make priority speaker";
 		}
@@ -56,12 +56,13 @@ class GC_AdminVoiceAction : GC_ContextMenuAction
 		if (!CanExecute(context))
 			return;
 		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
-		GC_VoiceChannelAssignment assignment = GC_LobbyManager.GetManager().GetPlayerVoiceAssignment(context.GetPlayerId());
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		GC_VoiceChannelAssignment assignment = manager.GetPlayerVoiceAssignment(context.GetPlayerId());
 		if (!controller || !assignment)
 			return;
 		bool enabled = !assignment.IsAdminMuted();
 		if (m_bPriorityControl)
-			enabled = !assignment.IsPrioritySpeaker();
+			enabled = !manager.IsPrioritySpeaker(context.GetPlayerId());
 		controller.RequestAdminVoice(context.GetPlayerId(), context.GetPlayerIdentity(), m_bPriorityControl, enabled);
 	}
 }
