@@ -3970,7 +3970,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		string factionRoom;
 		if (!priority && slot == GC_LobbyRadio.CHAT)
 			factionRoom = GetVoiceRoom(assignment, GC_LobbyRadio.FACTION);
-		return m_VoiceState.CanTransmit(room, priority, factionRoom);
+		return m_VoiceState.CanTransmit(room, priority, SCR_Global.IsAdmin(playerId), factionRoom);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3983,7 +3983,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	bool IsPriorityTransmitting(int playerId)
 	{
 		string room = m_VoiceState.GetPriorityRoom(playerId);
-		return !room.IsEmpty() && m_VoiceState.CanTransmit(room, true);
+		return !room.IsEmpty() && m_VoiceState.CanTransmit(room, true, SCR_Global.IsAdmin(playerId));
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -242,7 +242,10 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 		RefreshAdminNamePresentation(playerId);
 		PlayerController controller = GetGame().GetPlayerController();
 		if (controller && controller.GetPlayerId() == playerId)
+		{
+			RefreshVoiceHints();
 			RefreshBalanceInteraction();
+		}
 	}
 
     protected void InitializeFactionList()

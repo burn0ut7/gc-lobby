@@ -117,18 +117,22 @@ class GC_LobbyVoiceState
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Only active speakers are scanned. An admin broadcast overrides even faction priority.
-	bool CanTransmit(string room, bool priority, string factionRoom = "")
+	//! Admins can speak over priority without taking priority on ordinary channels.
+	bool CanTransmit(string room, bool priority, bool admin, string factionRoom = "")
 	{
-		if (room == ADMIN_BROADCAST)
+		if (room.IsEmpty())
+			return false;
+		if (admin)
 			return true;
+		if (room == ADMIN_BROADCAST)
+			return false;
 		foreach (int playerId, string activeRoom : m_mPriorityRooms)
 		{
 			// Players hear their faction broadcast even while tuned to a separate chat room.
 			if (activeRoom == ADMIN_BROADCAST || (!priority && (activeRoom == room || activeRoom == factionRoom)))
 				return false;
 		}
-		return !room.IsEmpty();
+		return true;
 	}
 
 	bool SetDeafened(int playerId, bool deafened, out GC_VoiceChannelAssignment changed)
