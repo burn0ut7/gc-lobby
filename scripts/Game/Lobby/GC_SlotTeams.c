@@ -69,7 +69,16 @@ modded class GC_LobbyManager
 			return false;
 
 		SCR_EGameModeState phase = GetLobbyPhase();
-		if ((phase != SCR_EGameModeState.SLOTTING && phase != SCR_EGameModeState.BRIEFING) || !IsSquadSlot(playerId, slot))
+		if (phase != SCR_EGameModeState.SLOTTING && phase != SCR_EGameModeState.BRIEFING && phase != SCR_EGameModeState.GAME)
+			return false;
+
+		if (!IsSquadSlot(playerId, slot))
+			return false;
+
+		// During play a roster row can outlive the occupant's native group membership.
+		int targetId = slot.GetPlayerId();
+		if (phase == SCR_EGameModeState.GAME && targetId > 0
+			&& (GetSlotByPlayerId(targetId) != slot || GetPlayerGroup(targetId) != slot.GetGroup()))
 			return false;
 
 		return CanEditSquadColor(playerId, slot);
@@ -111,9 +120,6 @@ modded class GC_LobbyManager
 		if (!slot || !slot.GetGroup() || GetPlayerGroup(targetId) != slot.GetGroup())
 			return false;
 
-		if (GetLobbyPhase() == SCR_EGameModeState.GAME)
-			return IsSquadSlot(requesterId, slot) && CanEditSquadColor(requesterId, slot);
-
 		return CanSetSlotTeam(requesterId, slot);
 #else
 		return false;
@@ -146,6 +152,13 @@ modded class GC_LobbyManager
 			return false;
 
 		slot.SetTeamColor(team);
+#ifdef CSI_CoalitionSquadInterface
+		// The lobby RPC bypasses CSI's settings panel. Publish the same live
+		// update as deployment, including clearing a team. Vacancies keep the
+		// slot color until their next occupant takes control.
+		if (GetLobbyPhase() == SCR_EGameModeState.GAME && slot.GetPlayerId() > 0)
+			ApplySlotTeam(slot.GetPlayerId());
+#endif
 		return true;
 	}
 
