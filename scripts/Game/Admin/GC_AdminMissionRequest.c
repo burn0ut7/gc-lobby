@@ -14,6 +14,7 @@ class GC_AdminMissionRequest
 	protected string m_sLastAuditedLaunchId;
 	protected string m_sIdentity;
 	protected int m_iPlayer;
+	protected int m_iWaits;
 
 	//------------------------------------------------------------------------------------------------
 	bool HasAccess()
@@ -54,6 +55,80 @@ class GC_AdminMissionRequest
 			Fail("Invalid mission request.");
 			return;
 		}
+		m_bBusy = true;
+		m_iWaits = 0;
+		if (action == "launch")
+			RequestWebsite(query, offset);
+		else
+			ReadCatalog(query, offset);
+	}
+
+	protected void ReadCatalog(string query, int offset)
+	{
+		if (!HasAccess())
+		{
+			Fail("Result withheld: administrator access ended.");
+			return;
+		}
+		GC_MissionCatalog catalog = m_Manager.GC_GetMissionCatalog();
+		if (catalog && catalog.IsLoading())
+		{
+			if (m_iWaits >= 40)
+			{
+				Fail("Mission catalog is still loading. Please refresh shortly.");
+				return;
+			}
+			m_iWaits++;
+			GetGame().GetCallqueue().CallLater(ReadCatalog, 250, false, query, offset);
+			return;
+		}
+		if (catalog && catalog.IsReady())
+		{
+			string payload;
+			if (m_sAction == "query")
+				payload = catalog.Query(query, offset);
+			else
+				payload = catalog.Detail(m_sMission);
+			SendCached(payload);
+			return;
+		}
+		if (!catalog || !catalog.AllowLegacyRead())
+		{
+			Fail("Mission catalog busy. Please try again shortly.");
+			return;
+		}
+		RequestWebsite(query, offset);
+	}
+
+	protected void SendCached(string payload)
+	{
+		int length = payload.Length();
+		if (length == 0 || length > 524288)
+		{
+			Fail("Mission unavailable or too large.");
+			return;
+		}
+		int start;
+		while (start < length)
+		{
+			int end = Math.Min(start + 3600, length);
+			while (end < length && (payload.ToAscii(end) & 0xc0) == 0x80)
+				end--;
+			if (end <= start)
+			{
+				Fail("Invalid mission response.");
+				return;
+			}
+			m_Controller.GC_SendMissionPart(m_iRequest, payload.Substring(start, end - start), "", false);
+			start = end;
+		}
+		m_bBusy = false;
+		GC_AdminActionLogger.Log(m_iPlayer, "mission-" + m_sAction, m_sMission, "served-from-catalog");
+		m_Controller.GC_SendMissionPart(m_iRequest, "", "", true);
+	}
+
+	protected void RequestWebsite(string query, int offset)
+	{
 		string status;
 		m_Context = GC_MissionServerConnection.Open(status, m_Routes);
 		if (!m_Context)
@@ -61,31 +136,30 @@ class GC_AdminMissionRequest
 			Fail(status);
 			return;
 		}
-		m_sIdentity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(player);
-		if (action == "launch" && m_sIdentity.IsEmpty())
+		m_sIdentity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(m_iPlayer);
+		if (m_sAction == "launch" && m_sIdentity.IsEmpty())
 		{
 			Fail("Player identity unavailable.");
 			return;
 		}
-		m_bBusy = true;
 		m_Callback = new RestCallback();
 		m_Callback.SetOnSuccess(OnSuccess);
 		m_Callback.SetOnError(OnError);
 		JsonSaveContext json = new JsonSaveContext();
-		if (action == "query")
+		if (m_sAction == "query")
 		{
 			json.WriteValue("search", query);
 			json.WriteValue("offset", offset);
 			m_Context.POST(m_Callback, m_Routes.m_sQuery, json.SaveToString());
 		}
-		else if (action == "detail")
-			m_Context.GET(m_Callback, m_Routes.WithId(m_Routes.m_sDetail, mission));
+		else if (m_sAction == "detail")
+			m_Context.GET(m_Callback, m_Routes.WithId(m_Routes.m_sDetail, m_sMission));
 		else
 		{
-			json.WriteValue("requestId", launchId);
-			json.WriteValue("missionId", mission);
+			json.WriteValue("requestId", m_sLaunchId);
+			json.WriteValue("missionId", m_sMission);
 			json.WriteValue("requesterIdentity", m_sIdentity);
-			GC_AdminActionLogger.Log(player, "mission-launch", mission, "submitted-to-website");
+			GC_AdminActionLogger.Log(m_iPlayer, "mission-launch", m_sMission, "submitted-to-website");
 			m_Context.POST(m_Callback, m_Routes.m_sLaunch, json.SaveToString());
 		}
 	}

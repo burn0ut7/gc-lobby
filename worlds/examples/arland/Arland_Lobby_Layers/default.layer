@@ -155,24 +155,71 @@ $grp GenericEntity : "{924D4B5FA0B24B22}Prefabs/Logic/Mission/MapMarker.et" {
   coords 1192.242 39 2714.316
  }
 }
-SCR_AIGroup : "{DDF3799FA1387848}Prefabs/Groups/BLUFOR/Group_US_RifleSquad.et" {
- components {
-  AIFormationComponent "{507E9DC12F541FE6}" {
-   DefaultFormation "File"
+$grp SCR_AIGroup : "{DDF3799FA1387848}Prefabs/Groups/BLUFOR/Group_US_RifleSquad.et" {
+ {
+  components {
+   AIFormationComponent "{507E9DC12F541FE6}" {
+    DefaultFormation "File"
+   }
   }
+  coords 887.736 39 2632.891
+  angles 0 75.949 0
+  m_bPlayable 1
+  m_sGC_Description "Rifle Squad"
  }
- coords 887.736 39 2632.891
- angles 0 75.949 0
- m_bPlayable 1
- m_sGC_Description "Rifle Squad"
+ {
+  components {
+   AIFormationComponent "{507E9DC12F541FE6}" {
+    DefaultFormation "File"
+   }
+  }
+  coords 886.804 39 2635.929
+  angles 0 75.949 0
+  m_bPlayable 1
+  m_sGC_Description "Rifle Squad"
+ }
+ {
+  components {
+   AIFormationComponent "{507E9DC12F541FE6}" {
+    DefaultFormation "File"
+   }
+  }
+  coords 885.32 39 2639.135
+  angles 0 75.949 0
+  m_bPlayable 1
+  m_sGC_Description "Rifle Squad"
+ }
+ {
+  components {
+   AIFormationComponent "{507E9DC12F541FE6}" {
+    DefaultFormation "File"
+   }
+  }
+  coords 887.93 39 2628.968
+  angles 0 75.949 0
+  m_bPlayable 1
+  m_sGC_Description "Rifle Squad"
+ }
 }
-SCR_AIGroup : "{E552DABF3636C2AD}Prefabs/Groups/OPFOR/Group_USSR_RifleSquad.et" {
- components {
-  AIFormationComponent "{507E9DC12F541FE6}" {
-   DefaultFormation "File"
+$grp SCR_AIGroup : "{E552DABF3636C2AD}Prefabs/Groups/OPFOR/Group_USSR_RifleSquad.et" {
+ {
+  components {
+   AIFormationComponent "{507E9DC12F541FE6}" {
+    DefaultFormation "File"
+   }
   }
+  coords 1275.913 39.01 2736.215
+  angles 0 -105.126 0
+  m_bPlayable 1
  }
- coords 1275.913 39.01 2736.215
- angles 0 -105.126 0
- m_bPlayable 1
+ {
+  components {
+   AIFormationComponent "{507E9DC12F541FE6}" {
+    DefaultFormation "File"
+   }
+  }
+  coords 1276.089 39 2734.278
+  angles 0 -105.126 0
+  m_bPlayable 1
+ }
 }

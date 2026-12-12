@@ -121,11 +121,32 @@ class GC_MissionVote
 		m_bStarted = true;
 		m_sRound = PersistenceIdUtils.Generate();
 		m_sRound.ToLower();
-		// Fetch at debrief so the ballot uses current catalogue/history data.
+		BeginBallot();
+		GetGame().GetCallqueue().CallLater(Tick, 250, true);
+	}
+
+	protected void BeginBallot()
+	{
+		if (!IsCurrent() || m_bClosed || m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME)
+			return;
+		GC_MissionCatalog catalog = m_Manager.GC_GetMissionCatalog();
+		if (catalog && catalog.CopyBallots(m_aCandidates))
+		{
+			m_bFetchingCatalog = false;
+			SelectCandidates();
+			return;
+		}
+		// Very short missions can finish during warmup. Keep time for the legacy ballot.
+		if (catalog && catalog.IsLoading() && Remaining() > 105)
+		{
+			m_bFetchingCatalog = true;
+			GetGame().GetCallqueue().CallLater(BeginBallot, 250);
+			return;
+		}
+		m_bFetchingCatalog = false;
 		Prepare();
 		if (m_Context)
 			FetchPage();
-		GetGame().GetCallqueue().CallLater(Tick, 250, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -312,6 +333,18 @@ class GC_MissionVote
 			return;
 		}
 
+		// A cached ballot needs no website connection until the winner is submitted.
+		if (!m_Context)
+		{
+			string connectionStatus;
+			m_Context = GC_MissionServerConnection.Open(connectionStatus, m_Routes);
+			if (!m_Context)
+			{
+				m_sStatus = connectionStatus;
+				GC_AdminActionLogger.Log(0, "vote-launch", m_sWinnerId, m_sStatus);
+				return;
+			}
+		}
 		m_iLaunchAttempts++;
 		m_LaunchCallback = new RestCallback();
 		m_LaunchCallback.SetOnSuccess(OnLaunchResponse);
@@ -414,6 +447,7 @@ class GC_MissionVote
 		if (GetGame())
 		{
 			GetGame().GetCallqueue().Remove(Tick);
+			GetGame().GetCallqueue().Remove(BeginBallot);
 			GetGame().GetCallqueue().Remove(LoadWinner);
 			GetGame().GetCallqueue().Remove(CheckLaunchStatus);
 		}

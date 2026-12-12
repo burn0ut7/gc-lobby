@@ -198,6 +198,20 @@ Discord role. Omit the section to disable the connection. Restrict
 `GCLobby.json` to the account running the server and launcher. The website
 keeps its matching key in private deployment settings. Restart after editing.
 
+At world startup the authority loads one mission catalog from
+`api/v1/catalog/selection/snapshot`. It downloads one page at a time, pins
+the revision after the first page and makes the catalog available only after
+the final page validates. Admin searches, detail views and the postgame
+ballot then use that world's data. Refresh repeats the local search. New
+website edits appear on the next world load. Launches, launch status and
+admin eligibility still use live checks.
+
+The server retries transient failures twice across the download and starts
+over if the revision expires. An older website, invalid page or exceeded
+limit (90 seconds, 512 pages or 32 MiB) falls back to the original endpoints. Legacy
+admin reads are limited to four per second across the server. The server
+log reports the mission and ballot counts or the failed offset and reason.
+
 The authenticated Steam `game-admin` lookup also supplies lobby name colors.
 The website sets `newGuy` for unlinked players and players without Discord
 Member. When true, the lobby uses `newGuyColor` (24-bit RGB) or gold
