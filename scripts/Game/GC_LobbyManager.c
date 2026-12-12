@@ -1169,6 +1169,17 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		if (!controller || !controller.SetLobbyControlledEntity(slot.GetEntity(), false))
 			return false;
 
+		// AddPlayer keeps an existing leader, and same-squad moves skip AddPlayer.
+		// Hand off native command only on successful entry into the claimed lead
+		// slot. A temporary respawn slot must not undo a later in-game promotion.
+		if (Replication.IsServer() && GetLobbyPhase() == SCR_EGameModeState.GAME
+			&& slot.GetGroupSlotIndex() == 0 && !slot.IsKIA() && GetSlotByPlayerId(playerId) == slot)
+		{
+			SCR_AIGroup group = ResolveSlotGroup(slot);
+			if (group && group.GetPlayerIDs().Contains(playerId) && !group.IsPlayerLeader(playerId))
+				group.SetGroupLeader(playerId);
+		}
+
 		IEntity spectator = m_mLobbySpectators.Get(playerId);
 		if (!spectator)
 		{
