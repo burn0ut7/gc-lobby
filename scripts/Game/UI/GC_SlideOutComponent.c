@@ -65,7 +65,7 @@ class GC_SlideOutComponent : SCR_ScriptedWidgetComponent
 		m_fExpandedX = FrameSlot.GetPosX(m_wRoot);
 		m_fExpandedY = FrameSlot.GetPosY(m_wRoot);
 		ConfigureChildren();
-		// Child handlers finish before the parent's deferred initialization.
+		// Read width only after the child handlers have attached.
 		SizeLayoutWidget contentSize;
 		if (m_wContent)
 			contentSize = SizeLayoutWidget.Cast(m_wContent.GetChildren());
@@ -80,6 +80,37 @@ class GC_SlideOutComponent : SCR_ScriptedWidgetComponent
 		if (m_fTravelDistance < 0)
 			m_fTravelDistance = 0;
 
+		ResetCollapsed();
+
+		InputManager inputManager = GetGame().GetInputManager();
+		if (inputManager)
+			inputManager.AddActionListener("MouseLeft", EActionTrigger.DOWN, OnMouseLeftDown);
+
+		GetGame().GetCallqueue().CallLater(UpdatePointerHover, HOVER_TICK_MS, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A menu can position its drawer before first paint, once the widget tree is attached.
+	void CollapseOnOpen()
+	{
+		if (!m_wHandle)
+		{
+			GetGame().GetCallqueue().Remove(Initialize);
+			Initialize();
+		}
+		else
+		{
+			GetGame().GetCallqueue().Remove(Animate);
+			ResetCollapsed();
+		}
+
+		// A pointer left over the handle by the previous screen must leave before opening it.
+		m_bHoverSuppressed = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ResetCollapsed()
+	{
 		m_fProgress = 0;
 		m_fTargetProgress = 0;
 		m_fDisplayedHandleOpacity = 0;
@@ -87,12 +118,6 @@ class GC_SlideOutComponent : SCR_ScriptedWidgetComponent
 		m_bPinned = false;
 		m_bHoverSuppressed = false;
 		ApplyProgress();
-
-		InputManager inputManager = GetGame().GetInputManager();
-		if (inputManager)
-			inputManager.AddActionListener("MouseLeft", EActionTrigger.DOWN, OnMouseLeftDown);
-
-		GetGame().GetCallqueue().CallLater(UpdatePointerHover, HOVER_TICK_MS, true);
 	}
 
 	override void HandlerDeattached(Widget w)

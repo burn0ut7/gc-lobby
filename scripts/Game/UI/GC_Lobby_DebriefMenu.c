@@ -44,6 +44,14 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		m_MenuChat = new GC_LobbyMenuChat();
 		m_MenuChat.Start(this);
 		Widget root = GetRootWidget();
+		Widget voiceDrawer = root.FindAnyWidget("DebriefVoiceSlideOut");
+		if (voiceDrawer)
+		{
+			GC_SlideOutComponent drawer = GC_SlideOutComponent.Cast(voiceDrawer.FindHandler(GC_SlideOutComponent));
+			if (drawer)
+				drawer.CollapseOnOpen();
+		}
+
 		m_Controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 		GC_HeaderComponent header = GC_HeaderComponent.Cast(root.FindAnyWidget("MenuBar").FindHandler(GC_HeaderComponent));
 		if (header)
