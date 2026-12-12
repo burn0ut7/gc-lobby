@@ -88,6 +88,9 @@ if ($LobbyDirectory) {
     $external = Join-Path $lobby 'external/workbench'
     if (Test-Path -LiteralPath $external) { throw 'External package already exists; preserve or remove it explicitly before replacing.' }
     New-Item -ItemType Directory -Path $external -Force | Out-Null
+    foreach ($file in @('GC-MissionRuntime.exe', 'Python-LICENSE.txt')) {
+        Copy-Item -LiteralPath (Join-Path $root ('../workbench/' + $file)) -Destination $external
+    }
     Copy-Item -LiteralPath ($destination + '.zip') -Destination (Join-Path $external 'GCWorkbench.zip')
     Set-Content -LiteralPath (Join-Path $external 'GCWorkbench.zip.sha256') -Value ($hash + '  GCWorkbench.zip') -Encoding ASCII
     foreach ($file in @('Install.js', 'Install.ps1', 'Preview UI.js')) {

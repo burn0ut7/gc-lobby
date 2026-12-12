@@ -17,7 +17,8 @@ Assert-SingleMissionSubmission 'fixture' 'base' 'tree' (Files @('scripts/support
 foreach($paths in @(
     @('worlds/Example.ent','worlds/Other.ent'),
     @('worlds/Example_Layers/default.layer','worlds/Other_Layers/default.layer'),
-    @('Missions/Example.conf','worlds/Other.ent.meta')
+    @('Missions/Example.conf','worlds/Other.ent.meta'),
+    @('Configs/Missions/Example.conf.meta','worlds/Other.ent.meta')
 )) {
     try {Assert-SingleMissionSubmission 'fixture' 'base' 'tree' (Files $paths);throw 'Multiple missions accepted'}
     catch {Assert ($_.Exception.Message -like 'Submit one mission at a time.*') $_.Exception.Message}

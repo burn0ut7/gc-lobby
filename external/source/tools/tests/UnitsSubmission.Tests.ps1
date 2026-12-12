@@ -1,5 +1,6 @@
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../GC-ModWorkflow.ps1')
+function Get-VerifiedMissionTree($root,$base,$tree) { return $tree } # Units workflow fixture has no game databases.
 function Assert($value,$message){if(!$value){throw $message}}
 $fixture=Join-Path $env:TEMP ('gc-units-submit-'+[guid]::NewGuid())
 $script:repos=@{};$addons=@()

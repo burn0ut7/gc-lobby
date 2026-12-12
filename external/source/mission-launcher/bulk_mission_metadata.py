@@ -91,7 +91,8 @@ def run(repo, assets, stock, workshop, directory, selected=(), write=False, comp
     state = json.loads(statefile.read_text(encoding="utf-8")) if statefile.exists() else {}
     rows = state.get("missions", {}) if state.get("environment") == revision else {}
     header_dir = repo / "Missions"
-    headers = sorted(p for p in header_dir.rglob("*.conf") if p != header_dir / "0_LobbyHeader_Base.conf")
+    headers = sorted(p for folder in (header_dir, repo / "Configs/Missions")
+                     for p in folder.rglob("*.conf") if p != header_dir / "0_LobbyHeader_Base.conf")
     named = {p.relative_to(repo).as_posix(): p for p in headers}
     if not named:
         raise ValueError(f"No GC mission headers found under {header_dir}")
@@ -221,7 +222,7 @@ def main():
         cli.error("--compact requires --write")
     repo = args.repo.resolve(strict=True)
     assets = [p.resolve(strict=True) for p in (args.assets or
-              [repo.parent / "gc-reforger-units", repo.parent / "gc-reforger-core"])]
+              [repo.parent / "gc-reforger-units", repo.parent / "gc-reforger-core", Path(__file__).parents[3]])]
     try:
         report = run(repo, assets, args.stock.resolve(strict=True), args.workshop.resolve(strict=True),
                      args.cache_dir.resolve(), args.mission, args.write, args.compact)

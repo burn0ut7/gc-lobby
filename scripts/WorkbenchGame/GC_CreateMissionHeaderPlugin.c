@@ -122,17 +122,79 @@ class GC_CreateMissionHeaderPlugin : WorkbenchPlugin
 				return;
 			}
 		}
-		if (form.m_bMetadataOnly && !metadata.Save(resource, existingHeader, world.Substring(0, mountEnd + 1), exporter, worldResource, error))
+		string mount = world.Substring(0, mountEnd + 1);
+		if (form.m_bMetadataOnly && !Workbench.GetAbsolutePath(mount + existingHeader.GetPath(), absoluteOutput))
+		{
+			Workbench.Dialog("Create Mission Data", "Could not locate the saved header.");
+			return;
+		}
+		array<string> roots = {};
+		progress = new WBProgressDialog("Verifying mission addons", editor);
+		bool verified = VerifyAddons(absoluteOutput, roots, error);
+		progress = null;
+		if (!verified)
+		{
+			Workbench.Dialog("Create Mission Data", "World saved. Runtime addons could not be verified. " + error + "\nAfter correcting this, choose Refresh metadata only.");
+			return;
+		}
+		BaseContainer header = resource.GetResource().ToBaseContainer();
+		if (!header.Set("m_aRuntimeAddonIds", roots))
+		{
+			Workbench.Dialog("Create Mission Data", "Could not set the verified runtime addons.");
+			return;
+		}
+		if (!form.m_bMetadataOnly && !BaseContainerTools.SaveContainer(header, "", output))
+		{
+			Workbench.Dialog("Create Mission Data", "Could not save runtime addons. Retry with Refresh metadata only.");
+			return;
+		}
+		if (form.m_bMetadataOnly && !metadata.Save(resource, existingHeader, mount, exporter, worldResource, error))
 		{
 			Workbench.Dialog("Create Mission Data", "World saved. " + error);
 			return;
 		}
 		string message = "Mission saved and metadata refreshed for " + exporter.GetEntityCount().ToString() + " entities.";
-		if (externalCatalog)
-			message += "\nCatalogue refreshed. Run the bulk metadata updater after saving changes to mission dependencies.";
+		message += "\nVerified runtime addons: " + roots.Count().ToString();
 		if (!form.m_bMetadataOnly)
 			message += "\nHeader: " + output;
 		Workbench.Dialog("Mission Data Saved", message);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool VerifyAddons(string header, array<string> roots, out string error)
+	{
+		string helper, profile;
+		error = "Check the GC Lobby tools installation and local addon databases.";
+		if (!Workbench.GetAbsolutePath("$GlobalConflictsLobbyDev:external/workbench/GC-MissionRuntime.exe", helper) || !Workbench.GetAbsolutePath("$profile:", profile))
+			return false;
+
+		string file = string.Format("GC_Runtime_%1_%2.txt", System.GetUnixTime(), Math.RandomInt(0, 1000000));
+		ProcessHandle process = Workbench.RunProcess("\"" + helper + "\"" + GC_ModWorkflow.ProjectArguments() + " --header \"" + header + "\" --receipt \"" + profile + "/" + file + "\"");
+		if (!process)
+			return false;
+
+		Workbench.WaitProcess(process);
+		Workbench.FinishProcess(process);
+		string path = "$profile:" + file;
+		FileHandle input = FileIO.OpenFile(path, FileMode.READ);
+		if (!input)
+			return false;
+
+		string line;
+		while (input.ReadLine(line) > 0)
+		{
+			line.TrimInPlace();
+			if (line.StartsWith("ERROR:") || line.Length() != 16)
+			{
+				error = line;
+				roots.Clear();
+				break;
+			}
+			roots.Insert(line);
+		}
+		input.Close();
+		FileIO.DeleteFile(path);
+		return !roots.IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------

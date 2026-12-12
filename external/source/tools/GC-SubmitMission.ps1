@@ -27,7 +27,7 @@ function Assert-SingleMissionSubmission($root,$base,$tree,$files) {
         $path=$file.Path
         if($path -match '^(.*)_Layers/') {$worlds[$Matches[1]+'.ent']=$true}
         elseif($path -match '^(.*\.ent)(?:\.meta)?$') {$worlds[$Matches[1]]=$true}
-        elseif($path -match '(?i)^(Missions/.*\.conf)(?:\.catalog)?$') {
+        elseif($path -match '(?i)^((?:Configs/)?Missions/.*\.conf)(?:\.catalog|\.meta)?$') {
             $path=$Matches[1]
             $revision=if($file.Status -eq 'D'){$base}else{$tree}
             $content=(Git $root @('show',("${revision}:$path"))) -join "`n"
@@ -36,6 +36,28 @@ function Assert-SingleMissionSubmission($root,$base,$tree,$files) {
     }
     if($worlds.Count -gt 1) {
         throw ('Submit one mission at a time. Keep changes for other missions on separate branches before submitting. Missions: '+(($worlds.Keys | Sort-Object) -join ', '))
+    }
+}
+
+function Get-VerifiedMissionTree($root,$base,$tree) {
+    $verifier=Join-Path (Split-Path -Parent $Lobby2) 'external/workbench/GC-MissionRuntime.exe'
+    if (!(Test-Path -LiteralPath $verifier -PathType Leaf)) { throw 'Update GC Lobby to install the mission verifier.' }
+    $receipt=Join-Path ([IO.Path]::GetTempPath()) ('gc-runtime-'+[guid]::NewGuid()+'.txt')
+    $arguments=@('-Lobby2',$Lobby2,'--receipt',$receipt,'--submission',$root,(Get-GcGitExecutable),$base,$tree)
+    foreach($addon in $addons) {
+        if($addon.Key -in 'GlobalConflictsCore','GlobalConflictsUnits' -and (Test-Path -LiteralPath $addon.Project)) {
+            $arguments+=@(('-'+$addon.Key),$addon.Project)
+        }
+    }
+    try {
+        & $verifier @arguments | Out-Null
+        $exitCode=$LASTEXITCODE
+        if (![IO.File]::Exists($receipt)) { throw 'Mission verifier did not finish. Nothing was uploaded for this mission.' }
+        $result=[IO.File]::ReadAllText($receipt)
+        if ($exitCode -ne 0 -or $result -cnotmatch '^[a-f0-9]{40,64}$') { throw "Mission verification failed. $result" }
+        return $result
+    } finally {
+        if ([IO.File]::Exists($receipt)) { [IO.File]::Delete($receipt) }
     }
 }
 
@@ -339,6 +361,7 @@ function Invoke-MissionSubmissionCore($root,$repo,$kind='missions',$dependency=$
     # before touching the checkout, pushing, or creating/updating a pull request.
     $tree=Merge-GcReviewedTree $root $candidate $base.Commit $sharedLabel
     if (!$tree) {$receipt.Value=@{Status='cancelled'};Set-SubmissionResult $receipt 'Cancelled';return 2}
+    if ($kind -eq 'missions') { $tree=Get-VerifiedMissionTree $root $base.Commit $tree }
     $files=@(Git $root @('-c','core.quotePath=false','diff','--name-status','--no-renames',$base.Commit,$tree) | ForEach-Object {
         $parts=$_ -split "`t",2
         if ($parts.Count -ne 2 -or $parts[0] -notin 'A','M','D','T') { throw 'A changed file could not be reviewed safely.' }

@@ -2,7 +2,10 @@
 
 GC Tools submits saved GC Missions files for approval through GitHub. It does not
 save or export a Workbench world, inspect the editor, or require Workbench running.
-Save your work before selecting Submit.
+Create Mission Data saves the world and writes verified runtime addon GUIDs to
+the native header. Refresh metadata only repeats the scan. Both use the bundled
+GC-MissionRuntime verifier, the installed game, Workshop cache and local projects.
+Save your work before selecting Submit. No separate bulk scan is required.
 
 ## Account
 
@@ -22,6 +25,11 @@ GC Lobby continues to follow its own default branch.
 1. Read the current branch and saved, unignored files in the GC Missions checkout.
 2. Fetch the latest shared dev and any existing personal submission branch.
 3. Combine those changes, resolving conflicts in the hub before uploading.
+   For a changed header, world or layer, GC Tools scans the merged files in a
+   temporary directory and includes the corrected header in review. Missing or
+   ambiguous providers stop submission before the mission is uploaded. Resolve
+   the reported reference and retry. Declare script-selected providers in the
+   mission catalogue when they have no saved resource reference.
 4. Review the mission name, overview, testing checklist, reviewer comments
    and Added / Changed / Deleted file lists. The form shows the
    supplied submission rules and testing-guide address. Only checks the author

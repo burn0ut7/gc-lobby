@@ -10,7 +10,8 @@ $requested = Get-Resource '{AAAAAAAAAAAAAAAA}Missions/Test.conf' '.conf'
 function Invoke-RestMethod($Uri) {
     if ($Uri -like '*/git/trees/*') {
         $paths = @(@{type='blob';path='Missions/Test.conf'})
-        if ($mode -eq 'duplicate') { $paths += @{type='blob';path='Missions/Other/Test.conf'} }
+        if ($mode -eq 'duplicate') { $paths += @{type='blob';path='Configs/Missions/Other/Test.conf'} }
+        if ($mode -eq 'configs') { $paths = @(@{type='blob';path='Configs/Missions/Test.conf'}) }
         return @{tree=$paths;truncated=$false}
     }
     @{object=@{sha=('a' * 40)}}
@@ -24,7 +25,7 @@ function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $OutFile, $TimeoutSec
         [IO.File]::WriteAllText($OutFile, ('GC_MissionHeader {{ World "{{CCCCCCCCCCCCCCCC}}Worlds/Test.ent" m_sCapturedWorldGuid "{0}" m_aCapturedAddonIds {{ "3333333333333333" }} m_bExternalCatalog 1 }}' -f $capturedWorld))
         return
     }
-    if ($mode -eq 'runtime' -and $Uri -like '*.conf') {
+    if ($mode -in @('runtime','configs') -and $Uri -like '*.conf') {
         [IO.File]::WriteAllText($OutFile, 'GC_MissionHeader { World "{CCCCCCCCCCCCCCCC}Worlds/Test.ent" m_aRuntimeAddonIds { "3333333333333333" } m_GC_GeneratedMetadata GC_GeneratedMissionMetadata { m_aReferencedAddonIds { "UnusedGuns" } } }')
         return
     }
@@ -32,6 +33,7 @@ function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $OutFile, $TimeoutSec
         '*/addon.gproj' { "GameProject { ID ""Test"" GUID ""$owner"" }" }
         '*.meta' {
             if ($mode -eq 'bad') { 'MetaFileClass { Name "{BBBBBBBBBBBBBBBB}Missions/Test.conf" }' }
+            elseif ($mode -eq 'configs') { 'MetaFileClass { Name "{AAAAAAAAAAAAAAAA}Configs/Missions/Test.conf" }' }
             else { 'MetaFileClass { Name "{AAAAAAAAAAAAAAAA}Missions/Test.conf" }' }
         }
         '*.conf' { 'GC_MissionHeader { World "{CCCCCCCCCCCCCCCC}Worlds/Test.ent" m_GC_GeneratedMetadata GC_GeneratedMissionMetadata { m_iSchemaVersion 2 m_sResourceCoverage "authored_container_graph_partial" m_sWorld "{CCCCCCCCCCCCCCCC}Worlds/Test.ent" m_aLoadedAddons {} m_aReferencedAddonIds {} } }' }
@@ -43,6 +45,9 @@ function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $OutFile, $TimeoutSec
 $mode = 'runtime'
 $byName = Get-GitHubMission ([pscustomobject]@{id=$null;path='Test.conf'})
 if ($byName.scenario -ne '{AAAAAAAAAAAAAAAA}Missions/Test.conf') { throw 'Cold filename resolution failed' }
+$mode = 'configs'
+$byConfig = Get-GitHubMission ([pscustomobject]@{id=$null;path='Test.conf'})
+if ($byConfig.scenario -ne '{AAAAAAAAAAAAAAAA}Configs/Missions/Test.conf') { throw 'Create Mission Data header not resolved' }
 $mode = 'duplicate'
 try {
     Get-GitHubMission ([pscustomobject]@{id=$null;path='Test.conf'})

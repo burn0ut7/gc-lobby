@@ -1,6 +1,7 @@
 """Build an isolated, reviewable mission addon from saved world references."""
 
 import argparse
+import copy
 import json
 import re
 import shutil
@@ -288,7 +289,13 @@ def build(args, out, *, catalogue=None, track=None, faction_notes=None):
     )
     if header_path.casefold() != header_hint.casefold():
         raise ValueError("Header and resource path disagree")
-    if not indices[sources[0]].owns(header_id, header_path):
+    index = indices[owner]
+    # Workbench registers a new file before flushing the on-disk database.
+    # Only accept the saved, matching .meta identity for an unindexed resource.
+    pending = {}
+    if out is None and not index.paths(header_id) and not index.record(header_path):
+        pending[header_id] = [header_path]
+    elif not index.owns(header_id, header_path):
         raise ValueError(f"Refresh the scenario resource database for {header_path}")
     queue = deque([(header_id, header_path, "mission header", "asset")])
     for key in args.require:
@@ -297,6 +304,18 @@ def build(args, out, *, catalogue=None, track=None, faction_notes=None):
     world = QUALIFIED.fullmatch(field(root(mission)[1], "World"))
     if not world or not world[2].lower().endswith(".ent"):
         raise ValueError(f"Expected a GUID-qualified world in {mission}")
+    if out is None and not index.paths(world[1].upper()) and not index.record(world[2]):
+        meta = (owner / (world[2] + ".meta")).resolve()
+        meta.relative_to(owner)
+        if track:
+            track(meta)
+        if meta.is_file() and field(root(meta)[1], "Name").casefold() == world[0].casefold():
+            pending[world[1].upper()] = [world[2]]
+    if pending:
+        # Keep unflushed identities local to this scan, including in bulk mode.
+        local = copy.copy(index)
+        local.guid_paths = {**index.guid_paths, **pending}
+        indices = {**indices, owner: local}
     for prop in ("m_aRequiredAddonIds", "m_aRequiredAddonVersions"):
         span = (
             child_field_span(header, "m_GC_Catalog", prop)

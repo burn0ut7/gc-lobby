@@ -27,6 +27,14 @@ GitHub supplies the mission selection and verified runtime requirements.
 The playable build comes from Workshop. Launches stop when a GC Missions
 header has no verified runtime list.
 
+**Automatic authoring.** Create Mission Data and Refresh metadata only resolve
+runtime providers from saved files. Submit repeats the scan against the merged
+Git tree before review. Both header locations, `Missions/` and `Configs/Missions/`,
+are supported. Authors need the installed game and their addons. Python is
+bundled. After changing the scanner or its imports, maintainers rebuild
+`external/workbench/GC-MissionRuntime.exe` with `Build-Runtime.ps1` and commit it
+with the source. GC Tools submission changes also require updating GCWorkbench.zip.
+
 **Bulk authoring.** On the authoring machine, run the following from the GC Lobby
 checkout after saving changes or updating the addon cache. Keep the Missions,
 Units and Core Dev checkouts and the retail Workshop cache current. This checks

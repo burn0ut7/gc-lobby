@@ -204,7 +204,7 @@ function Get-GitHubMission($requested) {
         $tree = Invoke-RestMethod -Uri "https://api.github.com/repos/Global-Conflicts-ArmA/gc-reforger-missions/git/trees/${revision}?recursive=1" -TimeoutSec 30
         if ($tree.truncated) { throw 'GitHub returned an incomplete mission catalogue.' }
         $paths = @(foreach ($item in $tree.tree) {
-            if ($item.type -ne 'blob' -or $item.path -notlike 'Missions/*.conf') { continue }
+            if ($item.type -ne 'blob' -or $item.path -notmatch '^(Configs/)?Missions/.*\.conf$') { continue }
             if ($item.path -eq $requested.path -or [IO.Path]::GetFileName($item.path) -eq $requested.path) { $item.path }
         })
         if ($paths.Count -ne 1) { throw "Expected one GC Missions header for '$($requested.path)'. Matches: $($paths -join ', '). Use Missions/Author/Name.conf." }
@@ -267,7 +267,7 @@ if ($Local -and $Project -and !(Test-Path -LiteralPath $Mission -PathType Leaf) 
 if (!$Local -and !$ExportMetadata -and !$AddonDirectory -and !$Mission.StartsWith('{') -and [IO.Path]::GetExtension($Mission) -eq '.conf') {
     $path = $Mission.Replace('\','/')
     $lookup = $null
-    if ($path -like 'Missions/*' -or $path -eq [IO.Path]::GetFileName($path)) {
+    if ($path -match '^(Configs/)?Missions/' -or $path -eq [IO.Path]::GetFileName($path)) {
         $lookup = [pscustomobject]@{id=$null; path=$path}
     } elseif (Test-Path -LiteralPath $Mission -PathType Leaf) {
         $header = Get-Item -LiteralPath $Mission
@@ -292,7 +292,7 @@ if (!$Local -and !$ExportMetadata -and !$AddonDirectory -and !$Mission.StartsWit
 }
 if ($Mission.StartsWith('{')) {
     $requested = Get-Resource $Mission '.conf'
-    if (!$Local -and !$ExportMetadata -and !$AddonDirectory -and $requested.path -like 'Missions/*') {
+    if (!$Local -and !$ExportMetadata -and !$AddonDirectory -and $requested.path -match '^(Configs/)?Missions/') {
         $metadata = Get-GitHubMission $requested
         if (!$metadata) { throw "GC Missions could not verify the requested header '$Mission'. For an installed-only mission, specify -AddonDirectory." }
     }

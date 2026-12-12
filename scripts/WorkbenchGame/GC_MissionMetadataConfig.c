@@ -117,6 +117,11 @@ class GC_MissionMetadataConfig
 				error = "Could not save the mission catalogue summary.";
 				return false;
 			}
+			if (!BaseContainerTools.SaveContainer(header, name))
+			{
+				error = "Could not save runtime addons in " + name;
+				return false;
+			}
 			return true;
 		}
 		if (!Apply(header, exporter, world, error))

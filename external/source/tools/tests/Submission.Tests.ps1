@@ -1,6 +1,7 @@
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../GC-ModWorkflow.ps1')
 . (Join-Path $PSScriptRoot '../GC-SubmitMission.ps1')
+function Get-VerifiedMissionTree($root,$base,$tree) { return $tree } # Git workflow fixture has no game databases.
 function Assert($value,$message) {if(!$value){throw $message}}
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('gc-submission-test-'+[guid]::NewGuid())
 $upstream=Join-Path $fixture 'shared';$author=Join-Path $fixture 'author';$forkPath=Join-Path $fixture 'personal.git'
