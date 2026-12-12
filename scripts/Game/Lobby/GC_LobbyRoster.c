@@ -1,8 +1,58 @@
+//! Sort numerically even when a manual name or a native callsign fallback is displayed.
+class GC_GroupCallsignOrder
+{
+	protected int m_iCompany = int.MAX;
+	protected int m_iPlatoon = int.MAX;
+	protected int m_iSquad = int.MAX;
+
+	//------------------------------------------------------------------------------------------------
+	void GC_GroupCallsignOrder(SCR_AIGroup group)
+	{
+		int company, platoon, squad;
+		if (!group.GC_ReadCallsignIndices(company, platoon, squad))
+		{
+			company = -1;
+			platoon = -1;
+			squad = -1;
+		}
+
+		// Blank levels follow the native assignment. Unresolved levels sort last.
+		if (company < 0 || platoon < 0 || squad < 0)
+		{
+			SCR_CallsignGroupComponent component = SCR_CallsignGroupComponent.Cast(group.FindComponent(SCR_CallsignGroupComponent));
+			int c, p, s;
+			if (component && component.GetCallsignIndexes(c, p, s))
+			{
+				m_iCompany = c;
+				m_iPlatoon = p;
+				m_iSquad = s;
+			}
+		}
+		if (company >= 0)
+			m_iCompany = company;
+		if (platoon >= 0)
+			m_iPlatoon = platoon;
+		if (squad >= 0)
+			m_iSquad = squad;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Precedes(GC_GroupCallsignOrder other)
+	{
+		if (m_iCompany != other.m_iCompany)
+			return m_iCompany < other.m_iCompany;
+		if (m_iPlatoon != other.m_iPlatoon)
+			return m_iPlatoon < other.m_iPlatoon;
+		return m_iSquad < other.m_iSquad;
+	}
+}
+
 //! GC Lobby's derived index of base-game factions, groups, and lobby-only slots.
 //! Group membership itself remains owned by SCR_AIGroup and the groups manager.
 class GC_LobbyRoster
 {
 	protected ref array<SCR_AIGroup> m_aGroups = {};
+	protected ref array<SCR_AIGroup> m_aGroupsByCallsign;
 	protected ref array<Faction> m_aFactions = {};
 	protected ref array<ref GC_Slot> m_aSlots = {};
 	protected ref array<RplId> m_aPendingGroupIds = {};
@@ -32,6 +82,7 @@ class GC_LobbyRoster
 			}
 		}
 		m_aGroups.InsertAt(group, insertionIndex);
+		InvalidateCallsignOrder();
 		return true;
 	}
 
@@ -52,6 +103,7 @@ class GC_LobbyRoster
 			return false;
 
 		m_aGroups.RemoveOrdered(index);
+		InvalidateCallsignOrder();
 		return true;
 	}
 
@@ -191,10 +243,40 @@ class GC_LobbyRoster
 		return null;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	void InvalidateCallsignOrder()
+	{
+		m_aGroupsByCallsign = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Stable ties use the registration/JIP snapshot order. Keep group and slot IDs untouched.
+	array<SCR_AIGroup> GetGroupsByCallsign()
+	{
+		if (m_aGroupsByCallsign)
+			return m_aGroupsByCallsign;
+
+		m_aGroupsByCallsign = {};
+		array<ref GC_GroupCallsignOrder> keys = {};
+		foreach (SCR_AIGroup group : m_aGroups)
+		{
+			if (!group)
+				continue;
+			GC_GroupCallsignOrder key = new GC_GroupCallsignOrder(group);
+			int index = keys.Count();
+			while (index > 0 && key.Precedes(keys[index - 1]))
+				index--;
+			keys.InsertAt(key, index);
+			m_aGroupsByCallsign.InsertAt(group, index);
+		}
+		return m_aGroupsByCallsign;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	array<SCR_AIGroup> GetGroupsForFaction(FactionKey factionKey)
 	{
 		array<SCR_AIGroup> groups = {};
-		foreach (SCR_AIGroup group : m_aGroups)
+		foreach (SCR_AIGroup group : GetGroupsByCallsign())
 		{
 			if (group && group.GetFaction() && group.GetFaction().GetFactionKey() == factionKey)
 				groups.Insert(group);
@@ -212,29 +294,27 @@ class GC_LobbyRoster
 		foreach (GC_Slot slot : m_aSlots)
 		{
 			if (slot && slot.GetGroup() == group)
-			{
-				// Registration and network arrival order need not match row order.
-				int insertionIndex = slots.Count();
-				foreach (int index, GC_Slot existing : slots)
-				{
-					if (existing.GetGroupSlotIndex() > slot.GetGroupSlotIndex())
-					{
-						insertionIndex = index;
-						break;
-					}
-				}
-				slots.InsertAt(slot, insertionIndex);
-			}
+				InsertSlotByIndex(slots, slot);
 		}
 
 		return slots;
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Registration and network arrival order need not match row order.
+	static void InsertSlotByIndex(array<ref GC_Slot> slots, GC_Slot slot)
+	{
+		int index = slots.Count();
+		while (index > 0 && slots[index - 1].GetGroupSlotIndex() > slot.GetGroupSlotIndex())
+			index--;
+		slots.InsertAt(slot, index);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Same group order and stable slot-index order as the slotting roster.
 	GC_Slot GetFactionCommanderSlot(FactionKey key)
 	{
-		foreach (SCR_AIGroup group : m_aGroups)
+		foreach (SCR_AIGroup group : GetGroupsByCallsign())
 		{
 			if (!group || !group.GetFaction() || group.GetFaction().GetFactionKey() != key)
 				continue;
@@ -347,6 +427,7 @@ class GC_LobbyRoster
 	void Clear()
 	{
 		m_aGroups.Clear();
+		InvalidateCallsignOrder();
 		m_aFactions.Clear();
 		m_aSlots.Clear();
 		m_aPendingGroupIds.Clear();

@@ -438,122 +438,13 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 			RefreshLoadoutPreview();
 	}
 
-	//! Organize the display using the native callsign component; keep registration and slot IDs intact.
-	protected array<SCR_AIGroup> GetDisplayGroups()
-	{
-		array<SCR_AIGroup> command = {};
-		array<int> companies = {};
-		map<SCR_AIGroup, int> companyIndex = new map<SCR_AIGroup, int>();
-		map<SCR_AIGroup, int> platoonIndex = new map<SCR_AIGroup, int>();
-		map<SCR_AIGroup, int> squadIndex = new map<SCR_AIGroup, int>();
-		array<SCR_AIGroup> platoon = {};
-		array<SCR_AIGroup> squads = {};
-		foreach (SCR_AIGroup group : m_LobbyManager.GetGroupsForFaction(m_SelectedFactionKey))
-		{
-			int c = -1, p = -1, s = -1;
-			SCR_CallsignGroupComponent component = SCR_CallsignGroupComponent.Cast(group.FindComponent(SCR_CallsignGroupComponent));
-			if (!component || !component.GetCallsignIndexes(c, p, s))
-			{
-				c = -1;
-				p = -1;
-				s = -1;
-			}
-			companyIndex.Set(group, c);
-			platoonIndex.Set(group, p);
-			squadIndex.Set(group, s);
-			if (!companies.Contains(c))
-				companies.Insert(c);
-			string prefab = FilePath.StripPath(SCR_ResourceNameUtils.GetPrefabName(group));
-			prefab.ToLower();
-			string description = group.GC_GetDescription();
-			SCR_EditableGroupComponent editable = SCR_EditableGroupComponent.Cast(group.FindComponent(SCR_EditableGroupComponent));
-			if (editable && editable.GetInfo())
-				description += " " + editable.GetInfo().GetName();
-			description.ToLower();
-			if (prefab.Contains("chq") || prefab.Contains("coyhq") || description.Contains("company hq") || description.Contains("company headquarters"))
-				command.Insert(group);
-			else if (prefab.Contains("phq") || prefab.Contains("plhq") || prefab.Contains("plt_hq") || description.Contains("platoon hq") || description.Contains("platoon headquarters"))
-				platoon.Insert(group);
-			else
-				squads.Insert(group);
-		}
-		map<SCR_AIGroup, ref array<SCR_AIGroup>> children = new map<SCR_AIGroup, ref array<SCR_AIGroup>>();
-		array<SCR_AIGroup> unassigned = {};
-		foreach (SCR_AIGroup unit : squads)
-		{
-			SCR_AIGroup parent;
-			int highest = -1;
-			int count = 0;
-			bool missingBoundary = false;
-			SCR_AIGroup only;
-			foreach (SCR_AIGroup hq : platoon)
-			{
-				if (companyIndex.Get(unit) < 0 || platoonIndex.Get(unit) < 0 || companyIndex.Get(hq) != companyIndex.Get(unit) || platoonIndex.Get(hq) != platoonIndex.Get(unit))
-					continue;
-				count++;
-				only = hq;
-				int marker = squadIndex.Get(hq);
-				if (marker < 0)
-					missingBoundary = true;
-				if (marker < 0 || marker < highest || marker > squadIndex.Get(unit))
-					continue;
-				if (marker == highest)
-					parent = null;
-				else
-					parent = hq;
-				highest = marker;
-			}
-			if (count == 1)
-				parent = only;
-			else if (missingBoundary)
-				parent = null;
-			if (!parent)
-			{
-				unassigned.Insert(unit);
-				continue;
-			}
-			array<SCR_AIGroup> members = children.Get(parent);
-			if (!members)
-			{
-				members = {};
-				children.Set(parent, members);
-			}
-			members.Insert(unit);
-		}
-
-		array<SCR_AIGroup> ordered = {};
-		foreach (int index : companies)
-		{
-			foreach (SCR_AIGroup commandGroup : command)
-			{
-				if (companyIndex.Get(commandGroup) == index)
-					ordered.Insert(commandGroup);
-			}
-			foreach (SCR_AIGroup leader : platoon)
-			{
-				if (companyIndex.Get(leader) != index)
-					continue;
-				ordered.Insert(leader);
-				array<SCR_AIGroup> assigned = children.Get(leader);
-				if (assigned)
-					ordered.InsertAll(assigned);
-			}
-			foreach (SCR_AIGroup other : unassigned)
-			{
-				if (companyIndex.Get(other) == index)
-					ordered.Insert(other);
-			}
-		}
-		return ordered;
-	}
-
 	//------------------------------------------------------------------------------------------------
 	protected bool HasCurrentGroupTopology()
 	{
 		if (!m_LobbyManager || m_SelectedFactionKey.IsEmpty())
 			return m_aGroupCards.IsEmpty();
 
-		array<SCR_AIGroup> groups = GetDisplayGroups();
+		array<SCR_AIGroup> groups = m_LobbyManager.GetGroupsForFaction(m_SelectedFactionKey);
 		if (groups.Count() != m_aGroupCards.Count())
 			return false;
 
@@ -581,7 +472,7 @@ class GC_Lobby_SlottingMenu : GC_LobbyPhaseMenu
 			return;
 		}
 
-		foreach (SCR_AIGroup group : GetDisplayGroups())
+		foreach (SCR_AIGroup group : m_LobbyManager.GetGroupsForFaction(m_SelectedFactionKey))
         {
             if (!group)
                 continue;

@@ -149,6 +149,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	protected ref map<int, int> m_mPendingRoleAttempts = new map<int, int>();
 	protected ref set<int> m_sPendingAffiliationPlayers = new set<int>();
 	protected ref set<Faction> m_sPendingFactionPresentation = new set<Faction>();
+	protected bool m_bCallsignOrderChanged;
 	//! Cleanup ownership only; membership remains in the native groups manager.
 	protected ref set<SCR_AIGroup> m_NativeGroupRegistrations = new set<SCR_AIGroup>();
 	protected bool m_bBriefingSpawnQueued;
@@ -1071,7 +1072,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
 		if (phase == SCR_EGameModeState.PREGAME || phase == SCR_EGameModeState.SLOTTING || phase == SCR_EGameModeState.BRIEFING)
 		{
-			if (phase == SCR_EGameModeState.BRIEFING)
+			if (phase == SCR_EGameModeState.BRIEFING && !m_aPendingBriefingSpawns.Contains(slot))
 				SpawnSlotEntity(slot, false);
 			SetSpectator(playerId, true);
 			return;
@@ -1365,11 +1366,38 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		m_aPendingBriefingSpawns.Clear();
+		// Resolve the stable group ID when a slot's live pointer is transient.
+		map<SCR_AIGroup, ref array<ref GC_Slot>> byGroup = new map<SCR_AIGroup, ref array<ref GC_Slot>>();
+		array<GC_Slot> unresolved = {};
 		foreach (GC_Slot slot : m_Roster.GetSlots())
 		{
-			if (slot && slot.HasClaim() && !slot.IsKIA() && !slot.GetEntity())
-				m_aPendingBriefingSpawns.Insert(slot);
+			if (!slot || !slot.HasClaim() || slot.IsKIA() || slot.GetEntity())
+				continue;
+
+			SCR_AIGroup group = ResolveSlotGroup(slot);
+			if (!group)
+			{
+				unresolved.Insert(slot);
+				continue;
+			}
+			array<ref GC_Slot> members = byGroup.Get(group);
+			if (!members)
+			{
+				members = {};
+				byGroup.Set(group, members);
+			}
+			GC_LobbyRoster.InsertSlotByIndex(members, slot);
 		}
+		foreach (SCR_AIGroup orderedGroup : m_Roster.GetGroupsByCallsign())
+		{
+			array<ref GC_Slot> orderedSlots = byGroup.Get(orderedGroup);
+			if (!orderedSlots)
+				continue;
+			foreach (GC_Slot member : orderedSlots)
+				m_aPendingBriefingSpawns.Insert(member);
+		}
+		// Give pending references a chance to resolve at spawn time.
+		m_aPendingBriefingSpawns.InsertAll(unresolved);
 
 		GetGame().GetCallqueue().Remove(ProcessBriefingSlotSpawns);
 		m_bBriefingSpawnQueued = false;
@@ -1395,7 +1423,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		while (count < BRIEFING_SPAWN_BATCH_SIZE && !m_aPendingBriefingSpawns.IsEmpty() && (count == 0 || System.GetTickCount(started) < 2))
 		{
 			GC_Slot slot = m_aPendingBriefingSpawns[0];
-			m_aPendingBriefingSpawns.Remove(0);
+			m_aPendingBriefingSpawns.RemoveOrdered(0);
 			if (slot && m_Roster.ContainsSlot(slot) && slot.HasClaim() && !slot.IsKIA() && !slot.GetEntity())
 				SpawnSlotEntity(slot, m_bStartGamePending);
 			count++;
@@ -1666,6 +1694,9 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
             return;
 
         group.GetOnFactionChanged().Insert(OnGroupFactionChanged);
+		SCR_CallsignGroupComponent callsign = SCR_CallsignGroupComponent.Cast(group.FindComponent(SCR_CallsignGroupComponent));
+		if (callsign)
+			callsign.GetOnCallsignChanged().Insert(OnGroupCallsignChanged);
     }
 
     protected void SubscribeToGroupPlayerEvents()
@@ -1680,7 +1711,23 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
             return;
 
         group.GetOnFactionChanged().Remove(OnGroupFactionChanged);
+		SCR_CallsignGroupComponent callsign = SCR_CallsignGroupComponent.Cast(group.FindComponent(SCR_CallsignGroupComponent));
+		if (callsign)
+			callsign.GetOnCallsignChanged().Remove(OnGroupCallsignChanged);
     }
+
+	//------------------------------------------------------------------------------------------------
+	//! Native assignment and JIP replication may finish after registration.
+	protected void OnGroupCallsignChanged(int company, int platoon, int squad, int number, ERoleCallsign role)
+	{
+		if (m_bShutdown || GetManager() != this)
+			return;
+
+		m_Roster.InvalidateCallsignOrder();
+		// The native callback has no group argument. Coalesce one topology refresh.
+		m_bCallsignOrderChanged = true;
+		QueueAffiliationPresentation(-1, null);
+	}
 
     protected void UnsubscribeFromGroupPlayerEvents()
     {
@@ -1811,6 +1858,11 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		ReconcileFactionReadiness();
+		if (m_bCallsignOrderChanged)
+		{
+			m_bCallsignOrderChanged = false;
+			m_OnFactionTopologyChanged.Invoke(null);
+		}
 		foreach (int playerId : m_sPendingAffiliationPlayers)
 		{
 			RefreshPlayerRadio(playerId);
@@ -5133,7 +5185,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 				targetSlot.SetState(GC_SlotState.RESERVED);
 		}
         SetPlayerVoiceChannel(playerId, GC_VoiceChannelType.GROUP, targetGroup.GetFaction().GetFactionKey(), Replication.FindItemId(targetGroup));
-		if (phase == SCR_EGameModeState.BRIEFING && !targetSlot.GetEntity())
+		if (phase == SCR_EGameModeState.BRIEFING && !targetSlot.GetEntity() && !m_aPendingBriefingSpawns.Contains(targetSlot))
 			SpawnSlotEntity(targetSlot, false);
 		else if (phase == SCR_EGameModeState.GAME)
 		{

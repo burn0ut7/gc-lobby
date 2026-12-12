@@ -8,7 +8,7 @@ modded class SCR_AIGroup : ChimeraAIGroup
 	[Attribute("", UIWidgets.EditBox, "Description shown below the group call sign, for example Weapons team.", category: "GC Lobby")]
 	protected string m_sGC_Description;
 
-	[Attribute("", UIWidgets.EditBox, "Manual group call sign. Takes priority over faction call signs in GC Lobby.", category: "GC Lobby")]
+	[Attribute("", UIWidgets.EditBox, "Display this name instead of the faction call sign. Company, platoon and squad indices still determine roster and spawn order.", category: "GC Lobby")]
 	protected string m_sGC_ManualCallsign;
 
 	// Keep the serialized field names so existing authored indices survive.
@@ -52,15 +52,23 @@ modded class SCR_AIGroup : ChimeraAIGroup
 		if (!GC_LobbyGameMode.GetGameMode() || !GC_GetManualCallsign().IsEmpty())
 			return false;
 
-		if (!GC_ParseCallsignIndex(m_iGC_CallsignCompany, company)
-			|| !GC_ParseCallsignIndex(m_iGC_CallsignPlatoon, platoon)
-			|| !GC_ParseCallsignIndex(m_iGC_CallsignSquad, squad))
+		if (!GC_ReadCallsignIndices(company, platoon, squad))
 		{
 			PrintFormat("GC | Call sign | invalid indices for %1: %2/%3/%4; using automatic assignment", GetName(), m_iGC_CallsignCompany, m_iGC_CallsignPlatoon, m_iGC_CallsignSquad, level: LogLevel.WARNING);
 			return false;
 		}
 
 		return company >= 0 || platoon >= 0 || squad >= 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Read the authored hierarchy independently of the manual label and native pool availability.
+	bool GC_ReadCallsignIndices(out int company, out int platoon, out int squad)
+	{
+		return GC_LobbyGameMode.GetGameMode()
+			&& GC_ParseCallsignIndex(m_iGC_CallsignCompany, company)
+			&& GC_ParseCallsignIndex(m_iGC_CallsignPlatoon, platoon)
+			&& GC_ParseCallsignIndex(m_iGC_CallsignSquad, squad);
 	}
 
 	//------------------------------------------------------------------------------------------------
