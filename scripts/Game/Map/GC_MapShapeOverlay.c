@@ -12,6 +12,8 @@ class GC_MapShapeOverlay
 	protected float m_fCanvasWidth;
 	protected float m_fCanvasHeight;
 	protected ref array<ref CanvasWidgetCommand> m_aCommands = {};
+	//! Commands submitted to the canvas: m_aCommands without empty fill slots and fills too small to triangulate.
+	protected ref array<ref CanvasWidgetCommand> m_aDrawCommands = {};
 	protected ref array<int> m_aColors = {}, m_aFills = {};
 	protected ref array<bool> m_aInverted = {};
 	protected ref array<string> m_aNames = {};
@@ -203,7 +205,9 @@ class GC_MapShapeOverlay
 				}
 				outside.m_iColor = fills[index];
 			}
-			else
+			// Outline-only shapes (fill disabled, so a transparent fill color) have nothing to fill, but the
+			// canvas still triangulates every polygon command: an open or collinear line fails every frame.
+			else if (((fills[index] >> 24) & 0xFF) != 0)
 			{
 				PolygonDrawCommand fill = PolygonDrawCommand.Cast(m_aCommands[index * 2]);
 				if (!fill)
@@ -214,6 +218,8 @@ class GC_MapShapeOverlay
 				fill.m_iColor = fills[index];
 				fill.m_Vertices = line.m_Vertices;
 			}
+			else
+				m_aCommands[index * 2] = null;
 			line.m_iColor = colors[index];
 			line.m_iOutlineColor = colors[index] & 0x00FFFFFF;
 			if (line.m_Vertices.Count() != count * 2)
@@ -338,6 +344,7 @@ class GC_MapShapeOverlay
 		m_fCanvasWidth = canvasWidth;
 		m_fCanvasHeight = canvasHeight;
 		int offset;
+		m_aDrawCommands.Clear();
 		array<vector> labelPositions = {};
 		array<float> labelWidths = {};
 		foreach (int index, int count : m_aCounts)
@@ -359,6 +366,10 @@ class GC_MapShapeOverlay
 			{
 				GC_MapShapeOutsideFill.Build(line.m_Vertices, canvasWidth, canvasHeight, outside);
 			}
+			CanvasWidgetCommand fillCommand = m_aCommands[index * 2];
+			if (fillCommand && (outside || HasFillArea(line.m_Vertices)))
+				m_aDrawCommands.Insert(fillCommand);
+			m_aDrawCommands.Insert(line);
 			if (m_aLabels.IsIndexValid(index) && m_aLabels[index])
 			{
 				vector center;
@@ -394,7 +405,24 @@ class GC_MapShapeOverlay
 			}
 			offset += count;
 		}
-		m_Canvas.SetDrawCommands(m_aCommands);
+		m_Canvas.SetDrawCommands(m_aDrawCommands);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A small filled shape projects to a sub-pixel polygon when the map is zoomed out, and the canvas cannot
+	//! triangulate it. Skip the fill for that projection; the outline still draws.
+	protected static bool HasFillArea(array<float> vertices)
+	{
+		int count = vertices.Count() / 2;
+		if (count < 3)
+			return false;
+		float area;
+		for (int i; i < count; i++)
+		{
+			int next = (i + 1) % count;
+			area += vertices[i * 2] * vertices[next * 2 + 1] - vertices[next * 2] * vertices[i * 2 + 1];
+		}
+		return Math.AbsFloat(area) >= 2;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -417,6 +445,7 @@ class GC_MapShapeOverlay
 		m_fCanvasWidth = 0;
 		m_fCanvasHeight = 0;
 		m_aCommands.Clear();
+		m_aDrawCommands.Clear();
 		m_bProjectionDirty = false;
 		m_ReadyMapParent = null;
 	}
