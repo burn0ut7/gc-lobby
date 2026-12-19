@@ -221,7 +221,7 @@ class GC_CreateMissionHeaderPlugin : WorkbenchPlugin
 			return false;
 
 		string file = string.Format("GC_Runtime_%1_%2.txt", System.GetUnixTime(), Math.RandomInt(0, 1000000));
-		ProcessHandle process = Workbench.RunProcess("\"" + helper + "\"" + GC_ModWorkflow.ProjectArguments() + " --header \"" + header + "\" --receipt \"" + profile + "/" + file + "\"");
+		ProcessHandle process = Workbench.RunProcess("\"" + helper + "\"" + GC_ModWorkflow.ProjectArguments() + WorkshopArgument() + " --header \"" + header + "\" --receipt \"" + profile + "/" + file + "\"");
 		if (!process)
 			return false;
 
@@ -247,6 +247,32 @@ class GC_CreateMissionHeaderPlugin : WorkbenchPlugin
 		input.Close();
 		FileIO.DeleteFile(path);
 		return !roots.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The helper defaults to %USERPROFILE%/Documents, which misses a Documents folder moved elsewhere, such as into OneDrive.
+	//! $profile: is <My Games>/ArmaReforgerWorkbench/profile, so the Workshop addons are in <My Games>/ArmaReforger/addons.
+	protected string WorkshopArgument()
+	{
+		string path;
+		if (!Workbench.GetAbsolutePath("$profile:", path))
+			return string.Empty;
+
+		path.Replace("\\", "/");
+		while (path.EndsWith("/"))
+			path = path.Substring(0, path.Length() - 1);
+		for (int i = 0; i < 2; i++)
+		{
+			int slash = path.LastIndexOf("/");
+			if (slash < 1)
+				return string.Empty;
+			path = path.Substring(0, slash);
+		}
+		path += "/ArmaReforger/addons";
+		if (!FileIO.FileExists(path))
+			return string.Empty;
+
+		return " --workshop \"" + path + "\"";
 	}
 
 	//------------------------------------------------------------------------------------------------
