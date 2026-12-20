@@ -58,6 +58,27 @@ class MissionDependencyTests(unittest.TestCase):
         self.assertEqual(len(self.template["game"]["mods"]), 1)
         self.assertNotIn(self.ids["Unused"], [m["modId"] for m in config["game"]["mods"]])
 
+    def test_empty_project_slots_across_mission_tools(self):
+        from build_mission_package import read_project
+        from server_plan import projects
+
+        path = self.projects[4]
+        extra = self.ids["Unused"]
+        path.write_text(path.read_text().replace('"58D0FB3206B6F859"', f'"" "{extra}" "" ""'))
+        self.assertIn(extra, {m["modId"] for m in self.scan()["mods"]})
+        self.assertEqual(read_project(path.parent)[2], {extra})
+        self.assertEqual(projects([path])[self.ids["Attachments"]]["dependencies"], [extra])
+        output = self.folder / "collection.gproj"
+        write_collection([path], "FFFFFFFFFFFFFFFF", output)
+        self.assertIn(extra, output.read_text())
+        self.assertNotIn('""', output.read_text())
+
+        original = path.read_text()
+        for invalid in (" ", "bad"):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "Invalid addon GUID"):
+                path.write_text(original.replace('""', f'"{invalid}"', 1))
+                self.scan()
+
     def test_native_dependencies_override_empty_server_data(self):
         project = self.projects[4]
         project.write_text(project.read_text().replace('"58D0FB3206B6F859"', f'"58D0FB3206B6F859" "{self.ids["Unused"]}"'))

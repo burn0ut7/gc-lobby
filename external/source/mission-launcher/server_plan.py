@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import uuid
 
-from mission_launch import VANILLA, digest, field, guid, reference, root, unquote
+from mission_launch import VANILLA, digest, field, guid, project_dependencies, reference, root, unquote
 
 COLLECTIONS = {"GlobalConflictsWorkbench", "GlobalConflictsWorkshop"}
 VERSION = r"[0-9]+(?:\.[0-9]+){1,3}"
@@ -66,7 +66,7 @@ def projects(paths):
         names.add(name.casefold())
         version = project_version(path, identity)
         result[identity] = {"id": name, "version": version, "project": str(path), "projectSha256": digest(path),
-                            "dependencies": [guid(unquote(v)) for v in field(body, "Dependencies", True)]}
+                            "dependencies": project_dependencies(body)}
     return result
 
 

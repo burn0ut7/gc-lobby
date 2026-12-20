@@ -57,6 +57,18 @@ try {
         try { Get-Dependencies $index @('665D1AA55B5D8076'); throw 'Accepted missing dependency.' }
         catch { if ($_.Exception.Message -notlike '*Cannot verify dependency 672166DE5926F11F*') { throw } }
     }
+    # A new mission can depend on unrelated projects with empty slots at any depth.
+    & {
+        $folder = [IO.Directory]::CreateDirectory((Join-Path $root 'Synthetic')).FullName
+        $header = Join-Path $folder 'NewMission.conf'
+        'GameProject { ID "Demo" GUID "1111111111111111" Dependencies { "" "2222222222222222" "" } }' | Set-Content "$folder/addon.gproj"
+        'GC_MissionHeader { World "{4444444444444444}Worlds/Test.ent" m_aRuntimeAddonIds { "1111111111111111" } }' | Set-Content $header
+        'MetaFileClass { Name "{3333333333333333}NewMission.conf" }' | Set-Content "$header.meta"
+        'GameProject { ID "Library" GUID "2222222222222222" Dependencies { "" "" } }' | Set-Content "$root/library.gproj"
+        '{"game":{"mods":[]}}' | Set-Content "$root/empty.json"
+        $plan = & $launcher $header -Local -PlanOnly -Config "$root/empty.json" -Project "$root/library.gproj" -ProfileDirectory $root
+        if (($plan.localAddonIds -join ',') -ne '1111111111111111,2222222222222222') { throw 'Unexpected synthetic mission dependencies.' }
+    }
     $extra='CCCCCCCCCCCCCCCC'
     $choice=@{standard=$false;exclude=@($csi);include=@($extra);optional=@($extra)}
     $job=@{scenario=$metadata.scenario;world=$metadata.world;modSelection=$choice}

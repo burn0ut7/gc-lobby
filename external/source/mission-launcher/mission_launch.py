@@ -128,6 +128,12 @@ def guid(value):
     return value.upper()
 
 
+def project_dependencies(body):
+    """Match the launcher: only empty GameProject dependency slots are optional."""
+    values = (unquote(token) for token in field(body, "Dependencies", True))
+    return [guid(value) for value in values if value != ""]
+
+
 def reference(value):
     match = REFERENCE.fullmatch(value)
     if not match:
@@ -161,7 +167,7 @@ class Scanner:
                 raise ValueError(f"Duplicate addon identity: {addon}")
             self.projects[addon] = {"path": path, "id": field(body, "ID"),
                 "name": field(body, "TITLE"),
-                "dependencies": [guid(unquote(v)) for v in field(body, "Dependencies", True)]}
+                "dependencies": project_dependencies(body)}
         # Index metadata only. Do not recursively read unrelated assets.
         for addon, project in self.projects.items():
             metadata = source_metadata(project["path"].parent)
@@ -379,7 +385,7 @@ def write_collection(projects, addon_guid, output):
         if heading != ["GameProject"]:
             raise ValueError(f"Unsupported project: {path}")
         dependencies.add(guid(field(body, "GUID")))
-        dependencies.update(guid(unquote(v)) for v in field(body, "Dependencies", True))
+        dependencies.update(project_dependencies(body))
     addon_guid = guid(addon_guid)
     if addon_guid in dependencies or addon_guid in VANILLA:
         raise ValueError("Collection must have its own new addon identity")

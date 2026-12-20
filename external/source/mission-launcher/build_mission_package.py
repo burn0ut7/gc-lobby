@@ -14,7 +14,7 @@ from pathlib import Path
 
 from mission_factions import (FactionSelection, MissionRoster, faction_config_text, faction_resources, native_closure,
                              packed_entries, packed_faction_text, shared_factions, unit_slots)
-from mission_launch import NATIVE, QUALIFIED, STOCK, TEXT, TOKEN, block, field, guid, native_field_span, root, tokens, unquote
+from mission_launch import NATIVE, QUALIFIED, STOCK, TEXT, TOKEN, block, field, guid, native_field_span, project_dependencies, root, tokens, unquote
 
 # RadioShortage overrides other addons' resources with identical identities
 # while its project declares only the base game. Authored requirements still
@@ -62,7 +62,7 @@ def read_project(folder):
     return (
         guid(field(data, "GUID")),
         field(data, "ID"),
-        {guid(unquote(v)) for v in field(data, "Dependencies", True)},
+        set(project_dependencies(data)),
     )
 
 
