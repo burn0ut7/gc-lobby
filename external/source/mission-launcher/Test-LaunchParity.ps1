@@ -40,6 +40,23 @@ try {
         if ($managed.mods | Where-Object { $_.PSObject.Properties['version'] }) { throw 'Workshop launch pinned a mod version.' }
     }
     Write-Output 'Manual and managed plans match before and after editing the server baseline.'
+    # Reproduce the empty slots in Chernarus Minus and Minus Building Pack.
+    & {
+        $null = . $launcher @options
+        $map = Join-Path $root 'map.gproj'
+        $pack = Join-Path $root 'pack.gproj'
+        'GameProject { ID "ChernarusMinus" GUID "665D1AA55B5D8076" Dependencies { "672166DE5926F11F" "" } }' | Set-Content $map
+        'GameProject { ID "MinusBuildingPack" GUID "672166DE5926F11F" Dependencies { "58D0FB3206B6F859" "" } }' | Set-Content $pack
+        $index = Get-Projects @($map,$pack) @()
+        $found = Get-Dependencies $index @('665D1AA55B5D8076')
+        if ($found.Count -ne 2 -or !$found.ContainsKey('672166DE5926F11F')) { throw 'Lost a real dependency.' }
+        $index['672166DE5926F11F'].dependencies = @('bad')
+        try { Get-Dependencies $index @('665D1AA55B5D8076'); throw 'Accepted malformed dependency.' }
+        catch { if ($_.Exception.Message -notlike "*Invalid addon GUID 'bad'*MinusBuildingPack*") { throw } }
+        $index.Remove('672166DE5926F11F')
+        try { Get-Dependencies $index @('665D1AA55B5D8076'); throw 'Accepted missing dependency.' }
+        catch { if ($_.Exception.Message -notlike '*Cannot verify dependency 672166DE5926F11F*') { throw } }
+    }
     $extra='CCCCCCCCCCCCCCCC'
     $choice=@{standard=$false;exclude=@($csi);include=@($extra);optional=@($extra)}
     $job=@{scenario=$metadata.scenario;world=$metadata.world;modSelection=$choice}

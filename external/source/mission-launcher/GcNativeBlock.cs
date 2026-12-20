@@ -121,6 +121,13 @@ public sealed class GcNativeBlock
         return result.ToArray();
     }
 
+    // Workshop projects such as Chernarus Minus contain empty dependency slots.
+    // Keep all nonempty values for strict GUID validation during traversal.
+    public string[] ProjectDependencies()
+    {
+        return Array.FindAll(Strings("Dependencies"), id => id.Length != 0);
+    }
+
     public IEnumerable<GcNativeBlock> Rows(string type)
     {
         for (int i = first; i < end; i++)

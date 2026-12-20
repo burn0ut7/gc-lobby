@@ -297,7 +297,7 @@ function Get-GitHubMission($requested) {
         Set-Field $data githubOwner $ownerId
         Set-Field $data githubHeaderTextHash (Get-SourceTextHash $headerFile)
         $owner = [GcNativeBlock]::Read($projectFile,'GameProject')
-        Set-Field $data githubOwnerDependencies @($owner.Strings('Dependencies') | Sort-Object -Unique)
+        Set-Field $data githubOwnerDependencies @($owner.ProjectDependencies() | Sort-Object -Unique)
         Write-Host "Using GC Missions Dev header at $revision (Workshop addon $ownerId)."
         return $data
     } catch {
@@ -557,12 +557,13 @@ function Get-Projects($paths, $directories) {
     $index = @{}
     foreach ($path in @($paths | Where-Object { $_ } | ForEach-Object { (Get-Item -LiteralPath $_).FullName } | Sort-Object -Unique)) {
         $native = [GcNativeBlock]::Read($path,'GameProject')
-        $id = Get-AddonGuid $native.Text('GUID')
+        try { $id = Get-AddonGuid $native.Text('GUID') }
+        catch { throw "$($_.Exception.Message) in $path" }
         $name = $native.Text('ID')
         if ($index.ContainsKey($id) -or $name -notmatch '^[a-z0-9_.-]{1,128}$' -or $name -in @('.','..')) {
             throw "Invalid or duplicate addon project $name/$id"
         }
-        $index[$id] = [pscustomobject]@{name=$name; directory=(Split-Path $path); dependencies=$native.Strings('Dependencies')}
+        $index[$id] = [pscustomobject]@{name=$name; directory=(Split-Path $path); dependencies=$native.ProjectDependencies()}
     }
     $index
 }
@@ -589,7 +590,10 @@ function Get-Dependencies($index, $roots) {
         }
         $namesSeen[$addon.name] = $true
         $closure[$id] = $addon
-        foreach ($dependency in $addon.dependencies) { $pending.Push($dependency) }
+        foreach ($dependency in $addon.dependencies) {
+            try { $pending.Push((Get-AddonGuid $dependency)) }
+            catch { throw "$($_.Exception.Message) in Dependencies of $($addon.name) ($id) at $($addon.directory)" }
+        }
     }
     $closure
 }
