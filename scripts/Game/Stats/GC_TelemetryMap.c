@@ -519,18 +519,13 @@ class GC_TelemetryMap
 			m_Snapshot.m_bDrawingsAvailable = true;
 			return;
 		}
-		SCR_MapEntity mapEntity = SCR_MapEntity.Cast(GetGame().GetMapManager());
-		if (!mapEntity)
-			return;
-		m_vDrawingMapSize = mapEntity.Size();
-		if (m_vDrawingMapSize[0] <= 0 || m_vDrawingMapSize[2] <= 0)
+		if (!GC_TelemetryDrawings.GetMapExtents(m_vDrawingMapSize, m_vDrawingMapOffset))
 			return;
 		if (rows.Count() > 4096)
 		{
 			recorder.Stop("overflow");
 			return;
 		}
-		m_vDrawingMapOffset = mapEntity.Offset();
 		// The native cache appends and removes immutable rows. Copy the references
 		// once so a snapshot remains coherent across recorder frames.
 		m_aDrawingRows = {};

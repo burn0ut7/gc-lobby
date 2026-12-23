@@ -22,16 +22,21 @@ class GC_TelemetryDrawings
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Load native map extents during world startup. A dedicated server never opens the map UI.
-	static void InitializeMap()
+	//! Map size and offset from the terrain itself. MapEntity knows them only after AbsorbData(),
+	//! which a dedicated server never needs otherwise and which does not finish on some terrains.
+	static bool GetMapExtents(out vector size, out vector offset)
 	{
-		typename syncType = "TILW_DrawingSyncComponent".ToType();
-		BaseGameMode mode = GetGame().GetGameMode();
-		if (!syncType || !mode || !mode.FindComponent(syncType))
-			return;
-		SCR_MapEntity mapEntity = SCR_MapEntity.Cast(GetGame().GetMapManager());
-		if (mapEntity && mapEntity.Size()[0] <= 0)
-			mapEntity.AbsorbData();
+		GenericWorldEntity worldEntity = GetGame().GetWorldEntity();
+		if (!worldEntity)
+			return false;
+		GenericTerrainEntity terrain = worldEntity.GetTerrain(0, 0);
+		if (!terrain)
+			return false;
+		vector mins, maxs;
+		terrain.GetTerrainBoundBox(mins, maxs);
+		size = maxs - mins;
+		offset = mins;
+		return size[0] > 0 && size[2] > 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
