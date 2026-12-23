@@ -5,6 +5,8 @@ description: Design, build, port, test, review and submit Global Conflicts Arma 
 
 # GC Missions
 
+**Before starting a new mission or major project**, fetch and check each GC mod against its GitHub upstream (`dev` for Core, Units, Missions and Workshop, `main` for Lobby). Bring in upstream updates, preserve local commits and edits, and verify each checkout includes the latest upstream commit. Flag any blocked sync, conflict or proposed squash. Group related decisions and ask Gray which changes or behavior to keep before resolving conflicts or squashing. Review items individually on request.
+
 Keep Workbench and World Editor at full native resolution throughout launch, Play, Reload and capture. Preserve the monitor, maximized state, window bounds, dock layout and UI scale. For MCP screenshots use `maxDimension=3840` and verify that output dimensions match the source. If the source exceeds the capture limit, report it and leave the editor unchanged. Only change resolution when Gray explicitly requests it.
 
 Use **$reforger** for source research, scripting, Workbench and live verification. Use Reforger MCP directly. Never use Computer Use or desktop-control substitutes. Preserve existing work and respect the requested scope.
