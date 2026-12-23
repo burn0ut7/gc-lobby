@@ -1,8 +1,9 @@
 //! Owns the asynchronous map-pan/zoom lifecycle for briefing marker links.
 class GC_BriefingMapFocusController
 {
-	protected static const float PAN_DURATION = 1.6;
-	protected static const float ZOOM_DURATION = 2.8;
+	protected static const float FOCUS_SPEED = 1.4;
+	protected static const float PAN_DURATION = 1.6 / FOCUS_SPEED;
+	protected static const float ZOOM_DURATION = 2.8 / FOCUS_SPEED;
 	// Six standard wheel-down steps in SCR_MapCursorModule (0.94^6).
 	protected static const float FOCUS_ZOOM_SCALE = 0.69;
 	protected static const float TARGET_SCREEN_FRACTION = 0.34;
