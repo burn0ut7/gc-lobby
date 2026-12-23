@@ -299,7 +299,7 @@ modded class GC_LobbyManager
 			notice.m_sTextOrName = "End conditions have been met:\n" + WidgetManager.Translate(faction.GetFactionName()) + " " + result + ".";
 			return GC_SendMissionMessage(notice);
 		}
-		return EnterPostGame(data, action.m_sEndMessage, action.m_bFinishImmediately, action.m_sMessageTitle);
+		return EnterPostGame(data, action.m_sEndMessage, action.m_bFinishImmediately, action.m_sMessageTitle, action.m_iAmount);
 	}
 
 	//------------------------------------------------------------------------------------------------

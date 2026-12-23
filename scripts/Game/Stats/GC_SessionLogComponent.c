@@ -24,6 +24,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	protected ref map<string, ref GC_SpectatorEventBuffer> m_mPersonalEvents = new map<string, ref GC_SpectatorEventBuffer>();
 	protected bool m_bSpectatorUpdateQueued;
 	ref ScriptInvoker m_OnSpectatorCombat = new ScriptInvoker();
+	//! Server only: each recorded death after its credit is settled.
+	ref ScriptInvoker m_OnDeathRecorded = new ScriptInvoker();
 	protected int m_iRevision;
 	protected int m_iDropped;
 	protected int m_iPendingCount;
@@ -403,6 +405,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		ForgetDamage(victim);
 		if (m_Telemetry && entry.m_iSequence > 0)
 			m_Telemetry.RecordDeath(entry, victim, killer);
+		m_OnDeathRecorded.Invoke(entry);
 	}
 
 	//------------------------------------------------------------------------------------------------

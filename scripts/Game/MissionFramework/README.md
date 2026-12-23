@@ -49,6 +49,12 @@ the player activates the action from inside it.
 4. Implement `protected bool StartLocal(int elapsedMs)` and `protected void StopLocal()` on the mission component. Own a separate player per anchor. Bind to the anchor's origin. At zero start normally, including time-zero cues. For a positive offset, seek silently to the lesser of elapsed and duration, then resume only if time remains. Hold the final pose for a late arrival. Release props, sounds, emitters and callbacks on stop or failed start.
 5. Test outside, inside, re-entry, late arrival and Match exit. The server replicates a revision and server timestamp. Each client renders locally. Early cues can be skipped in transit, so leave a lead-in before an important one-shot. Keep collision, gameplay consequences and subsequent rules on the server. The action reports acceptance of a start, independent of local rendering success.
 
+## Ending options
+
+**End Mission Action > Countdown Seconds** sets the time between an ending and the debrief. The default is 120. Admins can still adjust, cancel or force the ending.
+
+Add `GC_IncidentReportComponent` to a mission's `GC_LobbyGameMode` to give its debrief a page listing the players who killed teammates or civilians. Missions without the component are unchanged. Player victims are named; AI victims are only counted. **Title** names the page (default "Incident report") and **Civilian Faction** sets which faction counts as civilians (default `CIV`). Kills use the credit already settled for the debrief statistics, so the page has no data on servers that turn statistics off.
+
 ## Finding the execution path
 
 ### Area Control and the capture HUD

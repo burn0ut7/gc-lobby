@@ -131,6 +131,15 @@ modded class GC_MissionStatsComponent
 				status = "Combat log unavailable";
 			return;
 		}
+		if (kind == "incidents")
+		{
+			GC_IncidentReportComponent incidents = GC_IncidentReportComponent.GetInstance();
+			if (incidents && subject.IsEmpty() && filter == 0)
+				incidents.ReadIncidents(cursor, rows, next, status);
+			else
+				status = "Unavailable";
+			return;
+		}
 		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(requester);
 		if (kind == "player" || kind == "combat")
 		{

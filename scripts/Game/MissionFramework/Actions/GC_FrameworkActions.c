@@ -122,7 +122,7 @@ class GC_ResetRandomChanceAction : GC_ActionBase
 [BaseContainerProps(), BaseContainerCustomStringTitleField("End Mission Action")]
 class GC_EndMissionAction : GC_ActionBase
 {
-	[Attribute("0", UIWidgets.ComboBox, "Starts a two-minute mission-ending countdown. Admins can adjust, cancel or force it. The match and statistics stay active until the countdown finishes. Has no effect before Match, while another ending is pending, or after the mission has ended.", enums: {ParamEnum("Mission complete", "0"), ParamEnum("Faction victory", "1"), ParamEnum("Faction defeat", "2"), ParamEnum("Faction draw", "3"), ParamEnum("Mission failed", "4")})]
+	[Attribute("0", UIWidgets.ComboBox, "Starts the mission-ending countdown. Admins can adjust, cancel or force it. The match and statistics stay active until the countdown finishes. Has no effect before Match, while another ending is pending, or after the mission has ended.", enums: {ParamEnum("Mission complete", "0"), ParamEnum("Faction victory", "1"), ParamEnum("Faction defeat", "2"), ParamEnum("Faction draw", "3"), ParamEnum("Mission failed", "4")})]
 	int m_iResult;
 	[Attribute("", UIWidgets.Auto, "Select the winning faction for Faction victory or the affected factions for Faction defeat or Faction draw. A result announcement requires one faction. Mission endings with no entries apply to all registered factions. Mission complete and Mission failed ignore this field when ending the match.")]
 	ref array<FactionKey> m_aWinningFactions;
@@ -133,8 +133,10 @@ class GC_EndMissionAction : GC_ActionBase
 
 	[Attribute("0", UIWidgets.CheckBox, "Announce the faction result to all players and leave Match active.")]
 	bool m_bAnnounceOnly;
-	[Attribute("0", UIWidgets.CheckBox, "Finish the match without the default two-minute countdown. Disable Announce Only when using this option.")]
+	[Attribute("0", UIWidgets.CheckBox, "Finish the match without a countdown. Disable Announce Only when using this option.")]
 	bool m_bFinishImmediately;
+	[Attribute("120", UIWidgets.EditBox, "Seconds between this ending and the debrief. Ignored by Announce Only and Finish Immediately.", params: "1 3600 1")]
+	int m_iCountdownSeconds;
 
 	//------------------------------------------------------------------------------------------------
 	override GC_RuleAction BuildAction()
@@ -144,6 +146,7 @@ class GC_EndMissionAction : GC_ActionBase
 		action.m_iOperation = m_iResult;
 		action.m_bAnnounceResultOnly = m_bAnnounceOnly;
 		action.m_bFinishImmediately = m_bFinishImmediately;
+		action.m_iAmount = m_iCountdownSeconds;
 		action.m_sMessageTitle = m_sCountdownTitle;
 		action.m_sMessageTitle.TrimInPlace();
 		action.m_sEndMessage = m_sMessage;

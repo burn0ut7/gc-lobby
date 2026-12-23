@@ -29,6 +29,9 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 	protected string m_sReportKey;
 	protected string m_sCombatPrefix;
 	protected string m_sPlayerStatus;
+	protected ref array<string> m_aIncidents = {};
+	protected string m_sIncidentStatus;
+	protected int m_iIncidentNext;
 	protected int m_iCombatFilter;
 	protected int m_iPlayerNext;
 	protected int m_iCombatNext;
@@ -66,6 +69,9 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		AddSelection("Your stats", "");
 		AddSelection("Other players", "players");
 		AddSelection("Activity log", "activity");
+		GC_IncidentReportComponent incidents = GC_IncidentReportComponent.GetInstance();
+		if (incidents)
+			AddSelection(incidents.GetTitle(), "incidents");
 		Bind("DebriefBack", "Back");
 		Bind("PlayerActivity", "View activity");
 		Bind("ActivityNewer", "Newer");
@@ -141,6 +147,8 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 			ShowPlayers();
 		else if (m_sFaction == "activity")
 			ShowCombat();
+		else if (m_sFaction == "incidents")
+			ShowIncidents();
 		else
 			ShowOverview();
 	}
@@ -179,6 +187,14 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		Refresh();
 		if (m_iPlayerNext >= 0 && m_Controller)
 			m_Controller.GC_RequestReport("players", "", m_iPlayerNext);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ShowIncidents()
+	{
+		m_sView = "incidents";
+		Refresh();
+		ContinueIncidents();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -253,6 +269,22 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 					GetGame().GetCallqueue().CallLater(ContinuePlayers, 0);
 			}
 		}
+		else if (key.IndexOf("incidents|") == 0)
+		{
+			array<string> fields = {};
+			key.Split("|", fields, false);
+			if (fields[2].ToInt() != m_iIncidentNext)
+				return;
+			m_aIncidents.InsertAll(page.m_aRows);
+			m_iIncidentNext = page.m_iNext;
+			m_sIncidentStatus = page.m_sStatus;
+			if (m_sView == "incidents")
+			{
+				QueueRefresh();
+				if (m_iIncidentNext >= 0)
+					GetGame().GetCallqueue().CallLater(ContinueIncidents, 0);
+			}
+		}
 		else if (key == m_sReportKey && m_sView == "overview")
 		{
 			m_aValues.Clear();
@@ -292,6 +324,12 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 	{
 		if (m_sView == "players" && m_iPlayerNext >= 0 && m_Controller)
 			m_Controller.GC_RequestReport("players", "", m_iPlayerNext);
+	}
+
+	protected void ContinueIncidents()
+	{
+		if (m_sView == "incidents" && m_iIncidentNext >= 0 && m_Controller)
+			m_Controller.GC_RequestReport("incidents", "", m_iIncidentNext);
 	}
 
 	protected void ContinueCombat()
@@ -372,6 +410,8 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		bool overview = m_sView == "overview";
 		bool players = m_sView == "players";
 		bool combat = m_sView == "combat";
+		bool incidents = m_sView == "incidents";
+		bool table = players || combat || incidents;
 		root.FindAnyWidget("DebriefBack").SetVisible((combat && m_sFaction != "activity") || (!players && m_sFaction == "players") || (m_Controller && m_Controller.GC_HasVoteChoices()));
 		foreach (SCR_ButtonBaseComponent selection, string key : m_mSelections)
 			selection.SetToggled(key == m_sFaction, false, false);
@@ -385,8 +425,8 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		root.FindAnyWidget("AmmoScroll").SetVisible(overview);
 		bool showResult = overview && m_sFaction == "all";
 		root.FindAnyWidget("MissionResultTitle").SetVisible(showResult);
-		root.FindAnyWidget("ReportTable").SetVisible(players || combat);
-		root.FindAnyWidget("ReportTableHeader").SetVisible(players || combat);
+		root.FindAnyWidget("ReportTable").SetVisible(table);
+		root.FindAnyWidget("ReportTableHeader").SetVisible(table);
 		root.FindAnyWidget("ReportSort").SetVisible(players);
 		root.FindAnyWidget("ReportDirection").SetVisible(players);
 		root.FindAnyWidget("ReportSortArrow").SetVisible(players);
@@ -400,7 +440,7 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		ImageWidget.Cast(root.FindAnyWidget("ReportSortArrow")).LoadImageFromSet(0, "{3262679C50EF4F01}UI/Textures/Icons/icons_wrapperUI.imageset", direction);
 		float headerTop = 0.135;
 		float rowsTop = 0.185;
-		if (combat && m_sFaction == "activity")
+		if (incidents || (combat && m_sFaction == "activity"))
 		{
 			headerTop = 0.08;
 			rowsTop = 0.13;
@@ -427,11 +467,13 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 			RenderPlayers();
 		else if (combat)
 			RenderCombat();
+		else if (incidents)
+			RenderIncidents();
 		else if (overview)
 			RenderOverview();
 		RenderHeroes();
 		GetGame().GetCallqueue().Remove(AlignReportHeader);
-		if (players || combat)
+		if (table)
 			GetGame().GetCallqueue().CallLater(AlignReportHeader, 0);
 		if (!focusedRow.IsEmpty())
 		{
@@ -460,7 +502,7 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		if (rootWidth <= 0)
 			return;
 		float top = 0.135;
-		if (m_sView == "combat" && m_sFaction == "activity")
+		if (m_sView == "incidents" || (m_sView == "combat" && m_sFaction == "activity"))
 			top = 0.08;
 		// Scroll content reserves its own gutter; use the rendered row's exact width.
 		Widget header = root.FindAnyWidget("ReportTableHeader");
@@ -637,6 +679,19 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		}
 	}
 
+	protected void RenderIncidents()
+	{
+		MakeRow({"Player", "Team kills", "Civilians killed", "Victims"}, "", true);
+		for (int i; i + 4 < m_aIncidents.Count(); i += 5)
+			MakeRow({m_aIncidents[i], m_aIncidents[i + 2], m_aIncidents[i + 3], m_aIncidents[i + 4]}, "", false, m_aIncidents[i + 1]);
+		string status = m_sIncidentStatus;
+		if (m_iIncidentNext >= 0)
+			status = "Loading…";
+		else if (status.IsEmpty() && m_aIncidents.IsEmpty())
+			status = "No teammates or civilians killed by players";
+		SetStatus(status);
+	}
+
 	//------------------------------------------------------------------------------------------------
 	protected void MakeRow(array<string> cells, string id, bool heading = false, string actorFaction = "", string targetFaction = "")
 	{
@@ -648,6 +703,8 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		array<float> widths = {0, 0.40, 0.55, 0.70, 0.85, 1};
 		if (m_sView == "combat")
 			widths = {0, 0.08, 0.24, 0.44, 0.64, 1};
+		else if (m_sView == "incidents")
+			widths = {0, 0.24, 0.36, 0.50, 1};
 		for (int i; i < 6; i++)
 		{
 			TextWidget cell = TextWidget.Cast(row.FindAnyWidget("Cell" + (i + 1)));
@@ -662,7 +719,7 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		}
 		if (!heading)
 		{
-			if (m_sView == "players")
+			if (m_sView == "players" || m_sView == "incidents")
 				ColorName(row, "Cell1", actorFaction);
 			else
 			{
@@ -781,6 +838,7 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		GetGame().GetCallqueue().Remove(AlignReportHeader);
 		GetGame().GetCallqueue().Remove(ContinuePlayers);
 		GetGame().GetCallqueue().Remove(ContinueCombat);
+		GetGame().GetCallqueue().Remove(ContinueIncidents);
 		super.OnMenuClose();
 	}
 }

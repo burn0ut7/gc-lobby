@@ -161,7 +161,7 @@ class GC_RuleAction
 			case GC_ERuleAction.RESET_RANDOM:
 				return !m_sTextOrName.IsEmpty();
 			case GC_ERuleAction.END_MISSION:
-				return m_iOperation >= 0 && m_iOperation <= 4
+				return m_iOperation >= 0 && m_iOperation <= 4 && m_iAmount >= 1 && m_iAmount <= 3600
 					&& m_sMessageTitle.Length() <= 80 && !m_sMessageTitle.Contains("<") && !m_sMessageTitle.Contains(">")
 					&& (!m_bAnnounceResultOnly || (!m_bFinishImmediately && m_iOperation <= 3 && m_aFlagNames && m_aFlagNames.Count() == 1))
 					&& m_sEndMessage.Length() <= 512 && !m_sEndMessage.Contains("<") && !m_sEndMessage.Contains(">")
