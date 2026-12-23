@@ -5,7 +5,9 @@ description: Design, build, port, test, review and submit Global Conflicts Arma 
 
 # GC Missions
 
-**Before starting a new mission or major project**, fetch and check each GC mod against its GitHub upstream (`dev` for Core, Units, Missions and Workshop, `main` for Lobby). Bring in upstream updates, preserve local commits and edits, and verify each checkout includes the latest upstream commit. Flag any blocked sync, conflict or proposed squash. Group related decisions and ask Gray which changes or behavior to keep before resolving conflicts or squashing. Review items individually on request.
+**Mod sync.** Only sync automatically when starting a new mission or major project, at most once per local day across chats. Check and record the attempt date in `gc-reforger-missions/external/last-mod-sync.txt` before fetching. Never trigger on chat start, skill invocation, resumed work or a date change alone. Honor explicit sync requests anytime.
+
+Fetch and verify each GitHub upstream (`dev` for Core, Units, Missions and Workshop, `main` for Lobby). Apply safe updates, preserving local work. Flag blocked updates and group questions about conflicts or squashes for Gray before resolving them. Offer individual review on request and continue unaffected work.
 
 Keep Workbench and World Editor at full native resolution throughout launch, Play, Reload and capture. Preserve the monitor, maximized state, window bounds, dock layout and UI scale. For MCP screenshots use `maxDimension=3840` and verify that output dimensions match the source. If the source exceeds the capture limit, report it and leave the editor unchanged. Only change resolution when Gray explicitly requests it.
 
