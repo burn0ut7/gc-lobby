@@ -144,7 +144,16 @@ class GC_VoiceChannelWidgetComponent : SCR_ScriptedWidgetComponent
 			return;
 		}
 
-		ClearPlayerRows();
+		// Preserve speaking indicators when refreshing an already open room.
+		set<int> members = new set<int>();
+		foreach (int id : playerIds)
+			members.Insert(id);
+		for (int i = m_mPlayerRows.Count() - 1; i >= 0; i--)
+		{
+			int existing = m_mPlayerRows.GetKey(i);
+			if (!members.Contains(existing))
+				RemovePlayer(existing);
+		}
 
 		foreach (int playerId : playerIds)
 			UpsertPlayer(playerId, lobbyManager);

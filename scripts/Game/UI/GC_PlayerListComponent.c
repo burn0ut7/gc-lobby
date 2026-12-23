@@ -455,6 +455,12 @@ class GC_PlayerListTabsComponent : SCR_ScriptedWidgetComponent
 	protected void OnTabClicked(SCR_ButtonBaseComponent button)
 	{
 		SetPlayerListActive(button == m_PlayerListButton);
+		if (button == m_VoiceChannelsButton && m_bVoiceAvailable)
+		{
+			GC_VoiceChannelListComponent channels = GC_VoiceChannelListComponent.Cast(m_wVoiceChannelList.FindHandler(GC_VoiceChannelListComponent));
+			if (channels)
+				channels.RefreshMembership();
+		}
 	}
 
 	protected void OnDeafenClicked(SCR_ButtonBaseComponent button)

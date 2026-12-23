@@ -6,6 +6,28 @@ class GC_LobbyGameModeClass : SCR_BaseGameModeClass
 
 class GC_LobbyGameMode : SCR_BaseGameMode
 {
+	//------------------------------------------------------------------------------------------------
+	//! Spectator bodies may exist before their issued radio has replicated.
+	override bool GRAY_AllowsBabel(IEntity body)
+	{
+		GC_LobbyManager manager = GetLobbyManagerComponent();
+		return manager && manager.GetLobbyPhase() == SCR_EGameModeState.GAME
+			&& body && !body.FindComponent(GC_LobbySpectatorBodyComponent) && super.GRAY_AllowsBabel(body);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Apply Lobby priority through Slider's per-speaker gain. The original
+	//! 0.3 power multiplier corresponds to sqrt(0.3) on the volume control.
+	override int GRAY_PlayerLevel(int id)
+	{
+		int level = super.GRAY_PlayerLevel(id);
+		GC_LobbyPlayerController listener = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
+		if (listener && listener.IsLobbyVoiceLowered(id) && GetGameMode() == this && GRAY_SpectatorVoice.Active(listener.GetControlledEntity()))
+			return Math.Round(level * Math.Sqrt(0.3));
+
+		return level;
+	}
+
 	[Attribute("1", UIWidgets.CheckBox, "Stow the held weapon when becoming unconscious. Live grenades still drop. Set before starting the world.", category: "GC Lobby Gameplay")]
 	protected bool m_bKeepWeaponWhenUnconscious = true;
 

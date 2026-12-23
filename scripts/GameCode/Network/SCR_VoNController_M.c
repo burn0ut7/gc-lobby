@@ -12,39 +12,67 @@ modded class SCR_VONController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Shared PTT actions still reach native input listeners with VON disabled. Block
-	//! before entry activation, which radio addons can replace without calling super.
-	override protected void ActivateVON(EVONTransmitType transmitType)
+	//! Only a successful Lobby permission reply may enter Slider's channel
+	//! activation. Native hotkeys and menu cycling use the same overload.
+	protected BaseTransceiver m_GCApprovedDial;
+
+	//------------------------------------------------------------------------------------------------
+	bool GC_BeginLobbyTransmission(int slot, bool ownsDisable)
 	{
-		if (!GC_IsLobbySpectator())
-			super.ActivateVON(transmitType);
+		if (!GC_IsLobbySpectator() || !m_VONComp || GetGame().GetPlayerController() != GetOwner())
+			return false;
+		BaseRadioComponent radio = m_VONComp.GRAY_SpectatorRadio();
+		if (!radio || slot < 0 || slot >= radio.TransceiversCount() || !radio.IsPowered())
+			return false;
+
+		// Lobby disables the native input context while it owns the PTT keys.
+		// Restore only that disable, and only during the synchronous Slider call.
+		if (ownsDisable)
+			SetVONDisabled(false);
+		m_GCApprovedDial = radio.GetTransceiver(slot);
+		bool started = GRAY_BeginSpectatorTransmission(slot);
+		m_GCApprovedDial = null;
+		if (ownsDisable)
+			SetVONDisabled(true);
+
+		return started;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Cycling a selected radio bypasses the transmit-type overload.
+	bool GC_HoldingLobbyTransmission(int slot)
+	{
+		if (!m_bIsActive || !m_VONComp || !GC_IsLobbySpectator())
+			return false;
+		BaseRadioComponent radio = m_VONComp.GRAY_SpectatorRadio();
+		return radio && radio.IsPowered() && slot >= 0 && slot < radio.TransceiversCount()
+			&& m_VONComp.GetTransmitRadio() == radio.GetTransceiver(slot);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override protected bool ActivateVON(notnull SCR_VONEntry entry, EVONTransmitType transmitType = EVONTransmitType.NONE)
 	{
 		if (GC_IsLobbySpectator())
-			return false;
+		{
+			SCR_VONEntryRadio selected = SCR_VONEntryRadio.Cast(entry);
+			if (!m_GCApprovedDial || !selected || selected.GetTransceiver() != m_GCApprovedDial || transmitType != EVONTransmitType.CHANNEL)
+				return false;
+		}
+
 		return super.ActivateVON(entry, transmitType);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void AddEntry(SCR_VONEntry entry)
 	{
-		//! The lobby transport is not a selectable gameplay radio. Its fixed
-		//! admin receiver and spectator channels are owned by the lobby controller.
-		SCR_VONEntryRadio lobbyEntry = SCR_VONEntryRadio.Cast(entry);
-		if (GC_LobbyGameMode.GetGameMode() && lobbyEntry && lobbyEntry.GetTransceiver())
-		{
-			BaseRadioComponent lobbyRadio = lobbyEntry.GetTransceiver().GetRadio();
-			GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetOwner());
-			if (controller && lobbyRadio && lobbyRadio.GetOwner() && lobbyRadio.GetOwner().GetPrefabData() && lobbyRadio.GetOwner().GetPrefabData().GetPrefabName() == GC_LobbyRadio.PREFAB)
-			{
-				controller.OnLobbyRadioRegistered(lobbyRadio);
-				return;
-			}
-		}
+		// Slider looks up the issued dial in the native entry list.
 		super.AddEntry(entry);
+		if (!GC_IsLobbySpectator())
+			return;
+
+		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetOwner());
+		BaseRadioComponent radio = GC_LobbyRadio.FindRadio(controller.GetControlledEntity());
+		SCR_VONEntryRadio selected = SCR_VONEntryRadio.Cast(entry);
+		if (radio && selected && selected.GetTransceiver() && selected.GetTransceiver().GetRadio() == radio)
+			controller.OnLobbyRadioRegistered(radio);
 	}
 }

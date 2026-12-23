@@ -16,7 +16,7 @@ class GC_LobbyVoiceState
 			return GC_LobbyRadio.INACTIVE_FREQUENCY;
 		if (!m_mFrequencies.Contains(roomKey))
 		{
-			if (m_iNextFrequency >= GC_LobbyRadio.INACTIVE_FREQUENCY)
+			if (m_iNextFrequency >= GC_LobbyRadio.ADMIN_FREQUENCY)
 				return GC_LobbyRadio.INACTIVE_FREQUENCY;
 			m_mFrequencies.Set(roomKey, m_iNextFrequency);
 			m_iNextFrequency++;

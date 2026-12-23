@@ -1,7 +1,12 @@
 # GC Lobby
 
 Lobby and role selection, briefing, match and after-action reporting for Arma Reforger.
-Requires Arma Reforger. GC Lobby's mission framework is independent of TilW Mission Framework.
+This build requires Arma Reforger and Voice Volume Slider Dev (`647C19ACB69E7915`).
+Load only the Dev build. Omit the original Workshop Slider and the legacy
+bridge. Lobby controls room permissions, push-to-talk, spectator bodies and
+cameras. Slider supplies the spectator radio and voice routing.
+
+GC Lobby's mission framework is independent of TilW Mission Framework.
 
 TilW is a research reference, not a runtime dependency or behavior specification.
 GC Lobby uses its own mission logic and the base game's APIs; reference designs
@@ -12,37 +17,22 @@ ID/mount is `GlobalConflictsLobbyDev`; its addon GUID remains `6A115D5DFF7ED870`
 Existing resource GUIDs, profile paths, database schema, `Lobby2` tool argument
 keys and the `LOBBY2` compatibility define retain their existing contracts.
 
-## Babel voice prototype
+## Voice Slider Babel
 
-Babel is off on existing characters. To try it in a GC Lobby match, use a
-child of each participating character prefab in your mission addon.
+Babel defaults to off. To opt in, set `"Babel": true` in the host's
+`$profile:VoiceSliderServer.json` and restart the mission. Use **Voice Slider - Babel**
+on each faction in the Faction Manager. Leave the character's
+`GRAY_BabelComponent` language list empty to inherit the faction.
 
-1. Add `GC_BabelComponent` to the character with its existing signals manager.
-   Set the existing `SCR_VoNComponent` Filename to
-   `{D392A10030000036}Sounds/VON/GC_Babel.acp`. Use the same setup for listeners
-   and speakers. Leave the shared character base and spectator prefab alone.
-2. In the Faction Manager, edit each faction's **GC Lobby** language list.
-   For example, give one faction English and another German. Use identical
-   spelling and case for languages shared by multiple factions.
-3. Leave the unit list empty to inherit. To make a translator, set the unit
-   list to English and German. It replaces the faction list. The first entry
-   is the default for a new body. Type `/language` in match chat to cycle.
-   Translators understand their entire list whichever language they speak.
+For a translator, check **Add to faction languages** and enter only the extra
+languages on the character prefab. Leave it unchecked to replace the faction
+list with a complete list. The first language is spoken by default. Hold T
+and tap Left Shift to cycle. All known languages are understood at once.
 
-An unconfigured endpoint or unavailable speaker body leaves speech clear.
-For unfamiliar speech, three four-tap delays overlap fragments of speech.
-Two tremolo stages vary which fragments stand out. A final low-pass filter
-softens the upper range after pitch modulation. The same processing feeds
-direct and radio playback. It approximates the effect described
-in [ACRE2 Babel](https://acre2.idi-systems.com/wiki/user/feature-list) without
-sample reversal. It does not guarantee secrecy.
-
-The prototype temporarily marks the remote character's local
-`IsInPlayerVehicle` audio signal at 0.001 or 0.999 because native VoN forwards
-only specific signals. It restores the endpoint after speech if the marker is
-still present. Verify vehicle transitions, overlapping direct and radio speech,
-first syllables, translator switches and distant radio reception with real peers
-before mission use. Do not stack another VoN Filename override on these units.
+Only match participants outside spectator mode use Babel. Lobby, briefing,
+spectator listening and speaking, and debrief stay clear. Keep the inherited
+Voice Slider audio graph. The older GC Babel prototype uses a separate graph
+and its language fields do not configure Voice Slider.
 
 ## AI drivers
 

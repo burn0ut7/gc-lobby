@@ -304,15 +304,20 @@ class GC_VoiceChannelListComponent : SCR_ScriptedWidgetComponent
 
 	protected void OnLobbyPhaseChanged(SCR_EGameModeState phase)
 	{
-		if (ReconcileChannels())
-			RefreshPlayers();
-		else
-			QueuePlayerOrder();
+		RefreshMembership();
 	}
 
-	//! Global contains every connected player. Faction and group membership are
-	//! derived from the base-game group manager and therefore do not require a
-	//! GC Lobby slot record to exist.
+	// An unslotted spectator can keep both the same body and the same
+	// assignment through briefing, so no assignment event is guaranteed.
+	void RefreshMembership()
+	{
+		if (!m_wChannels || !m_LobbyManager)
+			return;
+
+		ReconcileChannels();
+		RefreshPlayers();
+	}
+
 	protected void RefreshPlayers()
 	{
 		if (!m_LobbyManager)

@@ -4,6 +4,7 @@ GameProject {
  TITLE "Global Conflicts Lobby - Dev"
  Dependencies {
   "58D0FB3206B6F859"
+  "647C19ACB69E7915"
  }
  Configurations {
   GameProjectConfig PC {
