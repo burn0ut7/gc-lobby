@@ -134,6 +134,28 @@ class WorldDependencyTests(unittest.TestCase):
             (source/"Moved.et.meta").write_text(f'MetaFileClass {{ Name "{{{radio}}}Stock.et" }}')
             self.assertEqual(set(build(args, None)), {owner, gear_id})
 
+    def test_unflushed_world_identity_uses_matching_meta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            source, stock, workshop = path/"missions", path/"stock", path/"workshop"
+            header_id, world_id, owner = [f"{i:016X}" for i in range(1, 4)]
+            # Workbench flushed the world's path before its .meta, and the header not at all.
+            addon(source, owner, {"World.ent": None})
+            stock.mkdir()
+            workshop.mkdir()
+            mission = source/"Mission.conf"
+            mission.write_text(f'GC_MissionHeader {{ World "{{{world_id}}}World.ent" }}')
+            (source/"Mission.conf.meta").write_text(f'MetaFileClass {{ Name "{{{header_id}}}Mission.conf" }}')
+            (source/"World.ent").write_text("World { }")
+            args = Namespace(mission=mission, assets=[], require=[], workshop=workshop, stock=stock, id=None, name=None)
+            with self.assertRaisesRegex(ValueError, "owner of"):
+                build(args, None)
+            (source/"World.ent.meta").write_text('MetaFileClass { Name "{AAAAAAAAAAAAAAAA}World.ent" }')
+            with self.assertRaisesRegex(ValueError, "owner of"):
+                build(args, None)
+            (source/"World.ent.meta").write_text(f'MetaFileClass {{ Name "{{{world_id}}}World.ent" }}')
+            self.assertEqual(set(build(args, None)), {owner})
+
     def test_removes_legacy_capture_when_refreshing_header(self):
         with tempfile.TemporaryDirectory() as tmp:
             header = Path(tmp) / "Mission.conf"

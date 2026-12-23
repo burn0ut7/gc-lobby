@@ -327,7 +327,9 @@ def build(args, out, *, catalogue=None, track=None, faction_notes=None, evidence
     world = QUALIFIED.fullmatch(field(root(mission)[1], "World"))
     if not world or not world[2].lower().endswith(".ent"):
         raise ValueError(f"Expected a GUID-qualified world in {mission}")
-    if out is None and not index.paths(world[1].upper()) and not index.record(world[2]):
+    # The database can also hold the world's path without its GUID, when Workbench
+    # flushed it before the world's .meta was saved. The .meta check below still applies.
+    if out is None and not index.paths(world[1].upper()):
         meta = (owner / (world[2] + ".meta")).resolve()
         meta.relative_to(owner)
         if track:
