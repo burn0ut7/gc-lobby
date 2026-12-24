@@ -265,7 +265,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (!manager.GetPlayerFaction(GetPlayerId()) || !manager.CanTransmitLobbyVoice(GetPlayerId(), GC_LobbyRadio.FACTION))
 			return false;
 		BaseRadioComponent radio = GC_LobbyRadio.FindRadio(body);
-		return radio && radio.IsPowered() && radio.TransceiversCount() > GC_LobbyRadio.FACTION;
+		return radio && radio.IsPowered();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -433,9 +433,9 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			radio = GC_LobbyRadio.FindRadio(body);
 		// Channel changes retune the same authorized slot. Only cancel a hold if it loses its route.
 		bool held = m_bLobbyVoiceHeld && GetGame().GetPlayerController() == this;
-		if (held && (!radio || radio.TransceiversCount() < 3 || !IsLobbyVoiceSlotAvailable(m_iLobbyVoiceSlot, spectator)))
+		if (held && (!radio || !IsLobbyVoiceSlotAvailable(m_iLobbyVoiceSlot, spectator)))
 			StopLobbyVoice();
-		if (!radio || radio.TransceiversCount() < 3)
+		if (!radio)
 		{
 			m_OnLobbyRadioChanged.Invoke();
 			return;
@@ -2110,7 +2110,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 				return false;
 
 			// Radio failure must not block camera possession or strand a spawned body.
-			if (!mic || !mic.GRAY_EnableSpectator(entity))
+			if (!mic || !mic.GRAY_EnableSpectator(entity) || !GC_LobbyRadio.FindRadio(entity))
 				PrintFormat("GC | Voice | spectator radio unavailable player=%1", GetPlayerId(), level: LogLevel.WARNING);
 		}
 

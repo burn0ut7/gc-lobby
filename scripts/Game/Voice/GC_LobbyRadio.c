@@ -16,8 +16,14 @@ class GC_LobbyRadio
 			return null;
 
 		SCR_VoNComponent voice = SCR_VoNComponent.Cast(body.FindComponent(SCR_VoNComponent));
-		if (voice)
-			return voice.GRAY_SpectatorRadio();
-		return null;
+		if (!voice)
+			return null;
+
+		// A field radio override can leave only dial zero. Never authorize
+		// broadcasts on a device that cannot be tuned to all three rooms.
+		BaseRadioComponent radio = voice.GRAY_SpectatorRadio();
+		if (!radio || radio.TransceiversCount() <= FACTION)
+			return null;
+		return radio;
 	}
 }
