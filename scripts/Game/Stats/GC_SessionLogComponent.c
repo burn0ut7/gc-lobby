@@ -13,7 +13,12 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	static const int EMPTY_REPLAY_GRACE_MS = 120000;
 	protected bool m_bResumeAfterEmpty;
 	protected float m_fPreviousSegmentBytes;
-	protected int m_iTelemetryQuotaMiB = 1024;
+	static const int DEFAULT_REPLAY_MIB = 2048;
+	static const int DETAIL_LIMIT_SECONDS = 10800;
+	protected int m_iTelemetryQuotaMiB = DEFAULT_REPLAY_MIB;
+	protected int m_iGameStartedAt;
+	[RplProp()]
+	protected bool m_bDetailExpired;
 	protected string m_sSessionId;
 	protected int m_iStartedAt;
 	protected float m_fStarted;
@@ -74,6 +79,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		if (mode && !mode.IsPlaybackTelemetryEnabled())
 			return "Telemetry disabled by startup collection settings.";
+		if (m_bDetailExpired)
+			return "Detailed collection stopped at the three-hour gameplay limit.";
 		if (m_Telemetry)
 			return m_Telemetry.Report();
 		if (m_bTelemetryEnabled && !m_bClosed)
@@ -90,7 +97,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Authority entry point; callers must supply the authenticated requesting player.
-	bool SetTelemetry(int requester, bool enabled, int quotaMiB = 1024)
+	bool SetTelemetry(int requester, bool enabled, int quotaMiB = DEFAULT_REPLAY_MIB)
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		if (!manager || !manager.AuthorizeAdminAction(requester, "telemetry", enabled.ToString()))
@@ -102,6 +109,11 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		}
 		if (enabled)
 		{
+			if (m_bDetailExpired)
+			{
+				GC_AdminActionLogger.Log(requester, "telemetry", enabled.ToString(), "rejected-duration-limit");
+				return false;
+			}
 			if (!GC_LobbyGameMode.GetGameMode().IsPlaybackTelemetryEnabled())
 			{
 				GC_AdminActionLogger.Log(requester, "telemetry", enabled.ToString(), "rejected-startup-settings");
@@ -119,7 +131,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			}
 			m_bTelemetryEnabled = true;
 			m_iTelemetryQuotaMiB = quotaMiB;
-			m_fPreviousSegmentBytes = 0;
+			if (m_Telemetry)
+				m_fPreviousSegmentBytes += m_Telemetry.GetWrittenBytes();
 			m_Telemetry = null;
 			m_bResumeAfterEmpty = false;
 			StartTelemetry();
@@ -139,7 +152,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	{
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		if (!Replication.IsServer() || GetInstance() != this || !mode || mode.GetState() != SCR_EGameModeState.GAME
-			|| !mode.IsPlaybackTelemetryEnabled() || !m_bTelemetryEnabled || m_bClosed || m_sSessionId.IsEmpty() || (m_Telemetry && !m_Telemetry.IsSealed()))
+			|| !mode.IsPlaybackTelemetryEnabled() || !m_bTelemetryEnabled || m_bDetailExpired || m_bClosed || m_sSessionId.IsEmpty() || (m_Telemetry && !m_Telemetry.IsSealed()))
 			return;
 		if (GetGame().GetPlayerManager().GetPlayerCount() == 0)
 			return;
@@ -183,6 +196,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			Print("GC | Mission history | unavailable: cannot read/create profile server identity", LogLevel.ERROR);
 			m_History = null;
 		}
+		UpdateDetailWindow();
 		FileIO.MakeDirectory(OUTBOX);
 		GC_SessionEvent entry = CreateEvent("session", 0, 0);
 		entry.m_sDetail = "Session opened";
@@ -317,6 +331,9 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		GC_AdminLog recent = GC_AdminLog.Current();
 		if (recent)
 			recent.Retain(entry);
+		// Keep live spectator and admin feeds independent of disk capture.
+		if (m_bDetailExpired && IsSpectatorCombat(entry))
+			return;
 		if (m_aQueued.Count() < MAX_QUEUED)
 		{
 			m_aQueued.Insert(entry);
@@ -425,6 +442,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	void RecordShot(string type, int playerId, BaseWeaponComponent weapon, IEntity projectile)
 	{
+		if (m_bDetailExpired)
+			return;
 		GC_SessionEvent entry = CreateEvent(type, playerId, 0);
 		if (projectile && projectile.GetPrefabData())
 			entry.m_sProjectile = projectile.GetPrefabData().GetPrefabName();
@@ -442,10 +461,52 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool IsDetailExpired()
+	{
+		return m_bDetailExpired;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Count elapsed time across empty-server pauses and replay segment changes.
+	protected void UpdateDetailWindow()
+	{
+		if (m_bDetailExpired || m_bClosed || GC_LobbyGameMode.GetGameMode().GetState() != SCR_EGameModeState.GAME)
+			return;
+		int now = System.GetUnixTime();
+		if (m_iGameStartedAt == 0)
+			m_iGameStartedAt = now;
+		if (now - m_iGameStartedAt < DETAIL_LIMIT_SECONDS)
+			return;
+
+		m_bDetailExpired = true;
+		Replication.BumpMe();
+		m_bResumeAfterEmpty = false;
+		if (m_Telemetry)
+			m_Telemetry.Stop("duration_limit");
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
+		if (stats)
+			stats.FreezeDetails();
+		if (m_History)
+			m_History.FreezeDetails(DETAIL_LIMIT_SECONDS);
+		GC_SessionEvent entry = CreateEvent("session", 0, 0);
+		entry.m_sDetail = "Detailed collection stopped after three hours in GAME";
+		Record(entry);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void Tick()
 	{
 		if (GetInstance() != this || !Replication.IsServer() || m_bClosed)
 			return;
+		UpdateDetailWindow();
+		if (m_bDetailExpired)
+		{
+			if (m_Telemetry && m_Telemetry.IsSealed())
+				m_Telemetry = null;
+			if (m_History)
+				m_History.Tick();
+			return;
+		}
 		int players = GetGame().GetPlayerManager().GetPlayerCount();
 		if (players == 0 && !m_bObservedEmpty)
 		{
@@ -901,7 +962,10 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	void RecordPhase()
 	{
-		if (Replication.IsServer() && GetInstance() == this && m_History)
+		if (!Replication.IsServer() || GetInstance() != this)
+			return;
+		UpdateDetailWindow();
+		if (m_History)
 			m_History.RecordPhase();
 	}
 

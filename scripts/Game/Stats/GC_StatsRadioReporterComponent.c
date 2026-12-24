@@ -186,7 +186,9 @@ class GC_StatsRadioReporterComponent : ScriptComponent
 	protected void OnPhaseChanged(SCR_EGameModeState phase)
 	{
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		bool sampling = mode && mode.IsCollectionEnabled() && phase == SCR_EGameModeState.GAME;
+		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
+		bool expired = logs && logs.IsDetailExpired();
+		bool sampling = mode && mode.IsCollectionEnabled() && !expired && phase == SCR_EGameModeState.GAME;
 		if (sampling != m_bSampling)
 		{
 			m_bSampling = sampling;
@@ -199,7 +201,7 @@ class GC_StatsRadioReporterComponent : ScriptComponent
 				GetGame().GetCallqueue().Remove(SampleRadio);
 			OnBodyChanged(null, m_LocalController.GetControlledEntity());
 		}
-		if (!mode || !mode.IsCollectionEnabled())
+		if (!mode || !mode.IsCollectionEnabled() || expired)
 			return;
 		if (phase == SCR_EGameModeState.POSTGAME && !m_bSentFinal)
 		{
@@ -215,6 +217,12 @@ class GC_StatsRadioReporterComponent : ScriptComponent
 			|| !m_LocalController || m_LocalController != GetGame().GetPlayerController())
 			return;
 		float now = GetGame().GetWorld().GetWorldTime();
+		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
+		if (logs && logs.IsDetailExpired())
+		{
+			OnPhaseChanged(mode.GetState());
+			return;
+		}
 		float elapsed = (now - m_fLastSample) * 0.001;
 		m_fLastSample = now;
 		m_fReportElapsed += elapsed;

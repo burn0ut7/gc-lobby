@@ -22,6 +22,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected float m_fStarted;
 	protected int m_iDeathSequence;
 	protected bool m_bCollecting;
+	protected bool m_bLiveCombatOnly;
 	protected bool m_bFlushEmptyPopulation;
 	protected int m_iLastPopulation = -1;
 	protected bool m_bWriteFailureLogged;
@@ -360,6 +361,28 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool TracksLiveCombat()
+	{
+		if (!m_bLiveCombatOnly)
+			return IsCollecting();
+		return Replication.IsServer() && GetInstance() == this && GetGame().GetPlayerManager().GetPlayerCount() > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Late arrivals need live identity without adding them to the frozen batch.
+	GC_StatsPlayer CombatPlayer(int playerId)
+	{
+		if (!m_bLiveCombatOnly)
+			return GetPlayer(playerId);
+		if (playerId <= 0)
+			return null;
+		GC_StatsPlayer player = new GC_StatsPlayer();
+		player.m_sIdentity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
+		player.m_sName = GetGame().GetPlayerManager().GetPlayerName(playerId);
+		return player;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	GC_StatsPlayer GetPlayer(int playerId)
 	{
 		if (!IsCollecting() || playerId <= 0)
@@ -401,7 +424,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			return;
 		m_Manager = GC_LobbyManager.GetManager();
 		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
-		if (!m_Manager || (logs && logs.GetSessionId().IsEmpty()))
+		if (!m_Manager || (logs && (logs.GetSessionId().IsEmpty() || logs.IsDetailExpired())))
 			return;
 		m_Batch = new GC_MissionStatsBatch();
 		m_Batch.m_sMissionId = PersistenceIdUtils.Generate();
@@ -564,13 +587,13 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	override void OnControllableDestroyed(notnull SCR_InstigatorContextData instigatorContextData)
 	{
 		super.OnControllableDestroyed(instigatorContextData);
-		if (!IsCollecting())
+		if (!TracksLiveCombat())
 			return;
 		IEntity victim = instigatorContextData.GetVictimEntity();
 		if (!victim || !ChimeraCharacter.Cast(victim) || victim.FindComponent(GC_LobbySpectatorBodyComponent)
 			|| m_RecordedDeaths.Contains(victim.GetID()))
 			return;
-		GC_StatsPlayer victimRecord = GetPlayer(instigatorContextData.GetVictimPlayerID());
+		GC_StatsPlayer victimRecord = CombatPlayer(instigatorContextData.GetVictimPlayerID());
 		GC_StatsCharacterTracker tracker;
 		foreach (string identity, GC_StatsCharacterTracker candidate : m_mTrackers)
 		{
@@ -581,7 +604,9 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 				break;
 			}
 		}
-		GC_StatsPlayer killerRecord = GetPlayer(instigatorContextData.GetKillerPlayerID());
+		GC_StatsPlayer killerRecord = CombatPlayer(instigatorContextData.GetKillerPlayerID());
+		if (m_bLiveCombatOnly && victimRecord && instigatorContextData.GetKillerPlayerID() == instigatorContextData.GetVictimPlayerID())
+			killerRecord = victimRecord;
 		UpdateAssignment(instigatorContextData.GetVictimPlayerID(), victimRecord);
 		UpdateAssignment(instigatorContextData.GetKillerPlayerID(), killerRecord);
 		GC_StatsDeath death = new GC_StatsDeath();
@@ -665,31 +690,34 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			return;
 		}
 		m_RecordedDeaths.Insert(victim.GetID());
-		GC_SessionEvent creditedHit;
-		if (delayed)
-			creditedHit = lastDamage;
-		m_AIStats.RecordDeath(victim, killer, death.m_sVictimKind, death.m_sKillerKind, creditedHit);
-		if (victimRecord)
+		if (!m_bLiveCombatOnly)
 		{
-			bool byPlayer = killerRecord && killerRecord != victimRecord;
-			bool byAI = death.m_sKillerKind == "ai";
-			victimRecord.RecordDeath(byPlayer, byAI);
-			if (!victimRecord.m_ActiveAssignment && !victimRecord.m_aAssignments.IsEmpty())
-				victimRecord.m_aAssignments[victimRecord.m_aAssignments.Count() - 1].RecordDeath(byPlayer, byAI);
-		}
-		if (killerRecord && killerRecord != victimRecord && death.m_sVictimKind != "other")
-		{
-			bool aiVictim = death.m_sVictimKind == "ai";
-			killerRecord.RecordKill(aiVictim, teamKill);
-			// A disconnected attacker has no open interval to receive later counter differences.
-			if (!killerRecord.m_ActiveAssignment && !killerRecord.m_aAssignments.IsEmpty())
+			GC_SessionEvent creditedHit;
+			if (delayed)
+				creditedHit = lastDamage;
+			m_AIStats.RecordDeath(victim, killer, death.m_sVictimKind, death.m_sKillerKind, creditedHit);
+			if (victimRecord)
 			{
-				GC_StatsAssignment lastAssignment = killerRecord.m_aAssignments[killerRecord.m_aAssignments.Count() - 1];
-				lastAssignment.RecordKill(aiVictim, teamKill);
+				bool byPlayer = killerRecord && killerRecord != victimRecord;
+				bool byAI = death.m_sKillerKind == "ai";
+				victimRecord.RecordDeath(byPlayer, byAI);
+				if (!victimRecord.m_ActiveAssignment && !victimRecord.m_aAssignments.IsEmpty())
+					victimRecord.m_aAssignments[victimRecord.m_aAssignments.Count() - 1].RecordDeath(byPlayer, byAI);
 			}
+			if (killerRecord && killerRecord != victimRecord && death.m_sVictimKind != "other")
+			{
+				bool aiVictim = death.m_sVictimKind == "ai";
+				killerRecord.RecordKill(aiVictim, teamKill);
+				// A disconnected attacker has no open interval to receive later counter differences.
+				if (!killerRecord.m_ActiveAssignment && !killerRecord.m_aAssignments.IsEmpty())
+				{
+					GC_StatsAssignment lastAssignment = killerRecord.m_aAssignments[killerRecord.m_aAssignments.Count() - 1];
+					lastAssignment.RecordKill(aiVictim, teamKill);
+				}
+			}
+			death.m_iSequence = ++m_iDeathSequence;
+			death.m_fMissionSeconds = GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted;
 		}
-		death.m_iSequence = ++m_iDeathSequence;
-		death.m_fMissionSeconds = GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted;
 		if (victimRecord)
 		{
 			death.m_sVictim = victimRecord.m_sIdentity;
@@ -758,7 +786,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			logs.RecordDeath(entry, victim, killer);
 		}
 		// AI-only deaths belong in the session event feed, not player statistics.
-		if (!victimRecord && !killerRecord)
+		if (m_bLiveCombatOnly || (!victimRecord && !killerRecord))
 			return;
 		if (m_Batch.m_aDeaths.Count() >= MAX_PENDING_DEATHS)
 		{
@@ -775,7 +803,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	{
 		super.OnControllableSpawned(entity);
 		if (!Replication.IsServer() || GetInstance() != this || !ChimeraCharacter.Cast(entity)
-			|| entity.FindComponent(GC_LobbySpectatorBodyComponent) || (m_Batch && !m_bCollecting)
+			|| entity.FindComponent(GC_LobbySpectatorBodyComponent) || (m_Batch && !m_bCollecting && !m_bLiveCombatOnly)
 			|| m_mDamageObservers.Contains(entity.GetID()))
 			return;
 		GC_StatsAIDamageTracker observer = new GC_StatsAIDamageTracker();
@@ -884,15 +912,58 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void FreezeDetails()
+	{
+		if (!Replication.IsServer() || GetInstance() != this || m_bLiveCombatOnly)
+			return;
+		m_bLiveCombatOnly = true;
+		if (!m_bCollecting)
+			return;
+		SampleMovement();
+		m_Batch.m_fDuration = GetDuration();
+		m_Batch.m_bComplete = false;
+		SyncAssignments();
+		Stop();
+		m_mProjectileWeapons.Clear();
+		m_aProjectileOrder.Clear();
+		// Publish any immutable revision before the frozen checkpoint.
+		if (!FlushFrozen())
+			GetGame().GetCallqueue().CallLater(RetryFrozen, 30000, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool FlushFrozen()
+	{
+		if (!m_sPendingPayload.IsEmpty() && !Flush())
+			return false;
+		return Flush();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RetryFrozen()
+	{
+		if (GetInstance() != this || !m_bLiveCombatOnly || FlushFrozen())
+			GetGame().GetCallqueue().Remove(RetryFrozen);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OnGameModeEnd(SCR_GameModeEndData data)
 	{
 		super.OnGameModeEnd(data);
-		if (!m_bCollecting || !Replication.IsServer() || GetInstance() != this)
+		if ((!m_bCollecting && !m_bLiveCombatOnly) || !Replication.IsServer() || GetInstance() != this)
 			return;
 		m_EndData = data;
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
 		if (manager)
 			m_sEndMessage = manager.GetEndMessage();
+		if (m_bLiveCombatOnly)
+		{
+			m_bLiveCombatOnly = false;
+			Stop();
+			if (m_Batch)
+				Finalize();
+			return;
+		}
 		SampleMovement();
 		m_Batch.m_fDuration = GetDuration();
 		SyncAssignments();
@@ -942,7 +1013,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	{
 		m_bCollecting = false;
 		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
-		if (logs)
+		if (logs && !m_bLiveCombatOnly)
 			logs.ClearDamageCredit();
 		if (GetGame())
 		{
@@ -958,10 +1029,14 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		foreach (string identity, GC_StatsCharacterTracker tracker : m_mTrackers)
 			tracker.Detach();
 		m_mTrackers.Clear();
+		m_Manager = null;
+		if (m_bLiveCombatOnly)
+			return;
+		if (GetGame())
+			GetGame().GetCallqueue().Remove(RetryFrozen);
 		foreach (EntityID entityId, GC_StatsAIDamageTracker observer : m_mDamageObservers)
 			observer.Detach();
 		m_mDamageObservers.Clear();
-		m_Manager = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -978,6 +1053,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		}
 		else if (!m_sPendingPayload.IsEmpty())
 			Flush();
+		m_bLiveCombatOnly = false;
 		Stop();
 		GetGame().GetCallqueue().Remove(VerifyScheduled);
 		GetGame().GetCallqueue().Remove(Finalize);
@@ -988,6 +1064,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	void ~GC_MissionStatsComponent()
 	{
+		m_bLiveCombatOnly = false;
 		Stop();
 		if (GetGame())
 		{

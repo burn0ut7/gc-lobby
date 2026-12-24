@@ -836,7 +836,7 @@ class GC_TelemetryRecorder
 			m_bPendingClosed = closed;
 			context.WriteValue("closed", closed);
 			// Existing schema-2 readers accept "disabled" for a deliberate capture stop.
-			if (m_sStopReason == "server_empty")
+			if (m_sStopReason == "server_empty" || m_sStopReason == "duration_limit")
 			{
 				context.WriteValue("stopReason", "disabled");
 				context.WriteValue("captureStopReason", m_sStopReason);

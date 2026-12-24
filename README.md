@@ -119,6 +119,10 @@ With collection enabled, a dedicated server writes mission lifecycle history and
 
 Playback also requires gameplay and a connected player. A disconnect leaves the current segment open for two minutes. After that, the recorder seals it, records the pause in the session events and starts a fresh segment if a player returns. Automatic segments share the mission replay quota. Session time continues across the gap. The closing header carries `captureStopReason=server_empty` alongside the existing protocol value `stopReason=disabled`.
 
+Detailed collection stops on the first server tick at or after three hours of wall time in GAME. Lobby and briefing time do not count. Empty periods count, and reconnects and recorder toggles do not reset the deadline or the default 2 GiB replay budget. The budget applies to replay batches only and is checked after publication.
+
+At the deadline the server seals active playback with `captureStopReason=duration_limit`, records a session event and freezes partial stats. Performance sampling and periodic snapshots stop. Combat remains visible live without adding new combat events to disk. Admin audit, player count changes, actual mission results and the final debrief remain available. History records the detail window separately from mission duration. The website worker owns replay retention.
+
 ## Admin Tools across game modes
 
 Load GC Lobby on the server and clients, then open **Pause → Admin Tools**.

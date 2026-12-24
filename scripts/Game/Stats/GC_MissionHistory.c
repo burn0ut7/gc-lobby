@@ -26,6 +26,7 @@ class GC_MissionHistory
 	protected float m_fLastSample = -10;
 	protected float m_fLastFlush = -30;
 	protected bool m_bFinished;
+	protected int m_iDetailLimitSeconds;
 	protected bool m_bClosed;
 	protected bool m_bComplete = true;
 	protected bool m_bWriteFailure;
@@ -127,6 +128,15 @@ class GC_MissionHistory
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void FreezeDetails(int limitSeconds)
+	{
+		m_iDetailLimitSeconds = limitSeconds;
+		m_fObserved = GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted;
+		CloseCommand();
+		m_bHistoryChanged = true;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Tick()
 	{
 		if (!Replication.IsServer() || !GC_LobbyGameMode.GetGameMode() || m_bClosed)
@@ -141,7 +151,8 @@ class GC_MissionHistory
 			if (count == 0)
 				CloseCommand();
 		}
-		if (!m_bFinished && count > 0)
+		bool sampling = !m_bFinished && m_iDetailLimitSeconds == 0 && count > 0;
+		if (sampling)
 		{
 			SampleCommand(seconds);
 			if (seconds - m_fLastSample >= 10)
@@ -156,7 +167,7 @@ class GC_MissionHistory
 					m_GamePerformance.Sample(seconds, fps, count, activeAI);
 			}
 		}
-		bool periodicSnapshot = !m_bFinished && count > 0 && seconds - m_fLastFlush >= 30;
+		bool periodicSnapshot = sampling && seconds - m_fLastFlush >= 30;
 		if (seconds - m_fLastFlush >= 1 && (m_bHistoryChanged || !m_sPending.IsEmpty() || periodicSnapshot))
 		{
 			m_fLastFlush = seconds;
@@ -171,7 +182,7 @@ class GC_MissionHistory
 	protected void SampleCommand(float seconds)
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
-		if (!manager || m_bFinished)
+		if (!manager || m_bFinished || m_iDetailLimitSeconds > 0)
 			return;
 		// Commander slots come from registered groups. Collect their current
 		// native factions once so an unused catalogue faction never scans the roster.
@@ -340,6 +351,11 @@ class GC_MissionHistory
 		context.WriteValue("winningFactions", m_aWinningFactions);
 		context.WriteValue("closed", m_bClosed);
 		context.WriteValue("complete", m_bComplete);
+		if (m_iDetailLimitSeconds > 0)
+		{
+			context.WriteValue("detailStopReason", "duration_limit");
+			context.WriteValue("detailWindowSeconds", m_iDetailLimitSeconds);
+		}
 		context.StartObject("sessionPerformance");
 		m_SessionPerformance.Write(context);
 		context.EndObject();
