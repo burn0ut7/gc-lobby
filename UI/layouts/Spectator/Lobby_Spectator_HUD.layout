@@ -167,10 +167,10 @@ FrameWidgetClass {
     OffsetLeft 0
     PositionY 32
     OffsetTop 32
-    SizeX 532
-    OffsetRight -532
-    SizeY 680
-    OffsetBottom -712
+    SizeX 484
+    OffsetRight -484
+    SizeY 768
+    OffsetBottom -800
     Alignment 1 0
    }
    "Z Order" 100
@@ -221,10 +221,10 @@ FrameWidgetClass {
     OffsetLeft 0
     PositionY -32
     OffsetTop -32
-    SizeX 532
-    OffsetRight -532
-    SizeY 364
-    OffsetBottom -332
+    SizeX 484
+    OffsetRight -484
+    SizeY 276
+    OffsetBottom -244
     Alignment 1 1
    }
    "Z Order" 110

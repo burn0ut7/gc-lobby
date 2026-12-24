@@ -528,6 +528,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
 		if (!IsPriorityVoicePhase(state))
 			EndPriorityVoice();
+		else if (state == SCR_EGameModeState.BRIEFING)
+			m_OnPriorityVoiceChanged.Invoke();
 
 		// Slotting and briefing have independent approvals, even for the same CO.
 		if (Replication.IsServer() && state != m_ClockPhase)
@@ -4207,7 +4209,11 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	protected bool HasAutomaticVoicePriority(int playerId)
 	{
-		return SCR_Global.IsAdmin(playerId) || IsVoiceCommander(playerId);
+		SCR_EGameModeState phase = GetLobbyPhase();
+		if ((phase == SCR_EGameModeState.PREGAME || phase == SCR_EGameModeState.SLOTTING) && SCR_Global.IsAdmin(playerId))
+			return true;
+
+		return IsVoiceCommander(playerId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -4699,6 +4705,10 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		GetGame().GetPlayerManager().GetPlayers(connectedPlayers);
 		foreach (int playerId : connectedPlayers)
 		{
+			// A held press can lose admin priority without changing rooms.
+			if (!m_VoiceState.GetPriorityRoom(playerId).IsEmpty() && !IsAdminBroadcasting(playerId) && !IsPrioritySpeaker(playerId))
+				ReleaseLobbyVoiceTransmission(playerId);
+
 			GC_VoiceChannelAssignment assignment = GetPlayerVoiceAssignment(playerId);
 			if (assignment && assignment.GetChannelType() != GC_VoiceChannelType.GLOBAL)
 				continue;

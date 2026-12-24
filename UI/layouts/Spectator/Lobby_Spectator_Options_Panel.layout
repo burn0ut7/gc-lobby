@@ -7,7 +7,6 @@ SizeLayoutWidgetClass {
    {
     ImageWidgetClass { Name "SpectatorOptionsBackground" Slot OverlayWidgetSlot { HorizontalAlign 3 VerticalAlign 3 } Color 0 0 0 0.55 }
     VerticalLayoutWidgetClass {
-     Name "SpectatorOptionsRows"
      Slot OverlayWidgetSlot { HorizontalAlign 3 VerticalAlign 3 Padding 8 8 8 8 }
      {
       TextWidgetClass {
@@ -17,146 +16,159 @@ SizeLayoutWidgetClass {
        "Font Size" 20
       }
       ImageWidgetClass { Slot LayoutSlot { HorizontalAlign 3 Padding 0 0 0 6 } Size 0 1 Color 1 1 1 0.17 }
-      ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
-       Name "SpectatorInterfaceOptionButton"
-       components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Hide the HUD, chat and notifications. Use the same key to restore them." } }
+      ScrollLayoutWidgetClass {
+       Name "SpectatorOptionsScroll"
+       Slot LayoutSlot { HorizontalAlign 3 SizeMode Fill }
+       "Scrollbar Always Visible" 0
        {
-        SizeLayoutWidgetClass "{AE6ADE0290000002}" {
-         Prefab "{AE6ADE0290000002}"
+        VerticalLayoutWidgetClass {
+         Name "SpectatorOptionsRows"
+         Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 0 }
          {
-          OverlayWidgetClass "{AE6ADE0290000003}" {
-           Prefab "{AE6ADE0290000003}"
+          ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
+           Name "SpectatorInterfaceOptionButton"
+           components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Hide the HUD, chat and notifications. Use the same key to restore them." } }
            {
-            TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Interface" }
-            ButtonWidgetClass "{AE6ADE0290000005}" {
-             Prefab "{AE6ADE0290000005}"
-             components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorInterface" } }
+            SizeLayoutWidgetClass "{AE6ADE0290000002}" {
+             Prefab "{AE6ADE0290000002}"
+             {
+              OverlayWidgetClass "{AE6ADE0290000003}" {
+               Prefab "{AE6ADE0290000003}"
+               {
+                TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Interface" }
+                ButtonWidgetClass "{AE6ADE0290000005}" {
+                 Prefab "{AE6ADE0290000005}"
+                 components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorInterface" } }
+                }
+               }
+              }
+             }
             }
            }
           }
-         }
-        }
-       }
-      }
-      ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
-       Name "SpectatorNightModeOptionButton"
-       components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Brighten dark scenes for your view only." } }
-       {
-        SizeLayoutWidgetClass "{AE6ADE0290000002}" {
-         Prefab "{AE6ADE0290000002}"
-         {
-          OverlayWidgetClass "{AE6ADE0290000003}" {
-           Prefab "{AE6ADE0290000003}"
+          ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
+           Name "SpectatorNightModeOptionButton"
+           components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Brighten dark scenes for your view only." } }
            {
-            TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Local light" }
-            ButtonWidgetClass "{AE6ADE0290000005}" {
-             Prefab "{AE6ADE0290000005}"
-             components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "ManualCameraLight" } }
+            SizeLayoutWidgetClass "{AE6ADE0290000002}" {
+             Prefab "{AE6ADE0290000002}"
+             {
+              OverlayWidgetClass "{AE6ADE0290000003}" {
+               Prefab "{AE6ADE0290000003}"
+               {
+                TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Local light" }
+                ButtonWidgetClass "{AE6ADE0290000005}" {
+                 Prefab "{AE6ADE0290000005}"
+                 components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "ManualCameraLight" } }
+                }
+               }
+              }
+             }
             }
            }
           }
-         }
-        }
-       }
-      }
-      ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
-       Name "SpectatorProjectileTracersOptionButton"
-       components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Show projectile paths in the world and on the map." } }
-       {
-        SizeLayoutWidgetClass "{AE6ADE0290000002}" {
-         Prefab "{AE6ADE0290000002}"
-         {
-          OverlayWidgetClass "{AE6ADE0290000003}" {
-           Prefab "{AE6ADE0290000003}"
+          ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
+           Name "SpectatorProjectileTracersOptionButton"
+           components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Show projectile paths in the world and on the map." } }
            {
-            TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Bullet tracers" }
-            ButtonWidgetClass "{AE6ADE0290000005}" {
-             Prefab "{AE6ADE0290000005}"
-             components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorProjectileTracers" } }
+            SizeLayoutWidgetClass "{AE6ADE0290000002}" {
+             Prefab "{AE6ADE0290000002}"
+             {
+              OverlayWidgetClass "{AE6ADE0290000003}" {
+               Prefab "{AE6ADE0290000003}"
+               {
+                TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Bullet tracers" }
+                ButtonWidgetClass "{AE6ADE0290000005}" {
+                 Prefab "{AE6ADE0290000005}"
+                 components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorProjectileTracers" } }
+                }
+               }
+              }
+             }
             }
            }
           }
-         }
-        }
-       }
-      }
-      ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
-       Name "SpectatorOutlinesOptionButton"
-       components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Outline living characters within 500 m of the camera in their faction colors." } }
-       {
-        SizeLayoutWidgetClass "{AE6ADE0290000002}" {
-         Prefab "{AE6ADE0290000002}"
-         {
-          OverlayWidgetClass "{AE6ADE0290000003}" {
-           Prefab "{AE6ADE0290000003}"
+          ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
+           Name "SpectatorOutlinesOptionButton"
+           components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Outline living characters within 500 m of the camera in their faction colors." } }
            {
-            TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Outlines" }
-            ButtonWidgetClass "{AE6ADE0290000005}" {
-             Prefab "{AE6ADE0290000005}"
-             components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorOutlines" } }
+            SizeLayoutWidgetClass "{AE6ADE0290000002}" {
+             Prefab "{AE6ADE0290000002}"
+             {
+              OverlayWidgetClass "{AE6ADE0290000003}" {
+               Prefab "{AE6ADE0290000003}"
+               {
+                TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Outlines" }
+                ButtonWidgetClass "{AE6ADE0290000005}" {
+                 Prefab "{AE6ADE0290000005}"
+                 components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorOutlines" } }
+                }
+               }
+              }
+             }
             }
            }
           }
-         }
-        }
-       }
-      }
-      ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
-       Name "SpectatorKilledFromOptionButton"
-       components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Show where the fatal hit came from." } }
-       {
-        SizeLayoutWidgetClass "{AE6ADE0290000002}" {
-         Prefab "{AE6ADE0290000002}"
-         {
-          OverlayWidgetClass "{AE6ADE0290000003}" {
-           Prefab "{AE6ADE0290000003}"
+          ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
+           Name "SpectatorKilledFromOptionButton"
+           components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Show where the fatal hit came from." } }
            {
-            TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Killed from" }
-            ButtonWidgetClass "{AE6ADE0290000005}" {
-             Prefab "{AE6ADE0290000005}"
-             components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorKilledFrom" } }
+            SizeLayoutWidgetClass "{AE6ADE0290000002}" {
+             Prefab "{AE6ADE0290000002}"
+             {
+              OverlayWidgetClass "{AE6ADE0290000003}" {
+               Prefab "{AE6ADE0290000003}"
+               {
+                TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Killed from" }
+                ButtonWidgetClass "{AE6ADE0290000005}" {
+                 Prefab "{AE6ADE0290000005}"
+                 components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorKilledFrom" } }
+                }
+               }
+              }
+             }
             }
            }
           }
-         }
-        }
-       }
-      }
-      ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
-       Name "SpectatorEventLogOptionButton"
-       components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "View your history, a selected player or all live events." } }
-       {
-        SizeLayoutWidgetClass "{AE6ADE0290000002}" {
-         Prefab "{AE6ADE0290000002}"
-         {
-          OverlayWidgetClass "{AE6ADE0290000003}" {
-           Prefab "{AE6ADE0290000003}"
+          ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
+           Name "SpectatorEventLogOptionButton"
+           components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "View your history, a selected player or all live events." } }
            {
-            TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Event log" }
-            ButtonWidgetClass "{AE6ADE0290000005}" {
-             Prefab "{AE6ADE0290000005}"
-             components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorEventLog" } }
+            SizeLayoutWidgetClass "{AE6ADE0290000002}" {
+             Prefab "{AE6ADE0290000002}"
+             {
+              OverlayWidgetClass "{AE6ADE0290000003}" {
+               Prefab "{AE6ADE0290000003}"
+               {
+                TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Event log" }
+                ButtonWidgetClass "{AE6ADE0290000005}" {
+                 Prefab "{AE6ADE0290000005}"
+                 components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorEventLog" } }
+                }
+               }
+              }
+             }
             }
            }
           }
-         }
-        }
-       }
-      }
-      ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
-       Name "SpectatorWorldHealthOptionButton"
-       components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Show health above nearby characters." } }
-       {
-        SizeLayoutWidgetClass "{AE6ADE0290000002}" {
-         Prefab "{AE6ADE0290000002}"
-         {
-          OverlayWidgetClass "{AE6ADE0290000003}" {
-           Prefab "{AE6ADE0290000003}"
+          ButtonWidgetClass : "{AE6ADE0290000000}UI/layouts/Spectator/Lobby_Spectator_Option.layout" {
+           Name "SpectatorWorldHealthOptionButton"
+           components { GC_SpectatorOptionButtonComponent "{AE6ADE0290000001}" { m_sDescription "Show health above nearby characters." } }
            {
-            TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Health bars" }
-            ButtonWidgetClass "{AE6ADE0290000005}" {
-             Prefab "{AE6ADE0290000005}"
-             components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorWorldHealth" } }
+            SizeLayoutWidgetClass "{AE6ADE0290000002}" {
+             Prefab "{AE6ADE0290000002}"
+             {
+              OverlayWidgetClass "{AE6ADE0290000003}" {
+               Prefab "{AE6ADE0290000003}"
+               {
+                TextWidgetClass "{AE6ADE0290000004}" { Prefab "{AE6ADE0290000004}" Text "Health bars" }
+                ButtonWidgetClass "{AE6ADE0290000005}" {
+                 Prefab "{AE6ADE0290000005}"
+                 components { SCR_InputButtonComponent "{5D346C3DD81D95CD}" { m_sActionName "GC_ToggleSpectatorWorldHealth" } }
+                }
+               }
+              }
+             }
             }
            }
           }
