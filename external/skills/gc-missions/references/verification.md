@@ -55,6 +55,13 @@ python -B gc-lobby/external/source/mission-launcher/bulk_mission_metadata.py --c
 
 Use the fresh scan's `report.json` for the [extra-mod preview](mods.md). Compare against the player-facing pack and reconcile with the mounted set before submission. Repeat after any provider, version or mission change.
 
+## Mission isolation
+
+1. Review the complete candidate diff for effects outside the scenario. Check shared paths, duplicate GUIDs or class names, `modded class` hooks, config overlays, static initialization, global registrations and writes to shared or persistent state. An author folder, a terrain check or an active GC Lobby game mode alone cannot establish scenario ownership.
+2. Identify what starts and stops every effect. Require the active mission's owning instance on server and clients. Recheck it in delayed callbacks and RPCs. Cancel timers, unregister listeners and remove mission-owned UI, input contexts and spawned objects on teardown. Release only state the mission owns. Preserve changes made by others.
+3. For changes that could affect shared behavior, use Reforger MCP to compare the unchanged baseline and candidate with the same addons. Load an unrelated mission before starting the target, exercise the feature in the target, then leave and load another scenario in the same process where supported. Include an unrelated game mode and the same terrain or shared prefab when relevant. Verify affected controls, UI, AI, equipment and mod behavior remain unchanged outside the target. Check for lingering callbacks, duplicate registrations and new log errors. Include clients and late joiners for networked effects.
+4. Record the revision, controls, transitions, observations and coverage gaps. A fresh process alone cannot prove cleanup. Hold affected changes if isolation remains unverified. For batch reviews repeat the relevant checks on the combined candidate. Also run the [dependency isolation checks](mods.md#dependency-isolation) where applicable.
+
 ## Prove the actual mission
 
 Use `$reforger` Workbench workflow and Reforger MCP directly. Preserve settings, test outside release addons and distinguish editor, listen host, remote player and dedicated authority. Capture the exact world/header, build, relevant revisions, provider set and logs. Stop only test instances you own and restore the prior editing context.
