@@ -2,6 +2,13 @@
 
 Explore off-pack content freely. Compare the gameplay benefit with the additional download for the whole dependency chain, including custom loadouts. Keep distinctive assets that make the mission fun. Avoid pulling in a large provider for an incidental item with an equivalent already loaded. No fixed size cap applies. Shared pack changes remain a separate decision.
 
+## Dependency isolation
+
+1. Inspect the exact candidate diff, including every script module, shared configuration and startup path. Trace external symbols to base game or the declared GC Missions dependency chain. Check inheritance, modded classes, signatures, fields, casts, component lookups, constants and methods added by optional mods. For example, a direct reference to `GMS_FreeFallComponent` in a mission-only callback breaks compilation everywhere without its provider. Check for eager resource loads too.
+2. Keep optional resources in the scenario and its runtime metadata. Use supported baseline APIs for shared scripts. If typed integration is essential, follow the separate-mod approval process in [Mod scope](../SKILL.md#mod-scope) for a companion addon that depends on the provider and loads only with that mission. Never expand the shared pack to hide a compile failure.
+3. For each candidate affecting scripts, manifests or shared startup, use Reforger MCP to verify the mounted GUIDs on a baseline with GC Missions and its declared dependency chain, excluding mission extras. Compile the candidate and load an unrelated baseline scenario. Inspect fresh script and resource diagnostics against the unchanged baseline. A metadata scan, clean Git merge or successful full-pack test alone cannot establish isolation.
+4. Separately load the affected mission with its declared extras and exercise the integration. Record the revision, loaded sets, control scenario, diagnostics and mission result in the review or submission. Recheck affected results after changes. For batch merges verify the combined candidate too. Hold any candidate with missing evidence, unresolved symbols or new baseline failures and continue independent reviews.
+
 ## Load the correct content
 
 1. Identify the intended player pack, actual server baseline and target game build. Record the exact Workshop GUID, provider version and dependency chain for each candidate. Check availability for the intended clients and dedicated server. Distinguish a published pack from a local Dev proposal. Compare by GUID, since titles can collide.

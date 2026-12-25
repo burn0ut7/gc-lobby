@@ -35,6 +35,12 @@ Activate controls only for the relevant mission and interaction. Release listene
 
 **If no scope fits, propose a separate custom mod.** Explain why it is needed, any viable in-scope alternative, who must download and load it separately, and what it means for server setup, distribution, updates and maintenance. Always wait for explicit user confirmation of the custom mod and those implications before creating it or making the mission depend on it. A feature request alone is insufficient. Continue independent in-scope work while waiting.
 
+## Optional mission dependencies
+
+GC Missions must compile and load with its declared dependency chain alone. Mission headers can require extra addons for individual scenarios. Every mounted script module compiles before scenario selection, including files under an author's mission folder. A runtime guard, a header entry or membership in a Workshop collection cannot supply a missing compile-time symbol.
+
+During design, authoring, review and **before merging or pushing**, apply the [dependency isolation checks](references/mods.md#dependency-isolation) to script, manifest and shared startup changes. Block submission and merge if the baseline fails or the candidate lacks isolation evidence. Keep optional providers out of the shared manifest.
+
 ## Creator folders
 
 Put all new GC Missions content and all mission-specific GC Units content under the mission creator's name. Use the creator's existing spelling and capitalization as the first folder after the required resource or script module root, before the mission name. Confirm the creator if unclear.
