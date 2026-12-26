@@ -20,6 +20,8 @@ modded class SCR_ChatPanelManager
 		if (babel)
 			list.Add("language", "Switch language (" + babel.Spoken() + ")");
 		list.Add(GC_LOTTERY_COMMAND, "Enter lottery");
+		if (GC_LobbyGameMode.GetGameMode())
+			list.Add("fixaudio", "Refresh muffled hearing");
 		if (allowPrivateMessages)
 			list.Add(GC_ChatArguments.PM, "Private message");
 
@@ -69,6 +71,13 @@ modded class SCR_ChatPanelManager
 	//------------------------------------------------------------------------------------------------
 	override void Internal_OnChatCommand(SCR_ChatPanel panel, string command, string otherData)
 	{
+		if (command == "fixaudio" && GC_LobbyGameMode.GetGameMode() && GC_LobbyManager.GetManager())
+		{
+			if (!GC_LobbyNoiseFilterEffect.RefreshLocalHearing())
+				GC_ShowLobbyNotice("AUDIO", "Use /fixaudio above water while conscious or spectating.", "gameMechanics");
+			return;
+		}
+
 		if (command == "language" && GC_GetTranslator())
 		{
 			GC_LobbyPlayerController.Cast(GetGame().GetPlayerController()).GC_CycleLanguage();

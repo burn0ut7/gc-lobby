@@ -57,6 +57,7 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 	override void OnMenuOpen()
 	{
 		super.OnMenuOpen();
+		GC_LobbyNoiseFilterEffect.OnSpectatorMenuOpened();
 		WidgetManager.SetCursor(0);
 
 		m_InputManager = GetGame().GetInputManager();

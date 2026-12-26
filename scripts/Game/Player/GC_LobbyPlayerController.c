@@ -2653,10 +2653,6 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		IEntity controlledEntity = GetControlledEntity();
 		if (controlledEntity && controlledEntity.FindComponent(GC_LobbySpectatorBodyComponent))
 		{
-			// Re-entering spectator on the same body has no possession event.
-			if (GetGame().GetPlayerController() == this)
-				GC_LobbyNoiseFilterEffect.SetHearingState(ECharacterLifeState.ALIVE,
-					string.Format("spectator-presentation bodyRpl=%1", Replication.FindItemId(controlledEntity)));
 			CreateSpectatorCamera(position, forward, up);
 			return;
 		}

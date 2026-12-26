@@ -38,6 +38,7 @@ class GC_LobbyNoiseFilterEffect : SCR_NoiseFilterEffect
 			previous, current, spectator, m_bDisplaySuspended));
 		if (to)
 		{
+			ScheduleHearingChecks(to);
 			m_iHearingTicks = 0;
 			GetGame().GetCallqueue().CallLater(ObserveHearing, 250, true, GC_LobbyGameMode.GetGameMode(), to);
 		}
@@ -94,7 +95,81 @@ class GC_LobbyNoiseFilterEffect : SCR_NoiseFilterEffect
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void SetHearingState(ECharacterLifeState state, string context)
+	//! The camera is active now, including when re-entering spectator without changing bodies.
+	static void OnSpectatorMenuOpened()
+	{
+		IEntity body = SCR_PlayerController.GetLocalControlledEntity();
+		if (!GC_LobbyGameMode.GetGameMode() || !body || !body.FindComponent(GC_LobbySpectatorBodyComponent))
+			return;
+
+		SetHearingState(ECharacterLifeState.ALIVE, "spectator-menu-open");
+		ScheduleHearingChecks(body);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ScheduleHearingChecks(IEntity body)
+	{
+		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+		GetGame().GetCallqueue().Remove(CheckHearing);
+		GetGame().GetCallqueue().CallLater(CheckHearing, 250, false, mode, body, 250);
+		GetGame().GetCallqueue().CallLater(CheckHearing, 2000, false, mode, body, 2000);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only clear stale muffling. Vanilla owns the sound of real incapacitation and death.
+	protected static bool CanRestoreHearing(GC_LobbyGameMode mode, IEntity body)
+	{
+		if (!mode || mode != GC_LobbyGameMode.GetGameMode() || !body || body != SCR_PlayerController.GetLocalControlledEntity())
+			return false;
+
+		if (body.FindComponent(GC_LobbySpectatorBodyComponent))
+			return true;
+
+		ChimeraCharacter character = ChimeraCharacter.Cast(body);
+		return character && character.GetCharacterController() && character.GetCharacterController().GetLifeState() == ECharacterLifeState.ALIVE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CheckHearing(GC_LobbyGameMode mode, IEntity body, int delayMs)
+	{
+		if (!CanRestoreHearing(mode, body))
+			return;
+
+		string context = string.Format("recheck delayMs=%1", delayMs);
+		if (AudioSystem.GetVariableValue("CharacterLifeState", AUDIO_VARIABLES) != ECharacterLifeState.ALIVE)
+			SetHearingState(ECharacterLifeState.ALIVE, context);
+		else
+			LogSample(context);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only the listener can tell when the mixer still sounds muffled despite an ALIVE readback.
+	static bool RefreshLocalHearing()
+	{
+		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+		IEntity body = SCR_PlayerController.GetLocalControlledEntity();
+		if (!CanRestoreHearing(mode, body))
+			return false;
+
+		vector camera[4];
+		body.GetWorld().GetCurrentCamera(camera);
+		if (ChimeraWorldUtils.TryGetWaterSurfaceSimple(body.GetWorld(), camera[3]))
+			return false;
+
+		if (AudioSystem.GetVariableValue("CharacterLifeState", AUDIO_VARIABLES) == ECharacterLifeState.ALIVE)
+		{
+			// Change only the audio input for a short interval, never the character or water state.
+			SetHearingState(ECharacterLifeState.INCAPACITATED, "manual-refresh");
+			GetGame().GetCallqueue().CallLater(CheckHearing, 50, false, mode, body, 50);
+		}
+		else
+			SetHearingState(ECharacterLifeState.ALIVE, "manual-correction");
+
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void SetHearingState(ECharacterLifeState state, string context)
 	{
 		float before = AudioSystem.GetVariableValue("CharacterLifeState", AUDIO_VARIABLES);
 		bool written = AudioSystem.SetVariableByName("CharacterLifeState", state, AUDIO_VARIABLES);
