@@ -1,5 +1,6 @@
 """Shared saved-file verifier for Create Mission Data and the reviewed Git tree."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import subprocess
 import tempfile
 
 from build_mission_package import build, save_runtime_roots
+from mission_briefings import briefing_review, render
 from mission_launch import field, root
 
 
@@ -73,7 +75,7 @@ def affected_header(repo, changes):
     return header
 
 
-def submission(repo, git, base, tree, assets, stock, workshop):
+def submission(repo, git, base, tree, assets, stock, workshop, briefings=None):
     # Build from the exact merge result, without changing the author's files or index.
     with tempfile.TemporaryDirectory(prefix="gc-runtime-") as directory:
         temp = Path(directory)
@@ -91,6 +93,10 @@ def submission(repo, git, base, tree, assets, stock, workshop):
         candidate.mkdir()
         run("checkout-index", "--all", "--prefix=" + candidate.as_posix() + "/")
         header = affected_header(candidate, changes)
+        if briefings:
+            review = briefing_review(candidate, header) if header else render(
+                {}, "No single saved mission header identified. Check briefing coverage manually.")
+            briefings.write_text(json.dumps(review, ensure_ascii=False), encoding="utf-8")
         if not header:
             return tree
         shutil.copyfile(repo / "resourceDatabase.rdb", candidate / "resourceDatabase.rdb")
@@ -117,6 +123,7 @@ def main():
     cli.add_argument("--stock", type=Path)
     cli.add_argument("--workshop", type=Path, default=Path.home() / "Documents/My Games/ArmaReforger/addons")
     cli.add_argument("--receipt", type=Path, required=True)
+    cli.add_argument("--briefings", type=Path, help="Write the reviewed mission's briefing Markdown and author preview")
     mode = cli.add_mutually_exclusive_group(required=True)
     mode.add_argument("--header", type=Path)
     mode.add_argument("--submission", nargs=4, metavar=("REPO", "GIT", "BASE", "TREE"))
@@ -129,7 +136,7 @@ def main():
             result = "\n".join(scan(args.header, assets, stock, args.workshop))
         else:
             repo, git, base, tree = args.submission
-            result = submission(Path(repo), git, base, tree, assets, stock, args.workshop)
+            result = submission(Path(repo), git, base, tree, assets, stock, args.workshop, args.briefings)
     except Exception as error:
         args.receipt.write_text("ERROR: " + str(error), encoding="utf-8")
         raise SystemExit(1)

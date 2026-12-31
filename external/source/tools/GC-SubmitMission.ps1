@@ -39,11 +39,12 @@ function Assert-SingleMissionSubmission($root,$base,$tree,$files) {
     }
 }
 
-function Get-VerifiedMissionTree($root,$base,$tree) {
+function Get-VerifiedMissionTree($root,$base,$tree,[ref]$briefing) {
     $verifier=Join-Path (Split-Path -Parent $Lobby2) 'external/workbench/GC-MissionRuntime.exe'
     if (!(Test-Path -LiteralPath $verifier -PathType Leaf)) { throw 'Update GC Lobby to install the mission verifier.' }
     $receipt=Join-Path ([IO.Path]::GetTempPath()) ('gc-runtime-'+[guid]::NewGuid()+'.txt')
-    $arguments=@('-Lobby2',$Lobby2,'--receipt',$receipt,'--submission',$root,(Get-GcGitExecutable),$base,$tree)
+    $report=$receipt+'.json'
+    $arguments=@('-Lobby2',$Lobby2,'--receipt',$receipt,'--briefings',$report,'--submission',$root,(Get-GcGitExecutable),$base,$tree)
     foreach($addon in $addons) {
         if($addon.Key -in 'GlobalConflictsCore','GlobalConflictsUnits' -and (Test-Path -LiteralPath $addon.Project)) {
             $arguments+=@(('-'+$addon.Key),$addon.Project)
@@ -55,9 +56,13 @@ function Get-VerifiedMissionTree($root,$base,$tree) {
         if (![IO.File]::Exists($receipt)) { throw 'Mission verifier did not finish. Nothing was uploaded for this mission.' }
         $result=[IO.File]::ReadAllText($receipt)
         if ($exitCode -ne 0 -or $result -cnotmatch '^[a-f0-9]{40,64}$') { throw "Mission verification failed. $result" }
+        if (![IO.File]::Exists($report)) { throw 'Update GC Lobby to generate the briefing preview.' }
+        $briefing.Value=[IO.File]::ReadAllText($report) | ConvertFrom-Json
+        if (!$briefing.Value.markdown -or !$briefing.Value.preview) { throw 'Missing briefing preview. Nothing was uploaded.' }
         return $result
     } finally {
         if ([IO.File]::Exists($receipt)) { [IO.File]::Delete($receipt) }
+        if ([IO.File]::Exists($report)) { [IO.File]::Delete($report) }
     }
 }
 
@@ -126,7 +131,10 @@ function Get-MissionSubmissionTemplate {
 
 function Get-SubmissionDescriptionFields($body,$template) {
     $body=([string]$body).Replace("`r`n","`n")
-    $body=[regex]::Replace($body,'(?ms)^## (?:Dependencies|Required units / loadouts)\n.*\z','').TrimEnd()
+    $body=[regex]::Replace($body,'(?ms)^<!-- gc-briefings:start -->\n.*?^<!-- gc-briefings:end -->$','')
+    # Drop only generated links or the old template prompt. Keep human notes and mod reviews below them.
+    $body=[regex]::Replace($body,'(?m)^## Required units / loadouts\nRequires: https://github\.com/[^/\s]+/[^/\s]+/pull/\d+[ \t]*$','')
+    $body=[regex]::Replace($body,'(?m)^## Dependencies\nIf this mission is dependent on a pull request [^\n]*\n\nIf this mission is dependent on a mod [^\n]*$','').TrimEnd()
     $values=@{overview='';reviewer='';testingNotes='';checks=@{}}
     $pattern='(?ms)\A# Overview\r?\n(?<overview>.*?)^## Testing\r?\n(?<testing>.*?)^## Comments for the reviewer\r?\n(?<reviewer>.*)\z'
     if ($body -match $pattern) {
@@ -149,8 +157,10 @@ function Get-SubmissionDescriptionFields($body,$template) {
     $values
 }
 
-function New-SubmissionDescription($values,$template) {
-    $lines=@('# Overview',$(if([string]::IsNullOrWhiteSpace($values.overview)){$template.Overview}else{[string]$values.overview}),'','## Testing',$template.Testing,'',$template.Question)
+function New-SubmissionDescription($values,$template,$briefing) {
+    $lines=@('# Overview',$(if([string]::IsNullOrWhiteSpace($values.overview)){$template.Overview}else{[string]$values.overview}))
+    if($briefing){$lines+=@('',$briefing.markdown)}
+    $lines+=@('','## Testing',$template.Testing,'',$template.Question)
     for($index=0;$index -lt $template.Checks.Count;$index++) {
         $mark=if($values["tested$index"] -is [bool] -and $values["tested$index"]){'x'}else{' '}
         $lines+='- ['+$mark+'] '+$template.Checks[$index]
@@ -160,7 +170,7 @@ function New-SubmissionDescription($values,$template) {
     $lines -join "`n"
 }
 
-function Read-BranchSubmission($title,$existing,$files,$dependency=$null) {
+function Read-BranchSubmission($title,$existing,$files,$dependency=$null,$briefing=$null) {
     $template=Get-MissionSubmissionTemplate
     $saved=Get-SubmissionDescriptionFields $(if($existing -and !$existing.merged_at){[string]$existing.body}else{''}) $template
     $fields=@(
@@ -175,6 +185,7 @@ function Read-BranchSubmission($title,$existing,$files,$dependency=$null) {
     $fields+=@(
         @{Id='reviewer';Label='Comments for the reviewer';Kind='multiline';Help=$template.Reviewer;Value=$saved.reviewer}
     )
+    if($briefing){$fields+=@{Id='briefings';Label='Briefing tabs included in the pull request';Kind='filelist';ReadOnly=$true;Value=$briefing.preview}}
     if($dependency){$fields+=@{Id='unitsRequest';Label='Required units / loadouts';Kind='filelist';ReadOnly=$true;Value=$dependency.Url}}
     $fields+=@(Get-SubmissionFileFields $files)
     $answer=Show-GcReview @{
@@ -188,8 +199,9 @@ function Read-BranchSubmission($title,$existing,$files,$dependency=$null) {
     $values=@{}
     if($answer.Values -is [System.Collections.IDictionary]) {foreach($key in $answer.Values.Keys){$values[$key]=$answer.Values[$key]}}
     else {foreach($property in $answer.Values.PSObject.Properties){$values[$property.Name]=$property.Value}}
-    $body=New-SubmissionDescription $values $template
+    $body=New-SubmissionDescription $values $template $briefing
     if($dependency){$body+="`n`n## Required units / loadouts`nRequires: "+$dependency.Url}
+    if($body.Length -gt 65536){throw 'The mission description and briefing exceed the GitHub body limit. Shorten the submission before uploading.'}
     @{Title=$name;Body=$body}
 }
 
@@ -361,7 +373,8 @@ function Invoke-MissionSubmissionCore($root,$repo,$kind='missions',$dependency=$
     # before touching the checkout, pushing, or creating/updating a pull request.
     $tree=Merge-GcReviewedTree $root $candidate $base.Commit $sharedLabel
     if (!$tree) {$receipt.Value=@{Status='cancelled'};Set-SubmissionResult $receipt 'Cancelled';return 2}
-    if ($kind -eq 'missions') { $tree=Get-VerifiedMissionTree $root $base.Commit $tree }
+    $briefing=$null
+    if ($kind -eq 'missions') { $tree=Get-VerifiedMissionTree $root $base.Commit $tree ([ref]$briefing) }
     $files=@(Git $root @('-c','core.quotePath=false','diff','--name-status','--no-renames',$base.Commit,$tree) | ForEach-Object {
         $parts=$_ -split "`t",2
         if ($parts.Count -ne 2 -or $parts[0] -notin 'A','M','D','T') { throw 'A changed file could not be reviewed safely.' }
@@ -376,7 +389,7 @@ function Invoke-MissionSubmissionCore($root,$repo,$kind='missions',$dependency=$
     else {
         Assert-SingleMissionSubmission $root $base.Commit $tree $files
         Assert-SubmissionDependency $dependency $auth
-        $review=Read-BranchSubmission $title $existing $files $dependency
+        $review=Read-BranchSubmission $title $existing $files $dependency $briefing
     }
     if (!$review) {$receipt.Value=@{Status='cancelled'};Set-SubmissionResult $receipt 'Cancelled';return 2}
     Assert-SubmissionDependency $dependency $auth
@@ -467,6 +480,9 @@ function Invoke-MissionSubmissionCore($root,$repo,$kind='missions',$dependency=$
     $status=Invoke-SubmissionApi $auth GET "repos/$repo/pulls/$($pr.number)"
     $receipt.Value=@{Status='submitted';Repo=$repo;Base=$base.Name;Number=$pr.number;Url="https://github.com/$repo/pull/$($pr.number)";Root=$root;Commit=$commit;Tree=$tree}
     if ($status.base.ref -cne $base.Name) { throw 'Upload saved. The approval request target could not be confirmed. Retry Submit.' }
+    if ($briefing -and !([string]$status.body).Replace("`r`n","`n").Contains($briefing.markdown)) {
+        throw 'Upload saved. The briefing preview could not be confirmed in the pull request. Check the posted description.'
+    }
     if ($status.merged -eq $true -or $status.merged_at) {
         Set-SubmissionResult $receipt 'Approved' 'This request has been merged. Submit again for any remaining changes.' "https://github.com/$repo/pull/$($pr.number)"
         return 0

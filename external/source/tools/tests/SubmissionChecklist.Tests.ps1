@@ -21,7 +21,7 @@ Assert ($first.Body -match '(?m)^- \[ \] Setup timers / AO Limits$') 'Unchecked 
 Assert ($first.Body -match '(?m)^## Comments for the reviewer$' -and $first.Body -match 'Check the extraction') 'Reviewer section missing'
 Assert ($first.Body -notmatch '## Dependencies') 'Dependencies section still generated'
 $script:edit=$false
-$oldBody=$first.Body+"`n`n## Dependencies`nOld dependency instructions"
+$oldBody=$first.Body+"`n`n## Dependencies`nIf this mission is dependent on a pull request to GC units, link it here.`n`nIf this mission is dependent on a mod not currently on the list, put it here."
 $migrated=Read-BranchSubmission 'Mission updates' @{body=$oldBody;state='open'} $files
 Assert ($migrated.Body -ceq $first.Body) 'Old template dependencies were not removed cleanly'
 $repeat=Read-BranchSubmission 'Mission updates' @{body=$first.Body.Replace("`n","`r`n");state='open'} $files
@@ -33,6 +33,14 @@ Assert ($preserved.Body.Contains($legacy)) 'Legacy description lost'
 $extra=$first.Body.Replace('## Comments for the reviewer',"Additional testing notes`n`n## Comments for the reviewer")
 $preserved=Read-BranchSubmission 'Mission updates' @{body=$extra;state='open'} $files
 Assert ($preserved.Body.Contains('Additional testing notes')) 'Custom testing notes lost'
+$briefing=@{markdown="<!-- gc-briefings:start -->`n## Briefing tabs`n`nUS Orders`n<!-- gc-briefings:end -->";preview='US Orders'}
+$extra+="`n`n## Dependencies`nSee also https://github.com/test/project/pull/24`n`n### Extra mission mods`nNo additions."
+$initial=Read-BranchSubmission 'Mission' @{body=$extra;state='open'} $files $null $briefing
+Assert ($initial.Body.Contains('### Extra mission mods')) 'Manual mod review dropped'
+$briefing.markdown=$briefing.markdown.Replace('US Orders','New orders')
+$changed=Read-BranchSubmission 'Mission' @{body=$initial.Body.Replace("`n","`r`n");state='open'} $files $null $briefing
+Assert ($changed.Body -ceq $initial.Body.Replace('US Orders','New orders')) 'Refresh changed human notes, testing, or duplicated briefing'
+Assert (($script:form.Fields | Where-Object Id -eq briefings).ReadOnly) 'The author preview must be read-only'
 $fresh=Read-BranchSubmission 'New work' @{body=$first.Body;merged_at='2026-11-13'} $files
 Assert (!($fresh.Body -match '(?m)^- \[x\]')) 'Merged request testing carried into new submission'
 Write-Output 'PASS: rules visible, six opt-in checks, GitHub template, JSON response, repeated updates, CRLF, legacy/custom notes, fresh post-merge checklist.'

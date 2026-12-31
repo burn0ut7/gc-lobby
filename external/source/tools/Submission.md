@@ -30,7 +30,7 @@ GC Lobby continues to follow its own default branch.
    ambiguous providers stop submission before the mission is uploaded. Resolve
    the reported reference and retry. Declare script-selected providers in the
    mission catalogue when they have no saved resource reference.
-4. Review the mission name, overview, testing checklist, reviewer comments
+4. Review the mission name, overview, briefing tabs, testing checklist, reviewer comments
    and Added / Changed / Deleted file lists. The form shows the
    supplied submission rules and testing-guide address. Only checks the author
    selects are marked complete in GitHub's Markdown checklist. Existing request
@@ -45,6 +45,19 @@ and supporting files. GC Tools does not infer or download missing mission assets
 The shared dev branch is never pushed by submission. The local mission branch
 contains the fetched dev before upload. Cancellation during review leaves the
 checkout unchanged. Recovery references live under refs/gc/backups.
+
+## Briefing review
+
+The read-only preview shows the saved orders that will appear after Overview.
+Expand a reader group on GitHub to see its numbered tabs in display order.
+The preview includes unassigned players, shared pages, faction keys, hidden
+pages, explicit reveal audiences, phase limits and map references. Hidden
+orders are visible to everyone who can read the PR. Check for spoilers.
+
+Each submission regenerates the marked section from the merged world, layers
+and referenced settings. Keep reviewer comments outside it. A custom mode or
+unresolved source gets a manual review notice. Document runtime changes in
+reviewer comments and check actual visibility and formatting in game.
 
 ## Units / loadouts first
 

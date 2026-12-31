@@ -34,7 +34,13 @@ Require [dedicated gameplay evidence](verification.md#dedicated-server-tool-pass
 4. Submit required dependencies first. Verify each head, target, status and merge order. Resolve conflicting, changed or closed-unmerged dependencies and verify affected integrations against the merged candidate. Units submission can succeed independently of Missions.
 5. Reuse the scanner report to show the [extra-mod preview](mods.md#server-checks-and-pr-preview) for the exact candidate before submission. Refresh if its inputs changed. Put it in the PR description along with **every related PR's full URL**, including merged work. GC Tools may add Units automatically. Use reviewer comments if there is no Dependencies field. Resolve missing required links before upload. Keep review URLs out of player-facing data.
 6. Include the completed AI review in the PR body on creation or update. If GC Tools generates the body, reconcile it immediately after upload. Refresh the existing review section in place, preserving human edits. Verify the remote diff matches the reviewed candidate before binding the review to its head SHA. If it differs, mark the review stale and rerun before claiming readiness.
-7. Read back the PR. Verify base, head, scope, [review checklist and AI verdict](review.md#review-record), dedicated gameplay evidence, checks, links, script and prefab review, addon approvals and mod preview. Correct omissions while preserving reviewer edits. Return URLs, test gaps and remaining review or packaging steps. A PR does not publish the mission.
+7. Read back the PR. Verify base, head, scope, [briefing tabs](#briefing-tabs), [review checklist and AI verdict](review.md#review-record), dedicated gameplay evidence, checks, links, script and prefab review, addon approvals and mod preview. Correct omissions while preserving reviewer edits. Return URLs, test gaps and remaining review or packaging steps. A PR does not publish the mission.
+
+## Briefing tabs
+
+Include the actual player text after Overview on every mission PR and refresh it on update. GC Tools generates this from the reviewed tree. For a manual PR run `python external/source/mission-launcher/mission_briefings.py "<candidate header.conf>"` from GC Lobby using the exact saved candidate. Replace only the marked block. Keep human notes outside it.
+
+Check tab order, title, readers, phase limits, reveal conditions and marker targets against the [authored briefing](lobby.md#audience-and-verification). Include unassigned and hidden pages. Separately explain script-only text or visibility changes the saved preview misses. Flag gaps and verify affected views in play.
 
 ## Mission PR body
 
@@ -44,6 +50,8 @@ Use the current upstream template first. Preserve its exact checklist and add de
 # Overview
 <type> (<min>-<max>) <title> by <author> on <terrain>
 <What changed, the experience, objectives and audience. Include the header path.>
+
+<Insert the generated Briefing tabs block here.>
 
 ## Testing
 - [ ] Briefing, map, slotting screen

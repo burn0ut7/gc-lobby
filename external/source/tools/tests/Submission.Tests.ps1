@@ -1,7 +1,12 @@
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../GC-ModWorkflow.ps1')
 . (Join-Path $PSScriptRoot '../GC-SubmitMission.ps1')
-function Get-VerifiedMissionTree($root,$base,$tree) { return $tree } # Git workflow fixture has no game databases.
+function Get-VerifiedMissionTree($root,$base,$tree,[ref]$briefing) {
+    # The verifier has its own Git-tree fixture. Bind this review to the actual merge result.
+    $orders=Git $root @('show',("${tree}:worlds/Example.ent"))
+    $briefing.Value=@{markdown="<!-- gc-briefings:start -->`n## Briefing tabs`n`n$orders`n<!-- gc-briefings:end -->";preview=$orders}
+    return $tree
+}
 function Assert($value,$message) {if(!$value){throw $message}}
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('gc-submission-test-'+[guid]::NewGuid())
 $upstream=Join-Path $fixture 'shared';$author=Join-Path $fixture 'author';$forkPath=Join-Path $fixture 'personal.git'
@@ -45,6 +50,7 @@ function Show-GcReview($spec) {
         $expected=if($script:pr.state -eq 'open'){'Update submission'}else{'Submit'}
         Assert ($spec.PrimaryAction -eq $expected) 'Submission action is unclear'
         Assert (@($spec.Fields | Where-Object Kind -eq filelist).Count -ge 1) 'Changed files not reviewed'
+        Assert ($spec.Fields | Where-Object { $_.Id -eq 'briefings' -and $_.ReadOnly -and $_.Value }) 'Missing read-only briefing preview'
         if ($script:verifyFiles) {
             Assert (($spec.Fields | Where-Object Id -eq filesA).Value -match 'new dependency.txt') 'Added file missing from review'
             Assert (($spec.Fields | Where-Object Id -eq filesM).Value -match 'worlds/Example.ent') 'Changed file missing from review'
@@ -108,6 +114,7 @@ Assert ([IO.File]::ReadAllText("$author/$worldPath") -eq 'my first world') 'Canc
 $script:cancel=$false
 Assert ((Invoke-MissionSubmission $addons) -eq 0) 'Initial submission failed'
 Assert ($created -eq 1 -and $script:branch -like 'mission/submission-*') 'Automatic branch/PR missing'
+Assert ($script:pr.body.Contains('my first world')) 'Initial briefing not included'
 Assert ((Git $author @('rev-parse','dev')) -eq $initial) 'Original main branch was modified'
 Assert ((Git $author @('branch','--show-current')) -eq $script:branch) 'Automatic mission branch not selected'
 Assert ((Git $forkPath @('show',($script:branch+':new dependency.txt'))) -eq 'mission dependency') 'Saved new files missing'
@@ -125,6 +132,7 @@ Assert ((Git $author @('rev-parse','HEAD')) -eq $before -and (Git $forkPath @('r
 $script:choice='mine'
 Assert ((Invoke-MissionSubmission $addons) -eq 0 -and $conflicts -ge 2 -and $created -eq 1 -and $patched -eq 1) 'Conflict resolution/PR reuse failed'
 Assert ($script:pr.base.ref -eq 'dev') 'Existing request was not retargeted to dev'
+Assert ($script:pr.body.Contains('local conflict') -and !$script:pr.body.Contains('my first world')) 'Old briefing survived update'
 Assert ([IO.File]::ReadAllText("$author/$worldPath") -eq 'local conflict') 'Mine choice lost'
 Assert-Synced
 [IO.File]::WriteAllText("$author/$worldPath",'local next')

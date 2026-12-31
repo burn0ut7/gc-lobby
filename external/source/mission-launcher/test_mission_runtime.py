@@ -1,5 +1,6 @@
 """Regression coverage for automatic authoring and merged-tree submission."""
 from pathlib import Path
+import json
 import shutil
 import subprocess
 import tempfile
@@ -51,11 +52,15 @@ class RuntimeTests(unittest.TestCase):
             before = command("write-tree")
             layer = repo / "New_Layers/Layer A.layer"
             layer.parent.mkdir()
-            layer.write_text(f'Layer {{ Entity : "{{{item}}}Item.et" {{}} }}')
+            layer.write_text(f'Layer {{ Entity : "{{{item}}}Item.et" {{}} }}\n' +
+                             'GC_LobbyGameMode { components { GC_LobbyManager { m_aBriefings { '
+                             'GC_Briefing { m_sTitle "First" m_sContent "Candidate orders" } } } } }')
             command("add", ".")
             tree = command("write-tree")
             layer.write_text("Layer {}")
-            updated = submission(repo, git, before, tree, [], stock, workshop)
+            report_path = base / "briefing.json"
+            updated = submission(repo, git, before, tree, [], stock, workshop, report_path)
+            self.assertIn("Candidate orders", json.loads(report_path.read_text(encoding="utf-8"))["markdown"])
             self.assertIn(provider, command("show", updated + ":" + name))
             self.assertNotIn(provider, header.read_text())
             self.assertEqual(command("write-tree"), tree)

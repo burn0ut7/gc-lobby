@@ -16,6 +16,7 @@ For a targeted question, report only the requested checks and make no readiness 
 
 | Question | Evidence |
 | --- | --- |
+| What will each side read? | Compare the [PR briefing tabs](submission.md#briefing-tabs) with the candidate. Read each audience's orders together. Flag vague or contradictory tasks, placeholders, repeated filler, broken formatting, unreachable links and intel visible to the wrong side. |
 | Who needs this message? | Flag [unnecessary notifications](logic.md#in-game-messages), including admin alerts, cinematic narration, repeated triggers and broadcasts that leak information. Respect requested exceptions. |
 | How does it play? | Follow an ordinary rifleman and a support role from the opening to the last decision. Where do they wait? Does terrain reward more than one plan? Could veterans choose differently next time? Flag the biggest risk to enjoyment as a design judgment using existing evidence. |
 | Do the sides have meaningful options? | Compare [intent and session time](balance.md) with [start landmarks](design.md#recognizable-starts), spawn travel, [usable flanks](design.md#leave-room-to-maneuver), rosters, light and weather. Flag [lookalike forces](content.md#positive-identification), accidental foregone conclusions, unexplained optics gaps, unreachable required outcomes or a dominant strategy that removes meaningful choices. For variable missions [trace the extremes](dynamic.md#review-the-extremes) and flag rolls that erase a choice or break the premise. Preserve deliberate adversity. |
