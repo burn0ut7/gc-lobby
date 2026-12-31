@@ -189,8 +189,46 @@ class GC_StatsPlayer : GC_StatsCounters
 	ref array<ref GC_StatsRole> m_aRoles = {};
 	ref array<ref GC_StatsAssignment> m_aAssignments = {};
 	GC_StatsAssignment m_ActiveAssignment;
+	bool m_bAssignmentLimitReached;
 	//! Only a controlled, non-spectator GAME body can start a measured interval.
 	protected ECharacterLifeState m_eMeasuredLife = ECharacterLifeState.DEAD;
+	//! Support stations can fire successful callbacks for every repair/refuel tick.
+	//! Retain only a bounded match-local mask. No entity IDs go to disk.
+	protected ref map<EntityID, int> m_mSupport;
+	protected static const int MAX_SUPPORT_TARGETS = 128;
+
+	//------------------------------------------------------------------------------------------------
+	void RecordSupport(EntityID target, ESupportStationType type)
+	{
+		GC_StatsService service = CurrentService();
+		if (!service)
+			return;
+		int flag;
+		switch (type)
+		{
+			case ESupportStationType.REPAIR: flag = 1; break;
+			case ESupportStationType.FUEL: flag = 2; break;
+			case ESupportStationType.LOAD_CASUALTY: flag = 4; break;
+			default: return;
+		}
+		if (!m_mSupport)
+			m_mSupport = new map<EntityID, int>();
+		int previous = m_mSupport.Get(target);
+		if (previous & flag)
+			return;
+		if (!previous && m_mSupport.Count() >= MAX_SUPPORT_TARGETS)
+		{
+			service.m_bSupportIncomplete = true;
+			return;
+		}
+		m_mSupport.Set(target, previous | flag);
+		if (type == ESupportStationType.REPAIR)
+			service.m_iVehiclesRepaired++;
+		else if (type == ESupportStationType.FUEL)
+			service.m_iVehiclesRefueled++;
+		else
+			service.m_iCasualtiesLoaded++;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	GC_StatsService CurrentService()
@@ -201,13 +239,24 @@ class GC_StatsPlayer : GC_StatsCounters
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A delayed kill or death may be credited after a disconnect.
-	GC_StatsService CombatService()
+	//! Call after the final counter difference. Closed intervals retain their
+	//! totals, including any subsequent delayed combat credit.
+	void CloseAssignment()
 	{
 		if (m_ActiveAssignment)
-			return m_ActiveAssignment.m_Service;
-		if (!m_aAssignments.IsEmpty())
-			return m_aAssignments[m_aAssignments.Count() - 1].m_Service;
+			m_ActiveAssignment.m_Start = null;
+		m_ActiveAssignment = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only a disconnect can credit a closed interval. Exhausting the history
+	//! budget must never assign combat to the player's previous role.
+	GC_StatsAssignment CombatAssignment()
+	{
+		if (m_ActiveAssignment)
+			return m_ActiveAssignment;
+		if (!m_bAssignmentLimitReached && !m_aAssignments.IsEmpty())
+			return m_aAssignments[m_aAssignments.Count() - 1];
 		return null;
 	}
 

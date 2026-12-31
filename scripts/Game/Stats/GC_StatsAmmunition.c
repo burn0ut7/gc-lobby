@@ -1,21 +1,40 @@
 //! One ammunition aggregation path for persisted players and transient AI totals.
 class GC_StatsAmmunition
 {
-	static bool Record(GC_MissionStatsComponent owner, GC_StatsAssignment assignment, BaseWeaponComponent weapon, IEntity projectile, bool persistent)
+	protected static string Prefab(IEntity entity)
 	{
-		string projectilePrefab;
+		if (entity)
+		{
+			EntityPrefabData data = entity.GetPrefabData();
+			if (data)
+				return data.GetPrefabName();
+		}
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Resolve once for ammunition, damage attribution, the session log and optional playback.
+	static bool Record(GC_MissionStatsComponent owner, GC_StatsAssignment assignment, BaseWeaponComponent weapon, IEntity projectile, bool persistent, GC_SessionEvent shot = null)
+	{
+		string projectilePrefab = Prefab(projectile);
 		string magazinePrefab;
 		string weaponPrefab;
-		if (projectile && projectile.GetPrefabData())
-			projectilePrefab = projectile.GetPrefabData().GetPrefabName();
 		if (weapon)
 		{
-			if (weapon.GetOwner() && weapon.GetOwner().GetPrefabData())
-				weaponPrefab = weapon.GetOwner().GetPrefabData().GetPrefabName();
+			weaponPrefab = Prefab(weapon.GetOwner());
 			BaseMagazineComponent magazine = weapon.GetCurrentMagazine();
-			if (magazine && magazine.GetOwner() && magazine.GetOwner().GetPrefabData())
-				magazinePrefab = magazine.GetOwner().GetPrefabData().GetPrefabName();
+			if (magazine)
+				magazinePrefab = Prefab(magazine.GetOwner());
 		}
+		if (shot)
+		{
+			shot.m_sProjectile = projectilePrefab;
+			shot.m_sMagazine = magazinePrefab;
+			shot.m_sWeapon = weaponPrefab;
+		}
+		owner.ObserveProjectile(weaponPrefab, projectile);
+		if (!assignment)
+			return false;
 		foreach (GC_StatsAmmo existing : assignment.m_aAmmo)
 		{
 			if (existing.m_sProjectile == projectilePrefab && existing.m_sMagazine == magazinePrefab && existing.m_sWeapon == weaponPrefab)

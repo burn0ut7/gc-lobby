@@ -203,19 +203,32 @@ Leave **Collect GC Lobby statistics, session history and playback** enabled to r
 
 The durable inputs for a future player profile are the latest schema 3 statistics snapshot per server and mission, the mission history and the ordered session events. Keep the assignment intervals, roles and ammunition details. Match events by server, mission and sequence. Session time and statistics time have different origins when collection starts before a player joins. Never sum cumulative revisions or count a death from both streams. Keep the existing completeness flags, event drops and capture windows visible.
 
-Each player assignment now includes a sparse `service` object with `version: 1`. Within this version an omitted numeric counter is zero. Missing service data on older missions means unknown. Sum counters across the player's assignments once. The existing website preserves the assignment JSON, even though its list of displayed counters is separate.
+Each player assignment has a sparse `service` object. Version 2 is additive. An omitted counter is zero only if that version measured it. Missing service data and fields introduced after the recorded version mean unknown. Sum assignment counters once within the latest snapshot. The current website preserves the assignment JSON separately from the counters it displays.
 
 | Fields | Meaning during GAME |
 | --- | --- |
 | `aliveSeconds`, `unconsciousSeconds`, `incapacitations`, `recoveries` | Connected, controlled playing bodies only. Alive includes unconscious time. Binding a body or joining mid-episode does not count as a transition. |
 | `endState` | Observed state of a controlled playing body at match end. Values are `conscious`, `unconscious` or `dead`. Absent for unobserved outcomes, including spectators. Require a complete final record before inferring survival. |
-| `enemyPlayerKills`, `enemyAIKills`, `friendlyAIKills`, `deathsToFriendlyPlayers` | Classified credits only. Existing `kills` includes player team kills and `aiKills` includes friendly AI. Unknown relationships never grant an enemy kill. |
-| `fragThrows`, `smokeThrows`, `otherThrows`, `grenadeLauncherShots`, `rocketLauncherShots` | Engine weapon class at throw or shot. Unknown throws stay in other. These are breakdowns of existing activity. |
+| **Combat** · `matchShots`, `matchDeaths` | Version 2 counts projectile shots by controlled playing bodies and recorded player deaths during the match. Legacy session totals can include other phases. |
+| **Combat** · `enemyPlayerKills`, `enemyAIKills`, `friendlyAIKills`, `deathsToFriendlyPlayers` | Classified credits only. Legacy `kills` includes player team kills and `aiKills` includes friendly AI. Unknown relationships never award an enemy kill. |
+| **Combat** · `friendlyPlayerKills`, `deathsToEnemyPlayers`, `deathsToEnemyAI`, `deathsToFriendlyAI` | Added in version 2. Unclassified deaths, suicides and environmental deaths can leave a gap between the breakdown and total deaths. |
+| **Combat and explosives** · `fragThrows`, `smokeThrows`, `otherThrows`, `grenadeLauncherShots`, `rocketLauncherShots` | Unknown throws stay in other. Version 2 also checks the active underbarrel muzzle. Launcher shots are already included in `matchShots`. Throws are separate. |
+| **Combat and explosives** · `minesPlaced`, `chargesPlaced` | Version 2 counts completed stock placements, including attached charges. These counts say nothing about detonation or damage. |
 | `selfBandages`, `selfTourniquets`, `selfSaline`, `selfMorphine` and the corresponding `friendly` fields | Completed stock treatments on self or friendly players. `unconsciousTreatments` counts included friendly treatments with the patient unconscious at completion. Multiple actions can involve one patient. No recovery is attributed to a medic. |
+| `patients`, `patientsIncomplete` | Version 2 records up to 64 friendly recipients per assignment with identity, treatments and unconscious treatments. Count distinct identities across assignments. A missing ID or a full list flags a lower bound. Treatment totals keep increasing. Keep recipient IDs out of public displays. |
 | `driverSeconds`, `pilotSeconds`, `gunnerSeconds`, `passengerSeconds`, `passengerMetres` | Estimates across matching consecutive vehicle and seat category samples. Pilot time includes ground time. Cargo passengers exclude gunners. |
 | `transportedPlayerMetres` | Driver or pilot credit per moving cargo passenger with the same primary pilot at both observations. Divide by 1,000 for passenger-kilometres. |
+| `vehiclesRepaired`, `vehiclesRefueled`, `casualtiesLoaded`, `supportIncomplete` | Version 2 credits the first successful stock station action per helper, task and target body or vehicle in a match. Repair includes fire suppression. A load means another controlled player was moved into a patient seat. Deduplication spans role changes and reconnects. Above 128 distinct targets per helper, new targets set the incomplete flag. |
 
 Positive kinetic session damage events can include `hitRegion` (head, upperTorso, lowerTorso, leftArm, rightArm, leftLeg or rightLeg). A damage callback is not a unique shot. A death's `damageEventSequence` can identify an earlier wound, especially for delayed attribution. Do not treat every linked head wound as an instantaneous headshot kill.
+
+Session schema 1 retains each shot and throw with its sequence, time, shooter, weapon, magazine and projectile. Fire events omit unused optional impact and death fields. The server queues up to 8,192 events in ordered batches of at most 256. It can group shots, throws and damage for three seconds. A full batch, an admin or other prompt event, or the end of the match interrupts this wait. Live spectator and admin feeds update independently. A storage failure retries the same frozen revision. Consumers must wait for the `.ready` marker after verification. The final revision drains synchronously during shutdown.
+
+Normal player checkpoints run every 30 seconds while populated. The server encodes, writes, reopens and verifies each checkpoint across separate frames. An abrupt process stop can lose buffered events and skip closing callbacks. Check each stream's final or closed flag independently.
+
+Replay still targets 5 Hz with a cooperative 2 ms budget per tick. A batch becomes due at 768 records, 112 KiB of record data or five seconds. The hard limits are 1,024 records and 128 KiB before the header and framing. A full buffer can roll over while the previous file is being verified. These limits do not change the replay format or its retention policy.
+
+The recorder interleaves new characters with due updates. AI visual loadouts share a separate turn in the same budget so motion, equipment and seats can advance during a wave. Player loadouts are checked on the first sample. Role labels and callsigns are reused only while writing the initial roster. If a recording or AI life ends before a queued first appearance, the server increments `skippedAppearances`. Check this and `observationGaps` alongside the record drop count. Characters still awaiting discovery may have no records.
 
 ## Admin Tools across game modes
 

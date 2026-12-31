@@ -30,8 +30,7 @@ class GC_MissionHistory
 	protected bool m_bClosed;
 	protected bool m_bComplete = true;
 	protected bool m_bWriteFailure;
-	protected string m_sPending;
-	protected bool m_bAwaitingReadback;
+	protected ref GC_StatsOutbox m_Pending;
 	protected ref array<ref GC_MissionFactionRecord> m_aFactions = {};
 	protected ref array<string> m_aResultFactions = {};
 	protected ref array<string> m_aWinningFactions = {};
@@ -168,10 +167,10 @@ class GC_MissionHistory
 			}
 		}
 		bool periodicSnapshot = sampling && seconds - m_fLastFlush >= 30;
-		if (seconds - m_fLastFlush >= 1 && (m_bHistoryChanged || !m_sPending.IsEmpty() || periodicSnapshot))
+		if (seconds - m_fLastFlush >= 1 && (m_bHistoryChanged || m_Pending || periodicSnapshot))
 		{
 			m_fLastFlush = seconds;
-			if (m_sPending.IsEmpty())
+			if (!m_Pending)
 				m_bHistoryChanged = false;
 			Flush(true);
 		}
@@ -281,8 +280,8 @@ class GC_MissionHistory
 				m_sStatus = "interrupted";
 		}
 		CloseCommand();
-		// A periodic snapshot may be waiting for its next-frame readback.
-		if (!m_sPending.IsEmpty() && !Flush())
+		// Finish any in-flight periodic revision before the result.
+		if (m_Pending && !Flush())
 		{
 			m_bHistoryChanged = true;
 			return;
@@ -308,7 +307,7 @@ class GC_MissionHistory
 			return;
 		Tick();
 		m_bClosed = true;
-		GetGame().GetCallqueue().Remove(VerifyScheduled);
+		GetGame().GetCallqueue().Remove(PublishScheduled);
 		if (!m_bFinished)
 		{
 			m_sStatus = "interrupted";
@@ -316,13 +315,13 @@ class GC_MissionHistory
 		}
 		CloseCommand();
 		// An earlier immutable retry must publish before the closing snapshot.
-		if (!m_sPending.IsEmpty() && !Flush())
+		if (m_Pending && !Flush())
 			return;
 		Flush();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	string Encode()
+	protected GC_StatsOutbox FreezeHistory()
 	{
 		JsonSaveContext context = new JsonSaveContext();
 		context.WriteValue("kind", "missionHistory");
@@ -389,38 +388,43 @@ class GC_MissionHistory
 			context.EndObject();
 		}
 		context.EndArray();
-		if (!context.IsValid())
-			return string.Empty;
-		return context.SaveToString();
+		return GC_StatsOutbox.Freeze(context);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void VerifyScheduled()
+	protected void PublishScheduled()
 	{
 		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
-		if (m_bAwaitingReadback && !m_bClosed && Replication.IsServer() && logs && logs.GetSessionId() == m_sMissionId)
-			Flush();
+		if (m_Pending && !m_bClosed && Replication.IsServer() && logs && logs.GetSessionId() == m_sMissionId)
+			Flush(true);
 	}
 
-	protected bool Flush(bool deferReadback = false)
+	protected bool Flush(bool staged = false)
 	{
-		if (m_sPending.IsEmpty())
-			m_sPending = Encode();
+		if (!m_Pending)
+		{
+			m_Pending = FreezeHistory();
+			if (!m_Pending)
+				m_bHistoryChanged = true;
+		}
 		string path = string.Format("%1/%2-history-%3.json", OUTBOX, m_sMissionId, m_iRevision);
-		if (m_sPending.Length() <= 2 || !GC_StatsOutbox.PublishPending(path, m_sPending, deferReadback, m_bAwaitingReadback))
+		GC_EStatsPublication result = GC_EStatsPublication.FAILED;
+		if (m_Pending)
+			result = m_Pending.PublishPending(path, staged);
+		if (result == GC_EStatsPublication.FAILED)
 		{
 			if (!m_bWriteFailure)
 				Print("GC | Mission history | write failed; pending revision retained", LogLevel.ERROR);
 			m_bWriteFailure = true;
 			return false;
 		}
-		if (m_bAwaitingReadback)
+		if (result == GC_EStatsPublication.PENDING)
 		{
-			GetGame().GetCallqueue().CallLater(VerifyScheduled, 1);
+			GetGame().GetCallqueue().CallLater(PublishScheduled, 1);
 			return true;
 		}
 		m_bWriteFailure = false;
-		m_sPending = string.Empty;
+		m_Pending = null;
 		m_iRevision++;
 		return true;
 	}

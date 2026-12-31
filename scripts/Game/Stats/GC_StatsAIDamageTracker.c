@@ -30,9 +30,16 @@ class GC_StatsAIDamageTracker
 	//------------------------------------------------------------------------------------------------
 	protected void OnDamage(notnull BaseDamageContext context)
 	{
-		if (!m_Character || !m_Stats || !m_Stats.TracksLiveCombat()
-			|| (m_Stats.IsCollecting() && m_Stats.IsPlayerCharacter(m_Character))
-			|| context.damageType == EDamageType.HEALING || context.damageType == EDamageType.REGENERATION)
+		if (context.damageType == EDamageType.HEALING || context.damageType == EDamageType.REGENERATION
+			|| !m_Character || !m_Stats)
+			return;
+		bool collecting = m_Stats.IsCollecting();
+		if (collecting)
+		{
+			if (m_Stats.IsPlayerCharacter(m_Character))
+				return;
+		}
+		else if (!m_Stats.TracksLiveCombat())
 			return;
 		int instigatorId;
 		if (context.instigator)
@@ -48,7 +55,7 @@ class GC_StatsAIDamageTracker
 		if (logs)
 		{
 			GC_StatsPlayer player;
-			if (!m_Stats.IsCollecting())
+			if (!collecting)
 				player = m_Stats.CombatPlayer(GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(m_Character));
 			logs.RecordDamage(context, m_Character, m_Stats, player);
 		}

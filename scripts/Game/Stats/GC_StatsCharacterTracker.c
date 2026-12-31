@@ -2,6 +2,7 @@
 class GC_StatsCharacterTracker
 {
 	protected GC_MissionStatsComponent m_Stats;
+	protected GC_SessionLogComponent m_Logs;
 	protected GC_StatsPlayer m_Record;
 	protected int m_iPlayerId;
 	protected IEntity m_Character;
@@ -32,6 +33,9 @@ class GC_StatsCharacterTracker
 	void Start(GC_MissionStatsComponent stats, int playerId, GC_StatsPlayer record)
 	{
 		m_Stats = stats;
+		// Session ownership is fixed for this binding. Record still validates
+		// the active mode on every event.
+		m_Logs = GC_SessionLogComponent.GetInstance();
 		m_iPlayerId = playerId;
 		m_Record = record;
 	}
@@ -55,13 +59,19 @@ class GC_StatsCharacterTracker
 	}
 
 	//------------------------------------------------------------------------------------------------
+	EntityID GetLifeId()
+	{
+		return m_LifeCharacterId;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Disconnect(float until)
 	{
 		SyncRole(until);
 		m_Role = null;
 		m_iSlotId = -1;
 		m_Record.SetMeasuredLife(until, ECharacterLifeState.DEAD);
-		m_Record.m_ActiveAssignment = null;
+		m_Record.CloseAssignment();
 		m_iPlayerId = 0;
 		m_MovementEntity = null;
 	}
@@ -179,7 +189,10 @@ class GC_StatsCharacterTracker
 		{
 			// Losing possession during reconnect does not end a living character's life.
 			if (!character && m_Character && SCR_AIDamageHandling.IsAlive(m_Character))
+			{
+				m_MovementEntity = null;
 				return;
+			}
 			Attach(character);
 		}
 		// OnControlledEntityChanged supplies the new body before PlayerManager
@@ -333,46 +346,59 @@ class GC_StatsCharacterTracker
 	//------------------------------------------------------------------------------------------------
 	protected void OnShot(int playerId, BaseWeaponComponent weapon, IEntity projectile)
 	{
-		if (!m_Stats || !m_Stats.IsCollecting() || m_iPlayerId <= 0 || playerId != m_iPlayerId)
-			return;
-		m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
-		m_Record.m_iShots++;
-		GC_StatsService service = m_Record.CurrentService();
-		if (weapon && service)
-		{
-			EWeaponType type = weapon.GetWeaponType();
-			if (type == EWeaponType.WT_GRENADELAUNCHER && m_Stats.InMatch())
-				service.m_iLauncherShots++;
-			else if (type == EWeaponType.WT_ROCKETLAUNCHER && m_Stats.InMatch())
-				service.m_iRocketShots++;
-		}
-		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
-		if (logs)
-			logs.RecordShot("shot", playerId, weapon, projectile);
-		RecordAmmo(weapon, projectile);
-		m_Stats.ObserveProjectile(weapon, projectile);
+		RecordFire(playerId, weapon, projectile, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnGrenade(int playerId, BaseWeaponComponent weapon, IEntity projectile)
 	{
-		if (!m_Stats || !m_Stats.IsCollecting() || m_iPlayerId <= 0 || playerId != m_iPlayerId)
+		RecordFire(playerId, weapon, projectile, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RecordFire(int playerId, BaseWeaponComponent weapon, IEntity projectile, bool grenade)
+	{
+		if (!m_Stats || m_iPlayerId <= 0 || playerId != m_iPlayerId)
+			return;
+		bool inMatch = m_Stats.InMatch();
+		if (!inMatch && !m_Stats.IsCollecting())
 			return;
 		m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
-		m_Record.m_iGrenades++;
-		GC_StatsService service = m_Record.CurrentService();
-		if (service && m_Stats.InMatch())
+		string eventType = "shot";
+		if (grenade)
 		{
-			EWeaponType type = EWeaponType.WT_NONE;
-			if (weapon)
-				type = weapon.GetWeaponType();
-			service.RecordThrow(type);
+			eventType = "grenade";
+			m_Record.m_iGrenades++;
 		}
-		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
-		if (logs)
-			logs.RecordShot("grenade", playerId, weapon, projectile);
-		RecordAmmo(weapon, projectile);
-		m_Stats.ObserveProjectile(weapon, projectile);
+		else
+			m_Record.m_iShots++;
+		GC_StatsService service = m_Record.CurrentService();
+		if (service && inMatch && ControlsBody())
+		{
+			if (!grenade)
+				service.RecordShot(weapon);
+			else if (weapon)
+				service.RecordThrow(weapon.GetWeaponType());
+			else
+				service.RecordThrow(EWeaponType.WT_NONE);
+		}
+		GC_SessionEvent shot;
+		if (m_Logs)
+		{
+			shot = new GC_SessionEvent(eventType);
+			// This subscription is rebound on registration/possession and disabled
+			// on disconnect. Use the same identity as the round counter, but take
+			// the display name at event time.
+			PlayerManager players = GetGame().GetPlayerManager();
+			if (players.IsPlayerConnected(playerId))
+			{
+				shot.m_sActor = m_Record.m_sIdentity;
+				shot.m_sActorName = players.GetPlayerName(playerId);
+			}
+		}
+		GC_StatsAmmunition.Record(m_Stats, m_Record.m_ActiveAssignment, weapon, projectile, true, shot);
+		if (shot)
+			m_Logs.RecordShot(shot, playerId, weapon, projectile);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -399,6 +425,7 @@ class GC_StatsCharacterTracker
 		GC_StatsService service = m_Record.CurrentService();
 		if (!service || !m_Stats.InMatch() || !ControlsBody() || target.FindComponent(GC_LobbySpectatorBodyComponent))
 			return;
+		string patientId;
 		if (!self)
 		{
 			GC_LobbyManager manager = GC_LobbyManager.GetManager();
@@ -408,26 +435,18 @@ class GC_StatsCharacterTracker
 			Faction patientFaction = manager.GetPlayerFaction(patient);
 			if (!sourceFaction || !patientFaction || !sourceFaction.IsFactionFriendly(patientFaction))
 				return;
+			patientId = SCR_PlayerIdentityUtils.GetPlayerIdentityId(patient);
 		}
 		ChimeraCharacter character = ChimeraCharacter.Cast(target);
 		if (character && character.GetCharacterController())
-			service.RecordTreatment(type, self, character.GetCharacterController().GetLifeState() == ECharacterLifeState.INCAPACITATED);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void RecordAmmo(BaseWeaponComponent weapon, IEntity projectile)
-	{
-		GC_StatsAssignment assignment = m_Record.m_ActiveAssignment;
-		if (!assignment)
-			return;
-		GC_StatsAmmunition.Record(m_Stats, assignment, weapon, projectile, true);
+			service.RecordTreatment(type, self, character.GetCharacterController().GetLifeState() == ECharacterLifeState.INCAPACITATED, patientId);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnDamage(notnull BaseDamageContext context)
 	{
-		if (!m_Stats || !m_Stats.IsCollecting() || context.damageType == EDamageType.HEALING
-			|| context.damageType == EDamageType.REGENERATION)
+		if (context.damageType == EDamageType.HEALING || context.damageType == EDamageType.REGENERATION
+			|| !m_Stats || !m_Stats.IsCollecting())
 			return;
 		// The engine follows projectile impacts with an empty notification. It must
 		// not erase the source captured by the actual impact callback.
@@ -437,9 +456,11 @@ class GC_StatsCharacterTracker
 			&& !context.damageSource && context.hitPosition.LengthSq() < 0.0001
 			&& context.impactVelocity.LengthSq() < 0.0001)
 			return;
-		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
-		if (logs)
-			logs.RecordDamage(context, m_Character, m_Stats, m_Record);
+		string weapon;
+		if (m_Logs)
+			m_Logs.RecordDamage(context, m_Character, m_Stats, m_Record, weapon);
+		else
+			weapon = m_Stats.GetProjectileWeapon(context.damageSource);
 		// Native bleed-out Kill() emits a source-less TRUE damage notification with
 		// the retained instigator. Keep that event, but do not call it a new hit.
 		if (context.damageType == EDamageType.BLEEDING
@@ -448,7 +469,7 @@ class GC_StatsCharacterTracker
 		m_iDamageInstigator = 0;
 		if (context.instigator)
 			m_iDamageInstigator = context.instigator.GetInstigatorPlayerID();
-		m_sDamageWeapon = m_Stats.GetProjectileWeapon(context.damageSource);
+		m_sDamageWeapon = weapon;
 		m_fDamageImpactTime = GetGame().GetWorld().GetWorldTime();
 		if (m_Character)
 			m_DamageCharacterId = m_Character.GetID();

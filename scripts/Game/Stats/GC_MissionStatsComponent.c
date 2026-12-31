@@ -12,12 +12,15 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected ref GC_MissionStatsAI m_AIStats = new GC_MissionStatsAI();
 	protected ref map<string, ref GC_StatsPlayer> m_mPlayers = new map<string, ref GC_StatsPlayer>();
 	protected ref map<string, ref GC_StatsCharacterTracker> m_mTrackers = new map<string, ref GC_StatsCharacterTracker>();
+	//! Weak index of the same retained lives. Native possession still decides who controls a body.
+	protected ref map<EntityID, GC_StatsCharacterTracker> m_mLives = new map<EntityID, GC_StatsCharacterTracker>();
 	protected ref map<EntityID, ref GC_StatsAIDamageTracker> m_mDamageObservers = new map<EntityID, ref GC_StatsAIDamageTracker>();
 	protected ref set<EntityID> m_RecordedDeaths = new set<EntityID>();
 	protected ref map<EntityID, string> m_mProjectileWeapons = new map<EntityID, string>();
 	protected ref array<EntityID> m_aProjectileOrder = {};
 	protected int m_iProjectileCursor;
 	protected GC_LobbyManager m_Manager;
+	protected SCR_SupportStationManagerComponent m_Stations;
 	protected ref set<GC_StatsCharacterTracker> m_Moving = new set<GC_StatsCharacterTracker>();
 	protected float m_fStarted;
 	protected int m_iDeathSequence;
@@ -27,8 +30,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected bool m_bFlushEmptyPopulation;
 	protected int m_iLastPopulation = -1;
 	protected bool m_bWriteFailureLogged;
-	protected string m_sPendingPayload;
-	protected bool m_bAwaitingReadback;
+	protected ref GC_StatsOutbox m_Pending;
 	protected int m_iPendingDeathCount;
 	protected bool m_bPendingFinal;
 	protected bool m_bAwaitingFinal;
@@ -101,6 +103,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 				if (previous.GetPlayerId() == playerId && previous != tracker)
 				{
 					StopMovement(previous);
+					UnindexLife(previous, previous.GetLifeId());
 					previous.Disconnect(GetDuration());
 					previous.Detach();
 					m_mTrackers.Remove(m_mTrackers.GetKey(i));
@@ -114,8 +117,43 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		}
 		tracker.Start(this, playerId, record);
 		tracker.UpdateRole(m_Manager);
+		EntityID previousLife = tracker.GetLifeId();
 		tracker.BindCharacter(character);
-		RefreshMovement(playerId);
+		// Keep the index while a live body is disconnected or spectator possession
+		// precedes its death callback. Only a new playing body supersedes it.
+		if (tracker.TracksLife(character))
+		{
+			EntityID id = character.GetID();
+			if (previousLife != id)
+				UnindexLife(tracker, previousLife);
+			// A new possessor supersedes a retained body. Only one observer
+			// may consume its damage and life callbacks.
+			GC_StatsCharacterTracker displaced = m_mLives.Get(id);
+			if (displaced && displaced != tracker)
+				ReleaseBody(displaced);
+			m_mLives.Set(id, tracker);
+		}
+		if (character)
+			RefreshMovement(playerId);
+		else
+			StopMovement(tracker);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void UnindexLife(GC_StatsCharacterTracker tracker, EntityID id)
+	{
+		if (m_mLives.Get(id) == tracker)
+			m_mLives.Remove(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ReleaseBody(GC_StatsCharacterTracker tracker)
+	{
+		StopMovement(tracker);
+		tracker.Detach();
+		// Connected membership outlives a body, including deletion before disconnect.
+		if (tracker.GetPlayerId() <= 0)
+			m_mTrackers.Remove(tracker.GetRecord().m_sIdentity);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -234,7 +272,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//! Counter events can arrive before this frame's affiliation changes have been delivered.
 	void EnsureAssignment(int playerId, GC_StatsPlayer player)
 	{
-		if (m_Manager && player && (!player.m_ActiveAssignment || m_Manager.HasPendingAffiliation(playerId)))
+		if (m_Manager && player && !player.m_bAssignmentLimitReached && (!player.m_ActiveAssignment || m_Manager.HasPendingAffiliation(playerId)))
 			UpdateAssignment(playerId, player);
 	}
 
@@ -274,9 +312,10 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (current && current.m_sFaction == factionKey && current.m_sGroup == groupId
 			&& current.m_sLeader == leader && current.m_sRole == role && current.m_iSlotId == slotId)
 			return slot;
-		player.m_ActiveAssignment = null;
+		player.CloseAssignment();
 		if (player.m_aAssignments.Count() >= 256 || m_iAssignmentCount >= 4096)
 		{
+			player.m_bAssignmentLimitReached = true;
 			MarkIncomplete();
 			return slot;
 		}
@@ -314,12 +353,10 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void ObserveProjectile(BaseWeaponComponent weapon, IEntity projectile)
+	//! Called synchronously by the validated player and AI shot handlers.
+	void ObserveProjectile(string weaponPrefab, IEntity projectile)
 	{
-		if (!IsCollecting() || !weapon || !projectile || !weapon.GetOwner())
-			return;
-		EntityPrefabData prefab = weapon.GetOwner().GetPrefabData();
-		if (!prefab)
+		if (!projectile || weaponPrefab.IsEmpty())
 			return;
 		EntityID id = projectile.GetID();
 		if (m_mProjectileWeapons.Contains(id))
@@ -332,17 +369,23 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			m_aProjectileOrder[m_iProjectileCursor] = id;
 			m_iProjectileCursor = (m_iProjectileCursor + 1) % 4096;
 		}
-		m_mProjectileWeapons.Set(id, prefab.GetPrefabName());
+		m_mProjectileWeapons.Set(id, weaponPrefab);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	string GetProjectileWeapon(IEntity projectile)
+	string GetProjectileWeapon(IEntity projectile, out string projectilePrefab = "")
 	{
+		projectilePrefab = string.Empty;
 		if (!projectile)
 			return string.Empty;
+		EntityPrefabData data = projectile.GetPrefabData();
 		// Melee contexts carry the weapon itself instead of a projectile.
-		if (projectile.FindComponent(BaseWeaponComponent) && projectile.GetPrefabData())
-			return projectile.GetPrefabData().GetPrefabName();
+		if (data)
+		{
+			if (projectile.FindComponent(BaseWeaponComponent))
+				return data.GetPrefabName();
+			projectilePrefab = data.GetPrefabName();
+		}
 		return m_mProjectileWeapons.Get(projectile.GetID());
 	}
 
@@ -375,6 +418,10 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (phase == SCR_EGameModeState.GAME && !m_bInMatch)
 		{
 			m_bInMatch = true;
+			SCR_PlaceableInventoryItemComponent.GetOnPlacementDoneInvoker().Insert(OnPlacementDone);
+			m_Stations = SCR_SupportStationManagerComponent.GetInstance();
+			if (m_Stations)
+				m_Stations.GetOnSupportStationExecutedSuccessfully().Insert(OnSupportCompleted);
 			foreach (string identity, GC_StatsCharacterTracker tracker : m_mTrackers)
 				tracker.BeginLifeObservation();
 		}
@@ -387,10 +434,79 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	{
 		if (!m_bInMatch)
 			return;
-		m_bInMatch = false;
+		StopMatchListeners();
 		float until = GetDuration();
 		foreach (string identity, GC_StatsCharacterTracker tracker : m_mTrackers)
 			tracker.EndLifeObservation(until);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StopMatchListeners()
+	{
+		if (!m_bInMatch)
+			return;
+		m_bInMatch = false;
+		SCR_PlaceableInventoryItemComponent.GetOnPlacementDoneInvoker().Remove(OnPlacementDone);
+		if (m_Stations)
+			m_Stations.GetOnSupportStationExecutedSuccessfully().Remove(OnSupportCompleted);
+		m_Stations = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected GC_StatsPlayer MatchParticipant(IEntity user)
+	{
+		if (!user || !InMatch() || user.FindComponent(GC_LobbySpectatorBodyComponent))
+			return null;
+		int playerId = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(user);
+		if (playerId <= 0)
+			return null;
+		GC_StatsCharacterTracker tracker = m_mLives.Get(user.GetID());
+		if (!tracker || tracker.GetPlayerId() != playerId)
+			return null;
+		GC_StatsPlayer player = tracker.GetRecord();
+		EnsureAssignment(playerId, player);
+		return player;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnSupportCompleted(SCR_BaseSupportStationComponent station, ESupportStationType type,
+		IEntity target, IEntity user, SCR_BaseUseSupportStationAction action)
+	{
+		if (!station || !target || !user || user == target)
+			return;
+		if (type == ESupportStationType.LOAD_CASUALTY)
+		{
+			if (!ChimeraCharacter.Cast(target) || target.FindComponent(GC_LobbySpectatorBodyComponent)
+				|| GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(target) <= 0)
+				return;
+		}
+		else if ((type != ESupportStationType.REPAIR && type != ESupportStationType.FUEL) || !Vehicle.Cast(target))
+			return;
+		GC_StatsPlayer player = MatchParticipant(user);
+		if (player)
+			player.RecordSupport(target.GetID(), type);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Both ground and attached placements finish here on authority. Use only
+	//! this invoker so the mine-specific notification cannot double credit.
+	protected void OnPlacementDone(ChimeraCharacter user, SCR_PlaceableInventoryItemComponent item)
+	{
+		if (!item)
+			return;
+		bool mine = SCR_MineInventoryItemComponent.Cast(item) != null;
+		if (!mine && !SCR_ExplosiveChargeInventoryItemComponent.Cast(item))
+			return;
+		GC_StatsPlayer player = MatchParticipant(user);
+		if (!player)
+			return;
+		GC_StatsService service = player.CurrentService();
+		if (!service)
+			return;
+		if (mine)
+			service.m_iMinesPlaced++;
+		else
+			service.m_iChargesPlaced++;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -462,6 +578,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (!m_Manager || (logs && (logs.GetSessionId().IsEmpty() || logs.IsDetailExpired())))
 			return;
 		m_Batch = new GC_MissionStatsBatch();
+		FileIO.MakeDirectory(OUTBOX);
 		m_Batch.m_sMissionId = PersistenceIdUtils.Generate();
 		if (logs && !logs.GetSessionId().IsEmpty())
 			m_Batch.m_sMissionId = logs.GetSessionId();
@@ -532,7 +649,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			return;
 		if (m_bFlushEmptyPopulation)
 		{
-			if (m_sPendingPayload.IsEmpty() || Flush())
+			if (!m_Pending || Flush())
 				m_bFlushEmptyPopulation = !Flush();
 		}
 		else if (m_iLastPopulation > 0)
@@ -631,16 +748,9 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			|| m_RecordedDeaths.Contains(victim.GetID()))
 			return;
 		GC_StatsPlayer victimRecord = CombatPlayer(instigatorContextData.GetVictimPlayerID());
-		GC_StatsCharacterTracker tracker;
-		foreach (string identity, GC_StatsCharacterTracker candidate : m_mTrackers)
-		{
-			if (candidate.TracksLife(victim))
-			{
-				tracker = candidate;
-				victimRecord = candidate.GetRecord();
-				break;
-			}
-		}
+		GC_StatsCharacterTracker tracker = m_mLives.Get(victim.GetID());
+		if (tracker)
+			victimRecord = tracker.GetRecord();
 		GC_StatsPlayer killerRecord = CombatPlayer(instigatorContextData.GetKillerPlayerID());
 		if (m_bLiveCombatOnly && victimRecord && instigatorContextData.GetKillerPlayerID() == instigatorContextData.GetVictimPlayerID())
 			killerRecord = victimRecord;
@@ -738,25 +848,22 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 				bool byPlayer = killerRecord && killerRecord != victimRecord;
 				bool byAI = death.m_sKillerKind == "ai";
 				victimRecord.RecordDeath(byPlayer, byAI);
-				GC_StatsService victimService = victimRecord.CombatService();
-				if (m_bInMatch && victimService && byPlayer && teamKill)
-					victimService.m_iDeathsToFriendlyPlayers++;
-				if (!victimRecord.m_ActiveAssignment && !victimRecord.m_aAssignments.IsEmpty())
-					victimRecord.m_aAssignments[victimRecord.m_aAssignments.Count() - 1].RecordDeath(byPlayer, byAI);
+				GC_StatsAssignment victimAssignment = victimRecord.CombatAssignment();
+				if (m_bInMatch && victimAssignment)
+					victimAssignment.m_Service.RecordDeath(byPlayer, byAI, teamKill, death.m_iRelation);
+				if (victimAssignment && !victimRecord.m_ActiveAssignment)
+					victimAssignment.RecordDeath(byPlayer, byAI);
 			}
 			if (killerRecord && killerRecord != victimRecord && death.m_sVictimKind != "other")
 			{
 				bool aiVictim = death.m_sVictimKind == "ai";
 				killerRecord.RecordKill(aiVictim, teamKill);
-				GC_StatsService killerService = killerRecord.CombatService();
-				if (m_bInMatch && killerService)
-					killerService.RecordKill(aiVictim, teamKill, death.m_iRelation);
+				GC_StatsAssignment killerAssignment = killerRecord.CombatAssignment();
+				if (m_bInMatch && killerAssignment)
+					killerAssignment.m_Service.RecordKill(aiVictim, teamKill, death.m_iRelation);
 				// A disconnected attacker has no open interval to receive later counter differences.
-				if (!killerRecord.m_ActiveAssignment && !killerRecord.m_aAssignments.IsEmpty())
-				{
-					GC_StatsAssignment lastAssignment = killerRecord.m_aAssignments[killerRecord.m_aAssignments.Count() - 1];
-					lastAssignment.RecordKill(aiVictim, teamKill);
-				}
+				if (killerAssignment && !killerRecord.m_ActiveAssignment)
+					killerAssignment.RecordKill(aiVictim, teamKill);
 			}
 			death.m_iSequence = ++m_iDeathSequence;
 			death.m_fMissionSeconds = GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted;
@@ -860,12 +967,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	{
 		if (GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(entity) > 0)
 			return true;
-		foreach (string identity, GC_StatsCharacterTracker tracker : m_mTrackers)
-		{
-			if (tracker.TracksLife(entity))
-				return true;
-		}
-		return false;
+		return m_mLives.Get(entity.GetID()) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -881,61 +983,62 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			if (logs)
 				logs.ForgetDamage(entity);
 			m_RecordedDeaths.RemoveItem(entity.GetID());
-			for (int i = m_mTrackers.Count() - 1; i >= 0; i--)
+			GC_StatsCharacterTracker tracker = m_mLives.Get(entity.GetID());
+			if (tracker)
 			{
-				GC_StatsCharacterTracker tracker = m_mTrackers.GetElement(i);
-				if (tracker.TracksLife(entity))
-				{
-					StopMovement(tracker);
-					tracker.Detach();
-					// Connected membership outlives a body, including deletion before disconnect.
-					if (tracker.GetPlayerId() <= 0)
-						m_mTrackers.Remove(m_mTrackers.GetKey(i));
-				}
+				m_mLives.Remove(entity.GetID());
+				ReleaseBody(tracker);
 			}
 		}
 		super.OnControllableDeleted(entity);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The marker is created only after payload write/readback. Consumers read marked batches only.
-	protected void VerifyScheduled()
+	protected void PublishScheduled()
 	{
-		if (m_bAwaitingReadback && Replication.IsServer() && GetInstance() == this)
-			Flush();
+		if (m_Pending && m_bCollecting && Replication.IsServer() && GetInstance() == this)
+			Flush(true);
 	}
 
-	protected bool Flush(bool deferReadback = false)
+	protected bool Flush(bool staged = false)
 	{
 		if (!m_Batch)
 			return false;
-		if (!m_bAwaitingReadback)
-			FileIO.MakeDirectory(OUTBOX);
-		if (m_sPendingPayload.IsEmpty())
+		if (!m_Pending)
 		{
 			m_Batch.m_fDuration = GetDuration();
 			SyncAssignments();
-			m_sPendingPayload = m_Batch.Encode();
-			if (m_sPendingPayload.IsEmpty())
+			JsonSaveContext context = new JsonSaveContext();
+			m_Batch.Write(context);
+			m_Pending = GC_StatsOutbox.Freeze(context);
+			if (!m_Pending)
 			{
 				Print("GC | Stats | serialization failed; retaining all pending events", LogLevel.ERROR);
 				return false;
 			}
 			m_iPendingDeathCount = m_Batch.m_aDeaths.Count();
 			m_bPendingFinal = m_Batch.m_bFinal;
+			// Defer I/O until after the roster has been encoded. Later changes
+			// accumulate behind this immutable snapshot as before.
+			if (staged)
+			{
+				GetGame().GetCallqueue().CallLater(PublishScheduled, 1);
+				return true;
+			}
 		}
 		string path = string.Format("%1/%2-%3.json", OUTBOX, m_Batch.m_sMissionId, m_Batch.m_iRevision);
-		bool written = GC_StatsOutbox.PublishPending(path, m_sPendingPayload, deferReadback, m_bAwaitingReadback);
-		if (!written)
+		GC_EStatsPublication result = m_Pending.PublishPending(path, staged);
+		if (result == GC_EStatsPublication.FAILED)
 		{
+			FileIO.MakeDirectory(OUTBOX);
 			if (!m_bWriteFailureLogged)
 				PrintFormat("GC | Stats | outbox write failed path=%1; retaining pending events", path, level: LogLevel.ERROR);
 			m_bWriteFailureLogged = true;
 			return false;
 		}
-		if (m_bAwaitingReadback)
+		if (result == GC_EStatsPublication.PENDING)
 		{
-			GetGame().GetCallqueue().CallLater(VerifyScheduled, 1);
+			GetGame().GetCallqueue().CallLater(PublishScheduled, 1);
 			return true;
 		}
 		m_bWriteFailureLogged = false;
@@ -948,7 +1051,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 				m_Batch.m_aDeaths[index] = m_Batch.m_aDeaths[index + m_iPendingDeathCount];
 			m_Batch.m_aDeaths.Resize(remaining);
 		}
-		m_sPendingPayload = string.Empty;
+		m_Pending = null;
 		if (m_Batch.m_bFinal && !m_bPendingFinal)
 			return Flush();
 		return true;
@@ -977,7 +1080,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	protected bool FlushFrozen()
 	{
-		if (!m_sPendingPayload.IsEmpty() && !Flush())
+		if (m_Pending && !Flush())
 			return false;
 		return Flush();
 	}
@@ -1055,8 +1158,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	protected void Stop()
 	{
+		StopMatchListeners();
 		m_bCollecting = false;
-		m_bInMatch = false;
 		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
 		if (logs && !m_bLiveCombatOnly)
 			logs.ClearDamageCredit();
@@ -1064,6 +1167,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		{
 			GetGame().GetCallqueue().Remove(SampleMovement);
 			GetGame().GetCallqueue().Remove(Checkpoint);
+			GetGame().GetCallqueue().Remove(PublishScheduled);
 		}
 		m_Moving.Clear();
 		if (m_Manager)
@@ -1074,6 +1178,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		}
 		foreach (string identity, GC_StatsCharacterTracker tracker : m_mTrackers)
 			tracker.Detach();
+		m_mLives.Clear();
 		m_mTrackers.Clear();
 		m_Manager = null;
 		if (m_bLiveCombatOnly)
@@ -1094,14 +1199,13 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			Finalize();
 		else if (IsCollecting())
 		{
-			if (m_sPendingPayload.IsEmpty() || Flush())
+			if (!m_Pending || Flush())
 				Flush();
 		}
-		else if (!m_sPendingPayload.IsEmpty())
+		else if (m_Pending)
 			Flush();
 		m_bLiveCombatOnly = false;
 		Stop();
-		GetGame().GetCallqueue().Remove(VerifyScheduled);
 		GetGame().GetCallqueue().Remove(Finalize);
 		GetGame().GetCallqueue().Remove(RetryFinal);
 		super.OnGameEnd();
@@ -1116,7 +1220,6 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		{
 			GetGame().GetCallqueue().Remove(RetryFinal);
 			GetGame().GetCallqueue().Remove(Finalize);
-			GetGame().GetCallqueue().Remove(VerifyScheduled);
 		}
 	}
 }

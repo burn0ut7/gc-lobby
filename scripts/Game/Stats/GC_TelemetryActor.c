@@ -15,6 +15,7 @@ class GC_TelemetryActor
 	protected int m_iAppearanceRevision;
 	protected float m_fLastSample = -1000;
 	protected float m_fLastAppearance = -5000;
+	protected bool m_bAppearancePending;
 	protected bool m_bEnded;
 	protected ref GC_SpectatorSample m_LastState;
 	protected ref GC_SpectatorSample m_ScratchState;
@@ -354,6 +355,7 @@ class GC_TelemetryActor
 		ReleaseListeners();
 		ReportVoice(0, 0);
 		Sample(true);
+		CancelAppearance();
 		m_bEnded = true;
 		m_LastState = null;
 		m_ScratchState = null;
@@ -379,6 +381,7 @@ class GC_TelemetryActor
 			return;
 		if (!m_Entity || m_Entity.IsDeleted())
 		{
+			CancelAppearance();
 			ReleaseListeners();
 			JsonSaveContext removed = m_Recorder.BeginRecord("despawn");
 			removed.WriteValue("entity", m_sId);
@@ -458,11 +461,41 @@ class GC_TelemetryActor
 		}
 		SampleEquipment(character);
 		SampleSeat(character);
-		if (now - m_fLastAppearance >= 5000)
+		if (now - m_fLastAppearance < 5000)
+			return;
+		// Keep players and a dying actor's last chance synchronous. An AI
+		// refresh can otherwise hold up movement for everyone behind it.
+		if (!playerControlled && !finalState)
 		{
-			m_fLastAppearance = now;
-			SampleAppearance();
+			if (m_bAppearancePending)
+				return;
+			m_bAppearancePending = m_Recorder.QueueAppearance(this);
+			if (m_bAppearancePending)
+				return;
 		}
+		m_bAppearancePending = false;
+		m_fLastAppearance = now;
+		SampleAppearance();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void CancelAppearance()
+	{
+		if (!m_bAppearancePending)
+			return;
+		m_bAppearancePending = false;
+		if (m_fLastAppearance < 0)
+			m_Recorder.SkipAppearance(m_sId, "ended-before-first-look");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void CaptureQueuedAppearance()
+	{
+		if (!m_bAppearancePending || m_bEnded || !m_Entity || m_Entity.IsDeleted())
+			return;
+		m_bAppearancePending = false;
+		m_fLastAppearance = m_Recorder.Now();
+		SampleAppearance();
 	}
 
 	//------------------------------------------------------------------------------------------------

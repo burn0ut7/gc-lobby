@@ -36,18 +36,24 @@ class GC_TelemetryBinaryBatch
 			ids.Insert(sample.m_iCommand);
 		values.Insert(timeMs);
 		values.Insert(previousSampleMs);
-		for (int axis; axis < 3; axis++)
-			values.Insert(position[axis]);
-		for (int axis; axis < 3; axis++)
-			values.Insert(angles[axis]);
-		for (int axis; axis < 3; axis++)
-			values.Insert(velocity[axis]);
+		// Keep the fixed L2TB wire order explicit on the per-state path.
+		values.Insert(position[0]);
+		values.Insert(position[1]);
+		values.Insert(position[2]);
+		values.Insert(angles[0]);
+		values.Insert(angles[1]);
+		values.Insert(angles[2]);
+		values.Insert(velocity[0]);
+		values.Insert(velocity[1]);
+		values.Insert(velocity[2]);
 		if (!sample)
 			return;
-		for (int axis; axis < 3; axis++)
-			values.Insert(sample.m_vAimAngles[axis]);
-		for (int axis; axis < 3; axis++)
-			values.Insert(sample.m_vLookAngles[axis]);
+		values.Insert(sample.m_vAimAngles[0]);
+		values.Insert(sample.m_vAimAngles[1]);
+		values.Insert(sample.m_vAimAngles[2]);
+		values.Insert(sample.m_vLookAngles[0]);
+		values.Insert(sample.m_vLookAngles[1]);
+		values.Insert(sample.m_vLookAngles[2]);
 		values.Insert(sample.m_fLean);
 		values.Insert(sample.m_fDynamicStance);
 		values.Insert(sample.m_fMovement);

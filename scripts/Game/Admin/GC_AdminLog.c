@@ -19,8 +19,7 @@ class GC_AdminLog
 	//------------------------------------------------------------------------------------------------
 	static GC_SessionEvent CreateEvent(string type, int actorId, int targetId)
 	{
-		GC_SessionEvent entry = new GC_SessionEvent();
-		entry.m_sType = type;
+		GC_SessionEvent entry = new GC_SessionEvent(type);
 		PlayerManager players = GetGame().GetPlayerManager();
 		if (actorId > 0 && players.IsPlayerConnected(actorId))
 		{

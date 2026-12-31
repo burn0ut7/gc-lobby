@@ -60,30 +60,52 @@ class GC_TelemetryRecorder
 			if (candidate)
 				slots.Insert(candidate);
 		}
+		// Resource loading and callsign translation dominate the first batch.
+		// Reuse labels for this snapshot only. Later assignments read live names.
+		map<ResourceName, string> roles = new map<ResourceName, string>();
+		map<SCR_AIGroup, string> callsigns = new map<SCR_AIGroup, string>();
 		count = slots.Count();
 		context.StartArray("slots", count);
 		foreach (GC_Slot slot : slots)
 		{
 			context.StartObject();
-			WriteSlot(context, slot);
+			WriteSlot(context, slot, roles, callsigns);
 			context.EndObject();
 		}
 		context.EndArray();
 	}
 
-	static void WriteSlot(JsonSaveContext context, GC_Slot slot)
+	static void WriteSlot(JsonSaveContext context, GC_Slot slot, map<ResourceName, string> roles = null, map<SCR_AIGroup, string> callsigns = null)
 	{
 		context.WriteValue("slotId", slot.GetID());
 		ResourceName prefab = slot.GetAuthoredPrefab();
 		context.WriteValue("rolePrefab", prefab);
-		SCR_UIInfo role = GC_Slot.GetPrefabRoleInfo(prefab);
-		if (role)
-			context.WriteValue("slotRole", WidgetManager.Translate(role.GetName()));
+		string label;
+		if (roles && roles.Find(prefab, label))
+			context.WriteValue("slotRole", label);
+		else
+		{
+			SCR_UIInfo role = GC_Slot.GetPrefabRoleInfo(prefab);
+			if (role)
+			{
+				label = WidgetManager.Translate(role.GetName());
+				if (roles)
+					roles.Set(prefab, label);
+				context.WriteValue("slotRole", label);
+			}
+		}
 		SCR_AIGroup group = slot.GetGroup();
 		if (!group)
 			return;
 		context.WriteValue("groupId", group.GetGroupID());
-		context.WriteValue("groupName", GC_GroupCallsignHelper.GetDisplayName(group));
+		string callsign;
+		if (!callsigns || !callsigns.Find(group, callsign))
+		{
+			callsign = GC_GroupCallsignHelper.GetDisplayName(group);
+			if (callsigns)
+				callsigns.Set(group, callsign);
+		}
+		context.WriteValue("groupName", callsign);
 		if (group.GetFaction())
 			context.WriteValue("slotFaction", group.GetFaction().GetFactionKey());
 	}
@@ -100,6 +122,12 @@ class GC_TelemetryRecorder
 	protected int m_iActorSequence;
 	protected int m_iRetiredCursor;
 	protected ref array<ref GC_TelemetryActor> m_aRetired = {};
+	//! The observed prefix rotates in next-sample order. New arrivals wait
+	//! at the end until their first movement, equipment and seat sample.
+	protected int m_iObservedCount;
+	//! Weak references to active lives. The queue never owns a character.
+	protected ref array<GC_TelemetryActor> m_aAppearances = {};
+	protected int m_iNextAppearance;
 	protected int m_iCursor;
 	protected int m_iSteps;
 	protected int m_iCaptureMs;
@@ -135,7 +163,11 @@ class GC_TelemetryRecorder
 	protected int m_iProjectileSequence;
 	static const string OUTBOX = "$profile:Lobby2Telemetry";
 	static const int MAX_QUEUED_BYTES = 131072;
-	protected static const int MAX_BATCH_RECORDS = 512;
+	// Stay within the existing byte cap and the reader's 1,024-record limit.
+	// Leave headroom for callbacks while a previous file is being verified.
+	protected static const int MAX_BATCH_RECORDS = 1024;
+	protected static const int FLUSH_RECORDS = 768;
+	protected static const int FLUSH_BYTES = 114688;
 	protected static const int MAX_WAITING = 4;
 	protected static const int MAX_ACTORS = 512;
 	protected static const int PLAYER_RESERVE = 128;
@@ -218,10 +250,15 @@ class GC_TelemetryRecorder
 		if (!m_bRunning)
 			return;
 		m_bRunning = false;
+		m_aAppearances.Clear();
+		m_iNextAppearance = 0;
 		ScheduleTick(Now());
 		m_sStopReason = reason;
 		foreach (GC_TelemetryActor actor : m_aActors)
+		{
+			actor.CancelAppearance();
 			actor.ReleaseListeners();
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -257,9 +294,13 @@ class GC_TelemetryRecorder
 		context.EndObject();
 		string record = context.SaveToString();
 		// Optional appearance payloads can grow when JSON escapes nested loadouts.
-		// Leave the actor's revision pending for the next appearance sample.
-		if (optionalAppearance && (!context.IsValid() || record.Length() < 2 || !FitsBatch(record.Length() + 1)))
-			return 0;
+		// A valid look can roll into a fresh buffer just like any other event.
+		if (optionalAppearance)
+		{
+			int size = record.Length() + 1;
+			if (!context.IsValid() || size < 3 || size > MAX_QUEUED_BYTES || (m_aWaiting.Count() >= MAX_WAITING && !FitsBatch(size)))
+				return 0;
+		}
 
 		if (!context.IsValid())
 		{
@@ -529,27 +570,25 @@ class GC_TelemetryRecorder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void RecordShot(string type, int playerId, BaseWeaponComponent weapon, IEntity projectile, int eventSequence)
+	void RecordShot(notnull GC_SessionEvent shot, int playerId, BaseWeaponComponent weapon, IEntity projectile)
 	{
 		if (!m_bRunning || !projectile || !projectile.GetPrefabData())
 			return;
-		string actorId = EntityId(GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId));
+		IEntity shooter = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
+		string actorId = EntityId(shooter);
 		if (actorId.IsEmpty())
 			return;
+		string type = shot.m_sType;
 		JsonSaveContext context = BeginRecord(type);
 		context.WriteValue("entity", actorId);
 		context.WriteValue("projectileId", ProjectileId(projectile, true));
-		string prefab;
-		if (weapon && weapon.GetOwner() && weapon.GetOwner().GetPrefabData())
-			prefab = weapon.GetOwner().GetPrefabData().GetPrefabName();
-		context.WriteValue("weaponPrefab", prefab);
-		context.WriteValue("projectilePrefab", projectile.GetPrefabData().GetPrefabName());
+		context.WriteValue("weaponPrefab", shot.m_sWeapon);
+		context.WriteValue("projectilePrefab", shot.m_sProjectile);
 		WriteVector(context, "origin", projectile.GetOrigin());
 		if (type == "grenade")
 			context.WriteValue("originEvidence", "projectile-entity-at-throw");
 		else
 			context.WriteValue("originEvidence", "projectile-entity-at-shot");
-		IEntity shooter = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
 		BaseWeaponManagerComponent weapons;
 		if (shooter)
 			weapons = BaseWeaponManagerComponent.Cast(shooter.FindComponent(BaseWeaponManagerComponent));
@@ -563,7 +602,7 @@ class GC_TelemetryRecorder
 		else if (projectile.GetPhysics())
 			velocity = projectile.GetPhysics().GetVelocity();
 		WriteVector(context, "velocity", velocity);
-		context.WriteValue("sessionEventSequence", eventSequence);
+		context.WriteValue("sessionEventSequence", shot.m_iSequence);
 		if (CommitRecord(context) <= 0 || type != "grenade" || m_aTrackedGrenades.Count() >= 64)
 			return;
 		GC_TelemetryProjectile entry = m_mProjectiles.Get(projectile.GetID());
@@ -701,8 +740,10 @@ class GC_TelemetryRecorder
 		deadline = Math.Min(deadline, m_Map.NextSampleTime());
 		if (m_iRecordCount > 0)
 			deadline = Math.Min(deadline, m_fLastFlush + 5000);
-		if (!m_aActors.IsEmpty())
-			deadline = Math.Min(deadline, m_aActors[m_iCursor % m_aActors.Count()].NextSampleTime());
+		if (m_iObservedCount < m_aActors.Count() || !m_aAppearances.IsEmpty())
+			return now;
+		if (m_iObservedCount > 0)
+			deadline = Math.Min(deadline, m_aActors[m_iCursor % m_iObservedCount].NextSampleTime());
 		foreach (GC_TelemetryProjectile grenade : m_aTrackedGrenades)
 			deadline = Math.Min(deadline, grenade.m_fNextSample);
 		return deadline;
@@ -732,10 +773,10 @@ class GC_TelemetryRecorder
 		// Round robin prevents a costly map/discovery stage from starving actors.
 		// Native calls are indivisible: this is a cooperative, not hard, time limit.
 		int currentStage = -1;
-		for (int stage; stage < 5 && CanCapture(started, now); stage++)
+		for (int stage; stage < 6 && CanCapture(started, now); stage++)
 		{
 			currentStage = m_iCaptureStage;
-			m_iCaptureStage = (m_iCaptureStage + 1) % 5;
+			m_iCaptureStage = (m_iCaptureStage + 1) % 6;
 			switch (currentStage)
 			{
 				case 0: m_Map.Sample(this, now, started); break;
@@ -743,6 +784,7 @@ class GC_TelemetryRecorder
 				case 2: DiscoverAgents(started, now); break;
 				case 3: SampleActors(started, now); break;
 				case 4: SampleGrenades(started, now); break;
+				case 5: SampleAppearances(started, now); break;
 			}
 		}
 		int elapsed = System.GetTickCount(captureStarted);
@@ -762,8 +804,8 @@ class GC_TelemetryRecorder
 
 	protected bool BatchDue(float now)
 	{
-		return !m_bRunning || m_iQueuedBytes >= 65536
-			|| m_iRecordCount >= 384 || (m_iRecordCount > 0 && now - m_fLastFlush >= 5000);
+		return !m_bRunning || m_iQueuedBytes >= FLUSH_BYTES
+			|| m_iRecordCount >= FLUSH_RECORDS || (m_iRecordCount > 0 && now - m_fLastFlush >= 5000);
 	}
 
 	protected bool CanCapture(int started, float now)
@@ -793,6 +835,7 @@ class GC_TelemetryRecorder
 			case 2: stage = "ai-discovery"; break;
 			case 3: stage = "actors"; break;
 			case 4: stage = "projectiles"; break;
+			case 5: stage = "appearance"; break;
 		}
 		Print(string.Format("GC | Telemetry slow tick | recording=%1 sessionMs=%2 tickMs=%3 captureMs=%4 lastCaptureStage=%5", m_sRecordingId, Math.Round(now), tickMs, captureMs, stage)
 			+ string.Format(" flush=%1 writeMs=%2 actors=%3 queuedRecords=%4 queuedBytes=%5 slowTicks=%6", flushing, writeMs, m_aActors.Count(), m_iRecordCount, m_iQueuedBytes, m_iSlowTicks), LogLevel.WARNING);
@@ -834,16 +877,48 @@ class GC_TelemetryRecorder
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Let movement, equipment and seats advance while expensive AI loadouts
+	//! share the same round-robin budget. Each live actor queues at most once.
+	bool QueueAppearance(GC_TelemetryActor actor)
+	{
+		if (!m_bInsideTick || !m_bRunning || m_aActors.Count() <= 1 || m_aAppearances.Count() >= MAX_ACTORS)
+			return false;
+		m_aAppearances.Insert(actor);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SampleAppearances(int started, float now)
+	{
+		if (m_aAppearances.IsEmpty())
+			return;
+		while (m_iNextAppearance < m_aAppearances.Count())
+		{
+			if (!CanCapture(started, now))
+				return;
+			GC_TelemetryActor actor = m_aAppearances[m_iNextAppearance++];
+			if (actor)
+				actor.CaptureQueuedAppearance();
+		}
+		m_aAppearances.Clear();
+		m_iNextAppearance = 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void SampleActors(int started, float now)
 	{
 		int count = m_aActors.Count();
 		for (int step; step < count && CanCapture(started, now); step++)
 		{
-			if (m_iCursor >= count)
+			bool wrapped = m_iCursor >= m_iObservedCount;
+			if (wrapped)
 				m_iCursor = 0;
-			GC_TelemetryActor actor = m_aActors[m_iCursor];
-			// Successful observations are ordered by this cursor. Wait for the
-			// next due actor instead of scanning every actor on every frame.
+			// Do not let a wave of expensive first samples starve updates
+			// already due. Admit at least one newcomer per full rotation.
+			int index = m_iCursor;
+			if (m_iObservedCount < count && (wrapped || !m_aActors[index].IsDue(now)))
+				index = m_iObservedCount;
+			GC_TelemetryActor actor = m_aActors[index];
 			if (!actor.IsDue(now))
 				break;
 			actor.Sample();
@@ -862,8 +937,22 @@ class GC_TelemetryRecorder
 					m_iRetiredCursor = (m_iRetiredCursor + 1) % 256;
 				}
 				// A swap removal can put a recently sampled actor ahead of due actors.
-				m_aActors.RemoveOrdered(m_iCursor);
+				m_aActors.RemoveOrdered(index);
+				if (index < m_iObservedCount)
+					m_iObservedCount--;
 				count--;
+			}
+			else if (index == m_iObservedCount)
+			{
+				// Insert behind the rotation's last sample, only on admission.
+				// Ordinary updates advance the cursor without moving references.
+				if (m_iCursor > 0)
+				{
+					m_aActors.InsertAt(actor, m_iCursor);
+					m_aActors.RemoveOrdered(index + 1);
+					m_iCursor++;
+				}
+				m_iObservedCount++;
 			}
 			else
 				m_iCursor++;

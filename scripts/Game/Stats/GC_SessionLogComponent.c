@@ -33,17 +33,23 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	ref ScriptInvoker m_OnDeathRecorded = new ScriptInvoker();
 	protected int m_iRevision;
 	protected int m_iDropped;
-	protected int m_iPendingCount;
-	protected string m_sPendingPayload;
+	protected int m_iQueuedCount;
 	protected bool m_bWriteFailure;
 	protected bool m_bPublishScheduled;
-	protected int m_iPublishStage;
+	protected bool m_bWaitingForBatch;
+	protected bool m_bPromptBatch;
+	protected ref GC_StatsOutbox m_Pending;
+	protected int m_iPublicationFrame = -1;
 	protected bool m_bClosed;
 	protected bool m_bPendingClosed;
-	protected ref array<ref GC_SessionEvent> m_aQueued = {};
+	//! Only the tail is mutable. A published batch releases its own records
+	//! without shifting every event that arrived behind it.
+	protected ref array<ref array<ref GC_SessionEvent>> m_aQueued = {};
+	protected ref array<ref GC_SessionEvent> m_aTail;
 	protected ref array<ref GC_SessionEvent> m_aStartupAdmin = {};
 	static const int MAX_QUEUED = 8192;
 	static const int BATCH_SIZE = 256;
+	protected static const int BATCH_DELAY_MS = 3000;
 	static const string OUTBOX = "$profile:Lobby2SessionLogs";
 
 	//------------------------------------------------------------------------------------------------
@@ -221,7 +227,7 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Snapshot event-time identity and world origins before entities can move or disappear.
-	int RecordDamage(BaseDamageContext context, IEntity victim, GC_MissionStatsComponent stats, GC_StatsPlayer player = null)
+	int RecordDamage(BaseDamageContext context, IEntity victim, GC_MissionStatsComponent stats, GC_StatsPlayer player = null, out string weapon = "")
 	{
 		int actorId;
 		IEntity actor;
@@ -285,9 +291,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		entry.m_iDamageType = context.damageType;
 		if (context.damageType == EDamageType.KINETIC && context.damageValue > 0)
 			entry.m_sHitRegion = HitRegion(SCR_CharacterHitZone.Cast(context.struckHitZone));
-		entry.m_sWeapon = stats.GetProjectileWeapon(context.damageSource);
-		if (context.damageSource && !context.damageSource.FindComponent(BaseWeaponComponent) && context.damageSource.GetPrefabData())
-			entry.m_sProjectile = context.damageSource.GetPrefabData().GetPrefabName();
+		weapon = stats.GetProjectileWeapon(context.damageSource, entry.m_sProjectile);
+		entry.m_sWeapon = weapon;
 		Record(entry);
 		if (m_Telemetry && entry.m_iSequence > 0)
 			m_Telemetry.RecordDamage(context, victim, entry);
@@ -331,13 +336,14 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			}
 			return;
 		}
-		if (IsSpectatorCombat(entry) && GetGame().GetPlayerManager().GetPlayerCount() == 0)
+		bool combat = IsSpectatorCombat(entry);
+		if (combat && GetGame().GetPlayerManager().GetPlayerCount() == 0)
 			return;
 		entry.m_iSequence = ++m_iSequence;
-		RememberDamage(entry);
 		entry.m_fSeconds = Math.Max(0, GetGame().GetWorld().GetWorldTime() * 0.001 - m_fStarted);
-		if (IsSpectatorCombat(entry))
+		if (combat)
 		{
+			RememberDamage(entry);
 			m_iSpectatorRevision = entry.m_iSequence;
 			m_SpectatorEvents.Insert(entry);
 			if (entry.m_sActorKind == "player")
@@ -354,13 +360,24 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		if (recent)
 			recent.Retain(entry);
 		// Keep live spectator and admin feeds independent of disk capture.
-		if (m_bDetailExpired && IsSpectatorCombat(entry))
+		if (m_bDetailExpired && combat)
 			return;
-		if (m_aQueued.Count() < MAX_QUEUED)
+		if (m_iQueuedCount < MAX_QUEUED)
 		{
-			m_aQueued.Insert(entry);
+			if (!m_aTail || m_aTail.Count() == BATCH_SIZE)
+			{
+				m_aTail = {};
+				m_aTail.Reserve(BATCH_SIZE);
+				m_aQueued.Insert(m_aTail);
+			}
+			m_aTail.Insert(entry);
+			m_iQueuedCount++;
+			if (entry.m_sType != "shot" && entry.m_sType != "grenade" && entry.m_sType != "damage")
+				m_bPromptBatch = true;
 			if (!m_bPublishScheduled)
-				SchedulePublication(1000);
+				ScheduleBatch();
+			else if (m_bWaitingForBatch && (m_bPromptBatch || m_iQueuedCount == BATCH_SIZE))
+				PublishSoon();
 		}
 		else
 		{
@@ -462,24 +479,13 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void RecordShot(string type, int playerId, BaseWeaponComponent weapon, IEntity projectile)
+	void RecordShot(notnull GC_SessionEvent entry, int playerId, BaseWeaponComponent weapon, IEntity projectile)
 	{
 		if (m_bDetailExpired)
 			return;
-		GC_SessionEvent entry = CreateEvent(type, playerId, 0);
-		if (projectile && projectile.GetPrefabData())
-			entry.m_sProjectile = projectile.GetPrefabData().GetPrefabName();
-		if (weapon)
-		{
-			if (weapon.GetOwner() && weapon.GetOwner().GetPrefabData())
-				entry.m_sWeapon = weapon.GetOwner().GetPrefabData().GetPrefabName();
-			BaseMagazineComponent magazine = weapon.GetCurrentMagazine();
-			if (magazine && magazine.GetOwner() && magazine.GetOwner().GetPrefabData())
-				entry.m_sMagazine = magazine.GetOwner().GetPrefabData().GetPrefabName();
-		}
 		Record(entry);
 		if (m_Telemetry && entry.m_iSequence > 0)
-			m_Telemetry.RecordShot(type, playerId, weapon, projectile, entry.m_iSequence);
+			m_Telemetry.RecordShot(entry, playerId, weapon, projectile);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -555,34 +561,70 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void SchedulePublication(int delay)
+	//! Stagger coincident player, history and event I/O. Each step yields
+	//! at most once so a busy stream cannot starve another one.
+	bool ReservePublicationFrame(bool yielded)
+	{
+		int frame = GetGame().GetWorld().GetFrameNumber();
+		if (frame == m_iPublicationFrame && !yielded)
+			return false;
+		m_iPublicationFrame = frame;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Coalesce fire and hit events. Preserve prompt session and admin
+	//! delivery, including events arriving behind an immutable publication.
+	protected void ScheduleBatch()
+	{
+		if (m_Pending || m_iQueuedCount >= BATCH_SIZE)
+			SchedulePublication(1);
+		else if (m_bPromptBatch)
+			SchedulePublication(1000);
+		else
+			SchedulePublication(BATCH_DELAY_MS, true);
+	}
+
+	protected void PublishSoon()
+	{
+		GetGame().GetCallqueue().Remove(PublishQueued);
+		SchedulePublication(1);
+	}
+
+	protected void SchedulePublication(int delay, bool waiting = false)
 	{
 		m_bPublishScheduled = true;
+		m_bWaitingForBatch = waiting;
 		GetGame().GetCallqueue().CallLater(PublishQueued, delay);
 	}
 
 	protected void PublishQueued()
 	{
 		m_bPublishScheduled = false;
+		m_bWaitingForBatch = false;
 		if (m_bClosed || !Replication.IsServer() || GetInstance() != this)
 			return;
 		bool advanced = Flush(false);
-		if (!m_aQueued.IsEmpty())
-		{
-			int delay = 1;
-			// Coalesce a fresh partial batch. Full batches can drain immediately.
-			if (!advanced || (m_iPublishStage == 0 && m_aQueued.Count() < BATCH_SIZE))
-				delay = 1000;
-			SchedulePublication(delay);
-		}
+		if (m_aQueued.IsEmpty())
+			return;
+		if (advanced)
+			ScheduleBatch();
+		else
+			SchedulePublication(1000);
 	}
 
 	//! Retry the identical payload until published; new callbacks remain queued behind it.
 	protected bool Flush(bool drain)
 	{
-		if (m_sPendingPayload.IsEmpty())
+		if (!m_Pending)
 		{
-			m_iPendingCount = Math.Min(BATCH_SIZE, m_aQueued.Count());
+			array<ref GC_SessionEvent> batch;
+			int count;
+			if (!m_aQueued.IsEmpty())
+			{
+				batch = m_aQueued[0];
+				count = batch.Count();
+			}
 			JsonSaveContext context = new JsonSaveContext();
 			context.WriteValue("kind", "sessionEvents");
 			context.WriteValue("schemaVersion", 1);
@@ -590,74 +632,54 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 			context.WriteValue("world", GetGame().GetWorldFile());
 			context.WriteValue("startedAt", m_iStartedAt);
 			context.WriteValue("revision", m_iRevision);
-			bool closed = m_bClosed && m_iPendingCount == m_aQueued.Count();
+			bool closed = m_bClosed && count == m_iQueuedCount;
 			m_bPendingClosed = closed;
 			context.WriteValue("closed", closed);
 			context.WriteValue("droppedRecords", m_iDropped);
-			context.StartArray("events", m_iPendingCount);
-			for (int i; i < m_iPendingCount; i++)
+			context.StartArray("events", count);
+			for (int i; i < count; i++)
 			{
 				context.StartObject();
-				m_aQueued[i].Write(context);
+				batch[i].Write(context);
 				context.EndObject();
 			}
 			context.EndArray();
-			if (!context.IsValid())
+			m_Pending = GC_StatsOutbox.Freeze(context);
+			if (!m_Pending)
 				return false;
-			m_sPendingPayload = context.SaveToString();
-			if (m_sPendingPayload.Length() <= 2)
-				return false;
+			// A partial batch also freezes here, including across write retries.
+			if (batch == m_aTail)
+			{
+				m_aTail = null;
+				m_bPromptBatch = false;
+			}
 		}
 		string path = string.Format("%1/%2-events-%3.json", OUTBOX, m_sSessionId, m_iRevision);
-		// Each normal callback performs at most one filesystem stage. Shutdown
-		// completes the same frozen revision synchronously before sealing.
-		bool success = true;
-		if (m_iPublishStage == 0)
-		{
-			success = GC_StatsOutbox.WritePayload(path, m_sPendingPayload);
-			if (success)
-			{
-				m_iPublishStage = 1;
-				if (!drain)
-					return true;
-			}
-		}
-		if (success && m_iPublishStage == 1)
-		{
-			success = GC_StatsOutbox.VerifyPayload(path, m_sPendingPayload);
-			if (success)
-			{
-				m_iPublishStage = 2;
-				if (!drain)
-					return true;
-			}
-		}
-		if (!success || !GC_StatsOutbox.WriteReady(path + ".ready"))
+		GC_EStatsPublication result = m_Pending.PublishPending(path, !drain);
+		if (result == GC_EStatsPublication.PENDING)
+			return true;
+		if (result == GC_EStatsPublication.FAILED)
 		{
 			if (!m_bWriteFailure)
 				PrintFormat("GC | Session logs | write failed path=%1; pending records retained", path, level: LogLevel.ERROR);
-			m_iPublishStage = 0;
 			m_bWriteFailure = true;
 			return false;
 		}
-		m_iPublishStage = 0;
 		m_bWriteFailure = false;
 		m_iRevision++;
 		DrainPublishedEvents();
-		m_sPendingPayload = string.Empty;
+		m_Pending = null;
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Compact once after successful publication; retries retain the identical prefix.
+	//! Only batch references move, at most 32 even with a pending partial batch.
 	protected void DrainPublishedEvents()
 	{
-		if (m_iPendingCount == 0)
+		if (m_aQueued.IsEmpty())
 			return;
-		int remaining = m_aQueued.Count() - m_iPendingCount;
-		for (int index; index < remaining; index++)
-			m_aQueued[index] = m_aQueued[index + m_iPendingCount];
-		m_aQueued.Resize(remaining);
+		m_iQueuedCount -= m_aQueued[0].Count();
+		m_aQueued.RemoveOrdered(0);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -995,9 +1017,13 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 	override void OnGameModeEnd(SCR_GameModeEndData data)
 	{
 		super.OnGameModeEnd(data);
-		if (Replication.IsServer() && GetInstance() == this && m_Telemetry)
+		if (!Replication.IsServer() || GetInstance() != this)
+			return;
+		if (m_bWaitingForBatch)
+			PublishSoon();
+		if (m_Telemetry)
 			m_Telemetry.Stop("mission-end");
-		if (Replication.IsServer() && GetInstance() == this && m_History)
+		if (m_History)
 			m_History.EndMission(data);
 	}
 

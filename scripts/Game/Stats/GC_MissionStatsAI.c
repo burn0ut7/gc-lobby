@@ -48,15 +48,13 @@ class GC_MissionStatsAI
 	//------------------------------------------------------------------------------------------------
 	void RecordShot(GC_MissionStatsComponent owner, IEntity character, BaseWeaponComponent weapon, IEntity projectile)
 	{
-		if (!owner.IsCollecting() || !character || owner.IsPlayerCharacter(character))
-			return;
+		// RecordAIFired already resolved the instigator and excluded retained player lives.
 		GC_StatsAssignment stats = AIStats(character);
 		if (!stats)
 			return;
 		stats.m_iShots++;
 		if (!GC_StatsAmmunition.Record(owner, stats, weapon, projectile, false))
 			m_bGC_AIPartial = true;
-		owner.ObserveProjectile(weapon, projectile);
 	}
 
 	//------------------------------------------------------------------------------------------------
