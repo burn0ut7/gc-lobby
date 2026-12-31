@@ -84,6 +84,8 @@ Use one local pass to cover outstanding final checks. A focused test uses only t
 
 **Final launch.** After registration and [both checks](#two-separate-saved-file-checks), verify the header, world, build and required addons. Check changed placement, lighting and spawn clearance. Use isolated profiles and unpublished files (`-Local` where supported). Keep off production servers. In your own Workbench, `workbench_multiplayer(processId, tool="dedicated", action="start")` opens the stock dialog. Match clients to the intended server via `workbench_status` and server logs. Embedded Play calls cannot drive dedicated clients.
 
+Slots start locked by default (`m_bSlotsStartLocked`). If locked, have an authenticated admin use the Lobby padlock on the local test server. If nobody can log in, configure admin access on the test server before retrying.
+
 | Stage | What to observe |
 | --- | --- |
 | Slots and briefing | Check unassigned first. Reconcile saved sides with live playable roles. Use a real role per team where possible. Inspect each team's rendered [briefing and map](lobby.md#marker-links-and-live-checks) on its client. Read the orders, try links and compare markers with the actual task. Check readable blocks, own start, objective precision, marker overlap and faction leaks. Try to locate a hidden target from the brief and map alone. Flag accidental giveaways. When visual evidence is needed, use `capture_windows` to match each client to its `windowId`, then inspect `capture_screenshot(windowId, maxDimension=3840)`. Record which side each view proves. |

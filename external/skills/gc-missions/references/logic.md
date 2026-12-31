@@ -53,6 +53,8 @@ For a full uninterrupted minute with only the selected side present, use `GC_Are
 
 ## Ending the mission
 
+If points decide the outcome, use the mission’s scoring and tie rules. Check that the debrief records the correct result for a close win and a tied score.
+
 Use `GC_EndMissionAction` for each terminal path. Choose the result and affected faction keys. Keep the normal countdown and AAR. Leave the optional `m_sMessage` blank by default to avoid an extra notification. Leave **Announce Only** and **Finish Immediately** off (`m_bAnnounceOnly 0`, `m_bFinishImmediately 0`). The first accepted ending starts Lobby's built-in countdown, 120 seconds unless `m_iCountdownSeconds` changes it. Match and statistics continue until AAR. Another end request while pending has no effect. Avoid a second 120-second event delay. Check `Actions/GC_FrameworkActions.c` and `scripts/Game/Admin/GC_BoundaryAdmin.c`.
 
 ## Worked example — retrieve records and extract
