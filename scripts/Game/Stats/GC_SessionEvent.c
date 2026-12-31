@@ -25,6 +25,7 @@ class GC_SessionEvent
 	string m_sAdminSummary;
 	float m_fDamage;
 	int m_iDamageType = -1;
+	string m_sHitRegion;
 	int m_iRelation;
 	bool m_bFriendly;
 	float m_fDistance = -1;
@@ -67,6 +68,8 @@ class GC_SessionEvent
 		}
 		context.WriteValue("reportedDamage", m_fDamage);
 		context.WriteValue("damageType", m_iDamageType);
+		if (!m_sHitRegion.IsEmpty())
+			context.WriteValue("hitRegion", m_sHitRegion);
 		context.WriteValue("relation", m_iRelation);
 		context.WriteValue("distanceMetres", m_fDistance);
 		context.WriteValue("deathCause", m_sDeathCause);

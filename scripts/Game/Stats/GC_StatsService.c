@@ -1,0 +1,167 @@
+//! Sparse additive statistics for one assignment. The current website preserves
+//! assignments verbatim, independently of replay. Never sum snapshot revisions.
+class GC_StatsService
+{
+	float m_fAliveSeconds;
+	float m_fUnconsciousSeconds;
+	int m_iIncapacitations;
+	int m_iRecoveries;
+	string m_sEndState;
+
+	int m_iEnemyPlayerKills;
+	int m_iEnemyAIKills;
+	int m_iFriendlyAIKills;
+	int m_iDeathsToFriendlyPlayers;
+	int m_iFragThrows;
+	int m_iSmokeThrows;
+	int m_iOtherThrows;
+	int m_iLauncherShots;
+	int m_iRocketShots;
+
+	int m_iSelfBandages;
+	int m_iSelfTourniquets;
+	int m_iSelfSaline;
+	int m_iSelfMorphine;
+	int m_iFriendlyBandages;
+	int m_iFriendlyTourniquets;
+	int m_iFriendlySaline;
+	int m_iFriendlyMorphine;
+	int m_iUnconsciousTreatments;
+
+	float m_fDriverSeconds;
+	float m_fPilotSeconds;
+	float m_fGunnerSeconds;
+	float m_fPassengerSeconds;
+	float m_fPassengerMetres;
+	float m_fTransportedPlayerMetres;
+
+	//------------------------------------------------------------------------------------------------
+	void RecordThrow(EWeaponType type)
+	{
+		if (type == EWeaponType.WT_FRAGGRENADE)
+			m_iFragThrows++;
+		else if (type == EWeaponType.WT_SMOKEGRENADE)
+			m_iSmokeThrows++;
+		else
+			m_iOtherThrows++;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RecordTreatment(SCR_EConsumableType type, bool self, bool unconscious)
+	{
+		switch (type)
+		{
+			case SCR_EConsumableType.BANDAGE:
+				if (self)
+					m_iSelfBandages++;
+				else
+					m_iFriendlyBandages++;
+				break;
+			case SCR_EConsumableType.TOURNIQUET:
+				if (self)
+					m_iSelfTourniquets++;
+				else
+					m_iFriendlyTourniquets++;
+				break;
+			case SCR_EConsumableType.SALINE:
+				if (self)
+					m_iSelfSaline++;
+				else
+					m_iFriendlySaline++;
+				break;
+			case SCR_EConsumableType.MORPHINE:
+				if (self)
+					m_iSelfMorphine++;
+				else
+					m_iFriendlyMorphine++;
+				break;
+			default:
+				return;
+		}
+		if (!self && unconscious)
+			m_iUnconsciousTreatments++;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RecordKill(bool aiVictim, bool friendly, int relation)
+	{
+		if (friendly)
+		{
+			if (aiVictim)
+				m_iFriendlyAIKills++;
+			return;
+		}
+		if (!(relation & SCR_ECharacterDeathStatusRelations.KILLED_BY_ENEMY_PLAYER))
+			return;
+		if (aiVictim)
+			m_iEnemyAIKills++;
+		else
+			m_iEnemyPlayerKills++;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Write(SaveContext context)
+	{
+		context.StartObject("service");
+		context.WriteValue("version", 1);
+		if (m_fAliveSeconds > 0)
+			context.WriteValue("aliveSeconds", m_fAliveSeconds);
+		if (m_fUnconsciousSeconds > 0)
+			context.WriteValue("unconsciousSeconds", m_fUnconsciousSeconds);
+		if (m_iIncapacitations > 0)
+			context.WriteValue("incapacitations", m_iIncapacitations);
+		if (m_iRecoveries > 0)
+			context.WriteValue("recoveries", m_iRecoveries);
+		if (!m_sEndState.IsEmpty())
+			context.WriteValue("endState", m_sEndState);
+		if (m_iEnemyPlayerKills > 0)
+			context.WriteValue("enemyPlayerKills", m_iEnemyPlayerKills);
+		if (m_iEnemyAIKills > 0)
+			context.WriteValue("enemyAIKills", m_iEnemyAIKills);
+		if (m_iFriendlyAIKills > 0)
+			context.WriteValue("friendlyAIKills", m_iFriendlyAIKills);
+		if (m_iDeathsToFriendlyPlayers > 0)
+			context.WriteValue("deathsToFriendlyPlayers", m_iDeathsToFriendlyPlayers);
+		if (m_iFragThrows > 0)
+			context.WriteValue("fragThrows", m_iFragThrows);
+		if (m_iSmokeThrows > 0)
+			context.WriteValue("smokeThrows", m_iSmokeThrows);
+		if (m_iOtherThrows > 0)
+			context.WriteValue("otherThrows", m_iOtherThrows);
+		if (m_iLauncherShots > 0)
+			context.WriteValue("grenadeLauncherShots", m_iLauncherShots);
+		if (m_iRocketShots > 0)
+			context.WriteValue("rocketLauncherShots", m_iRocketShots);
+		if (m_iSelfBandages > 0)
+			context.WriteValue("selfBandages", m_iSelfBandages);
+		if (m_iSelfTourniquets > 0)
+			context.WriteValue("selfTourniquets", m_iSelfTourniquets);
+		if (m_iSelfSaline > 0)
+			context.WriteValue("selfSaline", m_iSelfSaline);
+		if (m_iSelfMorphine > 0)
+			context.WriteValue("selfMorphine", m_iSelfMorphine);
+		if (m_iFriendlyBandages > 0)
+			context.WriteValue("friendlyBandages", m_iFriendlyBandages);
+		if (m_iFriendlyTourniquets > 0)
+			context.WriteValue("friendlyTourniquets", m_iFriendlyTourniquets);
+		if (m_iFriendlySaline > 0)
+			context.WriteValue("friendlySaline", m_iFriendlySaline);
+		if (m_iFriendlyMorphine > 0)
+			context.WriteValue("friendlyMorphine", m_iFriendlyMorphine);
+		if (m_iUnconsciousTreatments > 0)
+			context.WriteValue("unconsciousTreatments", m_iUnconsciousTreatments);
+		if (m_fDriverSeconds > 0)
+			context.WriteValue("driverSeconds", m_fDriverSeconds);
+		if (m_fPilotSeconds > 0)
+			context.WriteValue("pilotSeconds", m_fPilotSeconds);
+		if (m_fGunnerSeconds > 0)
+			context.WriteValue("gunnerSeconds", m_fGunnerSeconds);
+		if (m_fPassengerSeconds > 0)
+			context.WriteValue("passengerSeconds", m_fPassengerSeconds);
+		if (m_fPassengerMetres > 0)
+			context.WriteValue("passengerMetres", m_fPassengerMetres);
+		if (m_fTransportedPlayerMetres > 0)
+			context.WriteValue("transportedPlayerMetres", m_fTransportedPlayerMetres);
+		context.EndObject();
+	}
+}

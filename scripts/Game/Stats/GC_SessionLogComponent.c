@@ -283,6 +283,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		entry.m_bFriendly = sourceFaction && targetFaction && sourceFaction.IsFactionFriendly(targetFaction);
 		entry.m_fDamage = context.damageValue;
 		entry.m_iDamageType = context.damageType;
+		if (context.damageType == EDamageType.KINETIC && context.damageValue > 0)
+			entry.m_sHitRegion = HitRegion(SCR_CharacterHitZone.Cast(context.struckHitZone));
 		entry.m_sWeapon = stats.GetProjectileWeapon(context.damageSource);
 		if (context.damageSource && !context.damageSource.FindComponent(BaseWeaponComponent) && context.damageSource.GetPrefabData())
 			entry.m_sProjectile = context.damageSource.GetPrefabData().GetPrefabName();
@@ -290,6 +292,26 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		if (m_Telemetry && entry.m_iSequence > 0)
 			m_Telemetry.RecordDamage(context, victim, entry);
 		return entry.m_iSequence;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Anatomical evidence belongs to the damage event. A delayed credit or
+	//! later death linked to this sequence is not necessarily a fatal headshot.
+	protected string HitRegion(SCR_CharacterHitZone zone)
+	{
+		if (!zone)
+			return string.Empty;
+		switch (zone.GetHitZoneGroup())
+		{
+			case ECharacterHitZoneGroup.HEAD: return "head";
+			case ECharacterHitZoneGroup.UPPERTORSO: return "upperTorso";
+			case ECharacterHitZoneGroup.LOWERTORSO: return "lowerTorso";
+			case ECharacterHitZoneGroup.LEFTARM: return "leftArm";
+			case ECharacterHitZoneGroup.RIGHTARM: return "rightArm";
+			case ECharacterHitZoneGroup.LEFTLEG: return "leftLeg";
+			case ECharacterHitZoneGroup.RIGHTLEG: return "rightLeg";
+		}
+		return string.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------

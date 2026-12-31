@@ -14,7 +14,13 @@ class GC_StatsCharacterTracker
 	protected float m_fMovementFrom;
 	protected vector m_vPreviousPosition;
 	protected IEntity m_MovementEntity;
+	protected IEntity m_PreviousPilot;
 	protected int m_iMovementKind = -1;
+	protected static const int ON_FOOT = 0;
+	protected static const int DRIVER = 1;
+	protected static const int PILOT = 2;
+	protected static const int GUNNER = 3;
+	protected static const int PASSENGER = 4;
 	protected int m_iDamageInstigator;
 	protected string m_sDamageWeapon;
 	protected float m_fDamageImpactTime = -1;
@@ -54,7 +60,7 @@ class GC_StatsCharacterTracker
 		SyncRole(until);
 		m_Role = null;
 		m_iSlotId = -1;
-		m_Record.SyncAssignment(until);
+		m_Record.SetMeasuredLife(until, ECharacterLifeState.DEAD);
 		m_Record.m_ActiveAssignment = null;
 		m_iPlayerId = 0;
 		m_MovementEntity = null;
@@ -63,13 +69,18 @@ class GC_StatsCharacterTracker
 	//------------------------------------------------------------------------------------------------
 	void Detach()
 	{
+		if (m_Record && m_Stats)
+			m_Record.SetMeasuredLife(m_Stats.GetDuration(), ECharacterLifeState.DEAD);
 		if (m_Events)
 		{
 			m_Events.RemoveScriptHandler("OnProjectileShot", this, OnShot);
 			m_Events.RemoveScriptHandler("OnGrenadeThrown", this, OnGrenade);
 		}
 		if (m_Controller)
+		{
 			m_Controller.m_OnItemUseEndedInvoker.Remove(OnItemUsed);
+			m_Controller.m_OnLifeStateChanged.Remove(OnLifeStateChanged);
+		}
 		if (m_Damage)
 			m_Damage.GetOnDamage().Remove(OnDamage);
 		m_Events = null;
@@ -100,7 +111,10 @@ class GC_StatsCharacterTracker
 		}
 		m_Controller = SCR_CharacterControllerComponent.Cast(player.GetCharacterController());
 		if (m_Controller)
+		{
 			m_Controller.m_OnItemUseEndedInvoker.Insert(OnItemUsed);
+			m_Controller.m_OnLifeStateChanged.Insert(OnLifeStateChanged);
+		}
 		m_Damage = SCR_DamageManagerComponent.Cast(player.FindComponent(SCR_DamageManagerComponent));
 		if (m_Damage)
 			m_Damage.GetOnDamage().Insert(OnDamage);
@@ -159,6 +173,8 @@ class GC_StatsCharacterTracker
 	//------------------------------------------------------------------------------------------------
 	void BindCharacter(IEntity character)
 	{
+		// A live body retained for damage credit is not connected play time.
+		m_Record.SetMeasuredLife(m_Stats.GetDuration(), ECharacterLifeState.DEAD);
 		if (m_Character != character)
 		{
 			// Losing possession during reconnect does not end a living character's life.
@@ -166,6 +182,49 @@ class GC_StatsCharacterTracker
 				return;
 			Attach(character);
 		}
+		// OnControlledEntityChanged supplies the new body before PlayerManager
+		// necessarily returns it. Only the authority's binding path gets this exception.
+		if (character && m_Controller && m_Stats.InMatch())
+			m_Record.SetMeasuredLife(m_Stats.GetDuration(), m_Controller.GetLifeState());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool ControlsBody()
+	{
+		return m_iPlayerId > 0 && m_Controller && m_Character
+			&& GetGame().GetPlayerManager().GetPlayerControlledEntity(m_iPlayerId) == m_Character;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void BeginLifeObservation()
+	{
+		m_MovementEntity = null;
+		if (ControlsBody())
+			m_Record.SetMeasuredLife(m_Stats.GetDuration(), m_Controller.GetLifeState());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void EndLifeObservation(float until)
+	{
+		m_Record.SetMeasuredLife(until, ECharacterLifeState.DEAD);
+		GC_StatsService service = m_Record.CurrentService();
+		if (!service || !ControlsBody())
+			return;
+		switch (m_Controller.GetLifeState())
+		{
+			case ECharacterLifeState.ALIVE: service.m_sEndState = "conscious"; break;
+			case ECharacterLifeState.INCAPACITATED: service.m_sEndState = "unconscious"; break;
+			case ECharacterLifeState.DEAD: service.m_sEndState = "dead"; break;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLifeStateChanged(ECharacterLifeState previous, ECharacterLifeState state, bool isJIP, SCR_CharacterControllerComponent controller)
+	{
+		if (controller != m_Controller || !m_Stats || !m_Stats.InMatch() || !ControlsBody())
+			return;
+		m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
+		m_Record.SetMeasuredLife(m_Stats.GetDuration(), state, !isJIP && previous != state);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -179,7 +238,7 @@ class GC_StatsCharacterTracker
 			return false;
 		}
 		IEntity moving = m_Character;
-		int kind = 0;
+		int kind = ON_FOOT;
 		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(m_Character.FindComponent(CompartmentAccessComponent));
 		if (access && access.IsInCompartment())
 		{
@@ -188,10 +247,14 @@ class GC_StatsCharacterTracker
 			kind = -1;
 			if (moving && seat && seat.GetType() == ECompartmentType.PILOT)
 			{
-				kind = 1;
+				kind = DRIVER;
 				if (moving.FindComponent(HelicopterControllerComponent) || moving.FindComponent(AirplaneControllerComponent))
-					kind = 2;
+					kind = PILOT;
 			}
+			else if (seat && seat.GetType() == ECompartmentType.TURRET)
+				kind = GUNNER;
+			else if (seat && seat.GetType() == ECompartmentType.CARGO)
+				kind = PASSENGER;
 		}
 		if (!moving || kind < 0)
 		{
@@ -199,29 +262,72 @@ class GC_StatsCharacterTracker
 			return true;
 		}
 		vector position = moving.GetOrigin();
+		Vehicle vehicle = Vehicle.Cast(moving);
+		IEntity pilot;
+		if (kind == PASSENGER && vehicle)
+			pilot = vehicle.GetPilot();
 		if (moving == m_MovementEntity && kind == m_iMovementKind && elapsed > 0)
 		{
 			float distance = vector.Distance(position, m_vPreviousPosition);
 			float maximumSpeed = 15;
-			if (kind == 1)
+			if (kind == DRIVER || kind == PASSENGER || kind == GUNNER)
 				maximumSpeed = 100;
-			else if (kind == 2)
+			if (kind == PILOT || (kind == PASSENGER && (moving.FindComponent(HelicopterControllerComponent) || moving.FindComponent(AirplaneControllerComponent))))
 				maximumSpeed = 400;
+			GC_StatsAssignment assignment = m_Record.m_ActiveAssignment;
+			if (kind != ON_FOOT && assignment && m_Stats.InMatch() && ControlsBody())
+			{
+				// Never charge the previous assignment's time to a new role.
+				float seconds = Math.Clamp(now - assignment.m_fFrom, 0, elapsed);
+				GC_StatsService service = assignment.m_Service;
+				if (kind == DRIVER)
+					service.m_fDriverSeconds += seconds;
+				else if (kind == PILOT)
+					service.m_fPilotSeconds += seconds;
+				else if (kind == GUNNER)
+					service.m_fGunnerSeconds += seconds;
+				else if (kind == PASSENGER)
+				{
+					service.m_fPassengerSeconds += seconds;
+					if (distance <= maximumSpeed * elapsed)
+					{
+						service.m_fPassengerMetres += distance * seconds / elapsed;
+						if (pilot && pilot == m_PreviousPilot && distance > 0)
+							CreditTransport(pilot, now, seconds, distance / elapsed);
+					}
+				}
+			}
 			// Discard teleport-sized jumps; never convert them to credited capped distance.
 			if (distance <= maximumSpeed * elapsed)
 			{
-				if (kind == 0)
+				if (kind == ON_FOOT)
 					m_Record.m_fWalkMetres += distance;
-				else if (kind == 1)
+				else if (kind == DRIVER)
 					m_Record.m_fDriveMetres += distance;
-				else
+				else if (kind == PILOT)
 					m_Record.m_fPilotMetres += distance;
 			}
 		}
 		m_MovementEntity = moving;
+		m_PreviousPilot = pilot;
 		m_iMovementKind = kind;
 		m_vPreviousPosition = position;
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The current primary pilot must match both samples. Each tracked cargo
+	//! passenger contributes once, without enumerating vehicles or other seats.
+	protected void CreditTransport(IEntity pilot, float now, float seconds, float speed)
+	{
+		int id = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(pilot);
+		if (id <= 0 || id == m_iPlayerId || !SCR_AIDamageHandling.IsAlive(pilot))
+			return;
+		GC_StatsPlayer driver = m_Stats.GetRecordedPlayer(id);
+		if (!driver || !driver.m_ActiveAssignment)
+			return;
+		GC_StatsAssignment assignment = driver.m_ActiveAssignment;
+		assignment.m_Service.m_fTransportedPlayerMetres += speed * Math.Clamp(now - assignment.m_fFrom, 0, seconds);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -231,6 +337,15 @@ class GC_StatsCharacterTracker
 			return;
 		m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
 		m_Record.m_iShots++;
+		GC_StatsService service = m_Record.CurrentService();
+		if (weapon && service)
+		{
+			EWeaponType type = weapon.GetWeaponType();
+			if (type == EWeaponType.WT_GRENADELAUNCHER && m_Stats.InMatch())
+				service.m_iLauncherShots++;
+			else if (type == EWeaponType.WT_ROCKETLAUNCHER && m_Stats.InMatch())
+				service.m_iRocketShots++;
+		}
 		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
 		if (logs)
 			logs.RecordShot("shot", playerId, weapon, projectile);
@@ -245,6 +360,14 @@ class GC_StatsCharacterTracker
 			return;
 		m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
 		m_Record.m_iGrenades++;
+		GC_StatsService service = m_Record.CurrentService();
+		if (service && m_Stats.InMatch())
+		{
+			EWeaponType type = EWeaponType.WT_NONE;
+			if (weapon)
+				type = weapon.GetWeaponType();
+			service.RecordThrow(type);
+		}
 		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
 		if (logs)
 			logs.RecordShot("grenade", playerId, weapon, projectile);
@@ -258,15 +381,37 @@ class GC_StatsCharacterTracker
 		if (!m_Stats || !m_Stats.IsCollecting() || m_iPlayerId <= 0 || !item || !completed)
 			return;
 		SCR_ConsumableItemComponent consumable = SCR_ConsumableItemComponent.Cast(item.FindComponent(SCR_ConsumableItemComponent));
-		if (!consumable || consumable.GetConsumableType() != SCR_EConsumableType.BANDAGE)
+		if (!consumable || consumable.GetCharacterOwner() != m_Character)
 			return;
 		IEntity target = consumable.GetTargetCharacter();
-		if (consumable.GetCharacterOwner() == m_Character && target && target != m_Character
-			&& GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(target) > 0)
-		{
-			m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
+		if (!target)
+			return;
+		bool self = target == m_Character;
+		PlayerManager players = GetGame().GetPlayerManager();
+		int patient = players.GetPlayerIdFromControlledEntity(target);
+		if (!self && patient <= 0)
+			return;
+		m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
+		SCR_EConsumableType type = consumable.GetConsumableType();
+		// Keep the legacy "other player" counter independent of faction.
+		if (!self && type == SCR_EConsumableType.BANDAGE)
 			m_Record.m_iBandagesOthers++;
+		GC_StatsService service = m_Record.CurrentService();
+		if (!service || !m_Stats.InMatch() || !ControlsBody() || target.FindComponent(GC_LobbySpectatorBodyComponent))
+			return;
+		if (!self)
+		{
+			GC_LobbyManager manager = GC_LobbyManager.GetManager();
+			if (!manager)
+				return;
+			Faction sourceFaction = manager.GetPlayerFaction(m_iPlayerId);
+			Faction patientFaction = manager.GetPlayerFaction(patient);
+			if (!sourceFaction || !patientFaction || !sourceFaction.IsFactionFriendly(patientFaction))
+				return;
 		}
+		ChimeraCharacter character = ChimeraCharacter.Cast(target);
+		if (character && character.GetCharacterController())
+			service.RecordTreatment(type, self, character.GetCharacterController().GetLifeState() == ECharacterLifeState.INCAPACITATED);
 	}
 
 	//------------------------------------------------------------------------------------------------

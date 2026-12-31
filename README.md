@@ -197,6 +197,26 @@ Detailed collection stops on the first server tick at or after three hours of wa
 
 At the deadline the server seals active playback with `captureStopReason=duration_limit`, records a session event and freezes partial stats. Performance sampling and periodic snapshots stop. Combat remains visible live without adding new combat events to disk. Admin audit, player count changes, actual mission results and the final debrief remain available. History records the detail window separately from mission duration. The website worker owns replay retention.
 
+### Statistics after replay expiry
+
+Leave **Collect GC Lobby statistics, session history and playback** enabled to retain player and match records. The separate **Record playback telemetry** checkbox controls reconstruction. Turning off playback or reaching its byte quota leaves statistics, session events and mission history active within the detail window. The website worker's 60-day replay policy covers recordings only. No Lobby cleanup or replay download endpoint is involved.
+
+The durable inputs for a future player profile are the latest schema 3 statistics snapshot per server and mission, the mission history and the ordered session events. Keep the assignment intervals, roles and ammunition details. Match events by server, mission and sequence. Session time and statistics time have different origins when collection starts before a player joins. Never sum cumulative revisions or count a death from both streams. Keep the existing completeness flags, event drops and capture windows visible.
+
+Each player assignment now includes a sparse `service` object with `version: 1`. Within this version an omitted numeric counter is zero. Missing service data on older missions means unknown. Sum counters across the player's assignments once. The existing website preserves the assignment JSON, even though its list of displayed counters is separate.
+
+| Fields | Meaning during GAME |
+| --- | --- |
+| `aliveSeconds`, `unconsciousSeconds`, `incapacitations`, `recoveries` | Connected, controlled playing bodies only. Alive includes unconscious time. Binding a body or joining mid-episode does not count as a transition. |
+| `endState` | Observed state of a controlled playing body at match end. Values are `conscious`, `unconscious` or `dead`. Absent for unobserved outcomes, including spectators. Require a complete final record before inferring survival. |
+| `enemyPlayerKills`, `enemyAIKills`, `friendlyAIKills`, `deathsToFriendlyPlayers` | Classified credits only. Existing `kills` includes player team kills and `aiKills` includes friendly AI. Unknown relationships never grant an enemy kill. |
+| `fragThrows`, `smokeThrows`, `otherThrows`, `grenadeLauncherShots`, `rocketLauncherShots` | Engine weapon class at throw or shot. Unknown throws stay in other. These are breakdowns of existing activity. |
+| `selfBandages`, `selfTourniquets`, `selfSaline`, `selfMorphine` and the corresponding `friendly` fields | Completed stock treatments on self or friendly players. `unconsciousTreatments` counts included friendly treatments with the patient unconscious at completion. Multiple actions can involve one patient. No recovery is attributed to a medic. |
+| `driverSeconds`, `pilotSeconds`, `gunnerSeconds`, `passengerSeconds`, `passengerMetres` | Estimates across matching consecutive vehicle and seat category samples. Pilot time includes ground time. Cargo passengers exclude gunners. |
+| `transportedPlayerMetres` | Driver or pilot credit per moving cargo passenger with the same primary pilot at both observations. Divide by 1,000 for passenger-kilometres. |
+
+Positive kinetic session damage events can include `hitRegion` (head, upperTorso, lowerTorso, leftArm, rightArm, leftLeg or rightLeg). A damage callback is not a unique shot. A death's `damageEventSequence` can identify an earlier wound, especially for delayed attribution. Do not treat every linked head wound as an instantaneous headshot kill.
+
 ## Admin Tools across game modes
 
 Load GC Lobby on the server and clients, then open **Pause → Admin Tools**.

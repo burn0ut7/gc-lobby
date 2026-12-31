@@ -31,14 +31,15 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 	[Attribute("1", UIWidgets.CheckBox, "Stow the held weapon when becoming unconscious. Live grenades still drop. Set before starting the world.", category: "GC Lobby Gameplay")]
 	protected bool m_bKeepWeaponWhenUnconscious = true;
 
+	// The attributes own these defaults. Field initializers overwrite explicit world overrides.
 	[Attribute("1", UIWidgets.CheckBox, "Collect GC Lobby statistics, session history and playback. Disable for a full collection-off performance run. Set before starting the world.", category: "GC Lobby Collection")]
-	protected bool m_bCollectionEnabled = true;
+	protected bool m_bCollectionEnabled;
 
 	[Attribute("0", UIWidgets.CheckBox, "Only group leaders may place custom markers during briefing.", category: "GC Lobby Gameplay")]
 	protected bool m_bBriefingLeaderMarkers;
 
 	[Attribute("1", UIWidgets.CheckBox, "Record playback telemetry, including turret direction. Requires Collection Enabled. Disable to compare playback cost while retaining statistics. Set before starting the world.", category: "GC Lobby Collection")]
-	protected bool m_bPlaybackTelemetryEnabled = true;
+	protected bool m_bPlaybackTelemetryEnabled;
 
 	protected SCR_EGameModeState m_eLastPresentedPhase = -1;
 	protected bool m_bOwnsLobbySfxMute;

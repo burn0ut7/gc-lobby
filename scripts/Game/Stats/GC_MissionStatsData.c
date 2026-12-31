@@ -140,6 +140,7 @@ class GC_StatsAmmo
 //! Membership intervals reconstruct squadmates by overlapping mission time and groupId.
 class GC_StatsAssignment : GC_StatsCounters
 {
+	ref GC_StatsService m_Service = new GC_StatsService();
 	string m_sFaction;
 	string m_sGroup;
 	string m_sGroupName;
@@ -164,6 +165,7 @@ class GC_StatsAssignment : GC_StatsCounters
 		context.WriteValue("slotId", m_iSlotId);
 		context.WriteValue("fromSeconds", m_fFrom);
 		context.WriteValue("untilSeconds", m_fUntil);
+		m_Service.Write(context);
 		int ammoCount = m_aAmmo.Count();
 		context.StartArray("ammo", ammoCount);
 		foreach (GC_StatsAmmo ammo : m_aAmmo)
@@ -187,6 +189,42 @@ class GC_StatsPlayer : GC_StatsCounters
 	ref array<ref GC_StatsRole> m_aRoles = {};
 	ref array<ref GC_StatsAssignment> m_aAssignments = {};
 	GC_StatsAssignment m_ActiveAssignment;
+	//! Only a controlled, non-spectator GAME body can start a measured interval.
+	protected ECharacterLifeState m_eMeasuredLife = ECharacterLifeState.DEAD;
+
+	//------------------------------------------------------------------------------------------------
+	GC_StatsService CurrentService()
+	{
+		if (m_ActiveAssignment)
+			return m_ActiveAssignment.m_Service;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A delayed kill or death may be credited after a disconnect.
+	GC_StatsService CombatService()
+	{
+		if (m_ActiveAssignment)
+			return m_ActiveAssignment.m_Service;
+		if (!m_aAssignments.IsEmpty())
+			return m_aAssignments[m_aAssignments.Count() - 1].m_Service;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetMeasuredLife(float now, ECharacterLifeState state, bool transition = false)
+	{
+		SyncAssignment(now);
+		GC_StatsService service = CurrentService();
+		if (transition && service)
+		{
+			if (m_eMeasuredLife == ECharacterLifeState.ALIVE && state == ECharacterLifeState.INCAPACITATED)
+				service.m_iIncapacitations++;
+			else if (m_eMeasuredLife == ECharacterLifeState.INCAPACITATED && state == ECharacterLifeState.ALIVE)
+				service.m_iRecoveries++;
+		}
+		m_eMeasuredLife = state;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void SyncAssignment(float until)
@@ -194,7 +232,12 @@ class GC_StatsPlayer : GC_StatsCounters
 		if (!m_ActiveAssignment)
 			return;
 		// Connected membership intervals own raw time, independent of eligibility policy.
-		m_fPlaySeconds += Math.Max(0, until - m_ActiveAssignment.m_fUntil);
+		float elapsed = Math.Max(0, until - m_ActiveAssignment.m_fUntil);
+		m_fPlaySeconds += elapsed;
+		if (m_eMeasuredLife == ECharacterLifeState.ALIVE || m_eMeasuredLife == ECharacterLifeState.INCAPACITATED)
+			m_ActiveAssignment.m_Service.m_fAliveSeconds += elapsed;
+		if (m_eMeasuredLife == ECharacterLifeState.INCAPACITATED)
+			m_ActiveAssignment.m_Service.m_fUnconsciousSeconds += elapsed;
 		m_ActiveAssignment.SetDifference(this, m_ActiveAssignment.m_Start);
 		m_ActiveAssignment.m_fUntil = Math.Max(m_ActiveAssignment.m_fUntil, until);
 	}

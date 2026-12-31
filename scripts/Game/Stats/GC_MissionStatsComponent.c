@@ -22,6 +22,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected float m_fStarted;
 	protected int m_iDeathSequence;
 	protected bool m_bCollecting;
+	protected bool m_bInMatch;
 	protected bool m_bLiveCombatOnly;
 	protected bool m_bFlushEmptyPopulation;
 	protected int m_iLastPopulation = -1;
@@ -361,6 +362,38 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool InMatch()
+	{
+		return m_bInMatch && IsCollecting();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnStatsPhase(SCR_EGameModeState phase)
+	{
+		if (!m_bCollecting || !Replication.IsServer() || GetInstance() != this)
+			return;
+		if (phase == SCR_EGameModeState.GAME && !m_bInMatch)
+		{
+			m_bInMatch = true;
+			foreach (string identity, GC_StatsCharacterTracker tracker : m_mTrackers)
+				tracker.BeginLifeObservation();
+		}
+		else if (phase == SCR_EGameModeState.POSTGAME)
+			FinishMatchObservation();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FinishMatchObservation()
+	{
+		if (!m_bInMatch)
+			return;
+		m_bInMatch = false;
+		float until = GetDuration();
+		foreach (string identity, GC_StatsCharacterTracker tracker : m_mTrackers)
+			tracker.EndLifeObservation(until);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool TracksLiveCombat()
 	{
 		if (!m_bLiveCombatOnly)
@@ -436,6 +469,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		m_Batch.m_iStartedAt = System.GetUnixTime();
 		m_fStarted = GetGame().GetWorld().GetWorldTime() * 0.001;
 		m_bCollecting = true;
+		m_Manager.m_OnLobbyPhaseChanged.Insert(OnStatsPhase);
+		OnStatsPhase(m_Manager.GetLobbyPhase());
 		m_Manager.m_OnPlayerAffiliationChanged.Insert(RefreshAssignment);
 		SCR_AIGroup.GetOnPlayerLeaderChanged().Insert(OnLeaderChanged);
 		array<int> connected = {};
@@ -703,6 +738,9 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 				bool byPlayer = killerRecord && killerRecord != victimRecord;
 				bool byAI = death.m_sKillerKind == "ai";
 				victimRecord.RecordDeath(byPlayer, byAI);
+				GC_StatsService victimService = victimRecord.CombatService();
+				if (m_bInMatch && victimService && byPlayer && teamKill)
+					victimService.m_iDeathsToFriendlyPlayers++;
 				if (!victimRecord.m_ActiveAssignment && !victimRecord.m_aAssignments.IsEmpty())
 					victimRecord.m_aAssignments[victimRecord.m_aAssignments.Count() - 1].RecordDeath(byPlayer, byAI);
 			}
@@ -710,6 +748,9 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			{
 				bool aiVictim = death.m_sVictimKind == "ai";
 				killerRecord.RecordKill(aiVictim, teamKill);
+				GC_StatsService killerService = killerRecord.CombatService();
+				if (m_bInMatch && killerService)
+					killerService.RecordKill(aiVictim, teamKill, death.m_iRelation);
 				// A disconnected attacker has no open interval to receive later counter differences.
 				if (!killerRecord.m_ActiveAssignment && !killerRecord.m_aAssignments.IsEmpty())
 				{
@@ -968,6 +1009,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		}
 		SampleMovement();
 		m_Batch.m_fDuration = GetDuration();
+		FinishMatchObservation();
 		SyncAssignments();
 		Stop();
 		m_bAwaitingFinal = true;
@@ -1014,6 +1056,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected void Stop()
 	{
 		m_bCollecting = false;
+		m_bInMatch = false;
 		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
 		if (logs && !m_bLiveCombatOnly)
 			logs.ClearDamageCredit();
@@ -1025,6 +1068,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		m_Moving.Clear();
 		if (m_Manager)
 		{
+			m_Manager.m_OnLobbyPhaseChanged.Remove(OnStatsPhase);
 			m_Manager.m_OnPlayerAffiliationChanged.Remove(RefreshAssignment);
 			SCR_AIGroup.GetOnPlayerLeaderChanged().Remove(OnLeaderChanged);
 		}
