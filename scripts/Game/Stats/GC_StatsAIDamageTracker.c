@@ -3,6 +3,8 @@ class GC_StatsAIDamageTracker
 {
 	protected GC_MissionStatsComponent m_Stats;
 	protected IEntity m_Character;
+	protected Vehicle m_Vehicle;
+	protected SCR_CharacterControllerComponent m_Controller;
 	protected SCR_DamageManagerComponent m_Damage;
 	protected int m_iLastInstigator;
 	protected float m_fLastImpact = -1;
@@ -12,6 +14,14 @@ class GC_StatsAIDamageTracker
 	{
 		m_Stats = stats;
 		m_Character = character;
+		m_Vehicle = Vehicle.Cast(character);
+		ChimeraCharacter body = ChimeraCharacter.Cast(character);
+		if (body)
+		{
+			m_Controller = SCR_CharacterControllerComponent.Cast(body.GetCharacterController());
+			if (m_Controller)
+				m_Controller.m_OnLifeStateChanged.Insert(OnLifeStateChanged);
+		}
 		m_Damage = SCR_DamageManagerComponent.Cast(character.FindComponent(SCR_DamageManagerComponent));
 		if (m_Damage)
 			m_Damage.GetOnDamage().Insert(OnDamage);
@@ -22,9 +32,21 @@ class GC_StatsAIDamageTracker
 	{
 		if (m_Damage)
 			m_Damage.GetOnDamage().Remove(OnDamage);
+		if (m_Controller)
+			m_Controller.m_OnLifeStateChanged.Remove(OnLifeStateChanged);
+		m_Controller = null;
+		m_Vehicle = null;
 		m_Damage = null;
 		m_Character = null;
 		m_Stats = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnLifeStateChanged(ECharacterLifeState previous, ECharacterLifeState state, bool isJIP, SCR_CharacterControllerComponent controller)
+	{
+		if (!isJIP && previous == ECharacterLifeState.ALIVE && state == ECharacterLifeState.INCAPACITATED
+			&& controller == m_Controller && m_Character && m_Stats && !m_Stats.IsPlayerCharacter(m_Character))
+			m_Stats.RecordDown(m_Character, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -33,6 +55,11 @@ class GC_StatsAIDamageTracker
 		if (context.damageType == EDamageType.HEALING || context.damageType == EDamageType.REGENERATION
 			|| !m_Character || !m_Stats)
 			return;
+		if (m_Vehicle)
+		{
+			m_Stats.RecordVehicleImpact(m_Vehicle, context);
+			return;
+		}
 		bool collecting = m_Stats.IsCollecting();
 		if (collecting)
 		{

@@ -185,6 +185,8 @@ class GC_StatsPlayer : GC_StatsCounters
 	string m_sPlatform;
 	string m_sName;
 	//! Session bookkeeping is deliberately omitted from the wire contract.
+	protected float m_fAimSince = -1;
+	int m_iKillStreak;
 	int m_iLastSlotId = -1;
 	ref array<ref GC_StatsRole> m_aRoles = {};
 	ref array<ref GC_StatsAssignment> m_aAssignments = {};
@@ -261,6 +263,33 @@ class GC_StatsPlayer : GC_StatsCounters
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Reconcile native ADS transitions with the existing one-second sample.
+	void SetAim(float now, bool aiming)
+	{
+		if (m_eMeasuredLife != ECharacterLifeState.ALIVE)
+			aiming = false;
+		if (aiming == (m_fAimSince >= 0))
+			return;
+		if (aiming)
+			m_fAimSince = now;
+		else
+		{
+			SyncAim(now);
+			m_fAimSince = -1;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SyncAim(float until)
+	{
+		if (m_fAimSince < 0 || until <= m_fAimSince)
+			return;
+		if (m_ActiveAssignment)
+			m_ActiveAssignment.m_Service.m_fAdsSeconds += Math.Max(0, until - Math.Max(m_ActiveAssignment.m_fFrom, m_fAimSince));
+		m_fAimSince = until;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void SetMeasuredLife(float now, ECharacterLifeState state, bool transition = false)
 	{
 		SyncAssignment(now);
@@ -273,11 +302,14 @@ class GC_StatsPlayer : GC_StatsCounters
 				service.m_iRecoveries++;
 		}
 		m_eMeasuredLife = state;
+		if (state != ECharacterLifeState.ALIVE)
+			m_fAimSince = -1;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void SyncAssignment(float until)
 	{
+		SyncAim(until);
 		if (!m_ActiveAssignment)
 			return;
 		// Connected membership intervals own raw time, independent of eligibility policy.

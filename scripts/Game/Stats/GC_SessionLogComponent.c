@@ -294,6 +294,8 @@ class GC_SessionLogComponent : SCR_BaseGameModeComponent
 		weapon = stats.GetProjectileWeapon(context.damageSource, entry.m_sProjectile);
 		entry.m_sWeapon = weapon;
 		Record(entry);
+		if (entry.m_iSequence > 0)
+			stats.RecordImpact(victim, player, actorId, entry, context);
 		if (m_Telemetry && entry.m_iSequence > 0)
 			m_Telemetry.RecordDamage(context, victim, entry);
 		return entry.m_iSequence;

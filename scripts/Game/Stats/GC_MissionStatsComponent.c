@@ -15,8 +15,13 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//! Weak index of the same retained lives. Native possession still decides who controls a body.
 	protected ref map<EntityID, GC_StatsCharacterTracker> m_mLives = new map<EntityID, GC_StatsCharacterTracker>();
 	protected ref map<EntityID, ref GC_StatsAIDamageTracker> m_mDamageObservers = new map<EntityID, ref GC_StatsAIDamageTracker>();
+	protected ref map<EntityID, ref GC_StatsEngagement> m_mEngagements = new map<EntityID, ref GC_StatsEngagement>();
+	protected bool m_bFirstKill;
+	protected bool m_bFirstPlayerKill;
 	protected ref set<EntityID> m_RecordedDeaths = new set<EntityID>();
 	protected ref map<EntityID, string> m_mProjectileWeapons = new map<EntityID, string>();
+	//! Only player rounds need launch coordinates. Eviction follows the existing weapon ring.
+	protected ref map<EntityID, vector> m_mShotOrigins = new map<EntityID, vector>();
 	protected ref array<EntityID> m_aProjectileOrder = {};
 	protected int m_iProjectileCursor;
 	protected GC_LobbyManager m_Manager;
@@ -125,7 +130,10 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		{
 			EntityID id = character.GetID();
 			if (previousLife != id)
+			{
+				record.m_iKillStreak = 0;
 				UnindexLife(tracker, previousLife);
+			}
 			// A new possessor supersedes a retained body. Only one observer
 			// may consume its damage and life callbacks.
 			GC_StatsCharacterTracker displaced = m_mLives.Get(id);
@@ -354,7 +362,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Called synchronously by the validated player and AI shot handlers.
-	void ObserveProjectile(string weaponPrefab, IEntity projectile)
+	void ObserveProjectile(string weaponPrefab, IEntity projectile, bool playerShot = false)
 	{
 		if (!projectile || weaponPrefab.IsEmpty())
 			return;
@@ -366,10 +374,13 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		else
 		{
 			m_mProjectileWeapons.Remove(m_aProjectileOrder[m_iProjectileCursor]);
+			m_mShotOrigins.Remove(m_aProjectileOrder[m_iProjectileCursor]);
 			m_aProjectileOrder[m_iProjectileCursor] = id;
 			m_iProjectileCursor = (m_iProjectileCursor + 1) % 4096;
 		}
 		m_mProjectileWeapons.Set(id, weaponPrefab);
+		if (playerShot && m_bInMatch)
+			m_mShotOrigins.Set(id, projectile.GetOrigin());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -446,6 +457,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (!m_bInMatch)
 			return;
 		m_bInMatch = false;
+		m_mEngagements.Clear();
 		SCR_PlaceableInventoryItemComponent.GetOnPlacementDoneInvoker().Remove(OnPlacementDone);
 		if (m_Stations)
 			m_Stations.GetOnSupportStationExecutedSuccessfully().Remove(OnSupportCompleted);
@@ -738,12 +750,231 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected GC_StatsEngagement Engagement(EntityID id)
+	{
+		GC_StatsEngagement current = m_mEngagements.Get(id);
+		if (current)
+			return current;
+		if (m_mEngagements.Count() >= 1024)
+		{
+			MarkIncomplete();
+			return null;
+		}
+		current = new GC_StatsEngagement();
+		m_mEngagements.Set(id, current);
+		return current;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Reuse the event's resolved identities and relation. Keep the same
+	//! engine-reported units as the permanent damage log, including overkill.
+	void RecordImpact(IEntity victim, GC_StatsPlayer patient, int actorId, GC_SessionEvent hit, BaseDamageContext context)
+	{
+		if (!m_bInMatch || hit.m_fDamage <= 0 || hit.m_iDamageType == EDamageType.BLEEDING
+			|| hit.m_iDamageType == EDamageType.TRUE || m_RecordedDeaths.Contains(victim.GetID()) || !InMatch())
+			return;
+		GC_StatsPlayer attacker;
+		if (hit.m_sActorKind == "player" && !hit.m_sActor.IsEmpty())
+			attacker = m_mPlayers.Get(hit.m_sActor);
+		if (!attacker && !patient)
+			return;
+		bool self = (attacker && attacker == patient) || hit.m_sActorEntity == hit.m_sTargetEntity;
+		bool friendly = !self && (hit.m_bFriendly || (hit.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_FRIENDLY_PLAYER)
+			|| (hit.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_FRIENDLY_AI));
+		if (patient)
+		{
+			GC_StatsAssignment assignment = patient.CombatAssignment();
+			if (assignment)
+			{
+				assignment.m_Service.m_fDamageReceived += hit.m_fDamage;
+				if (friendly)
+					assignment.m_Service.m_fFriendlyDamageReceived += hit.m_fDamage;
+			}
+		}
+		GC_StatsService service;
+		if (attacker && !self)
+		{
+			EnsureAssignment(actorId, attacker);
+			service = attacker.CurrentService();
+			if (service)
+			{
+				service.m_fDamageDealt += hit.m_fDamage;
+				if (friendly)
+					service.m_fFriendlyDamageDealt += hit.m_fDamage;
+			}
+		}
+		EntityID id = victim.GetID();
+		GC_StatsEngagement fight = m_mEngagements.Get(id);
+		if (friendly || !(hit.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_ENEMY_PLAYER))
+			service = null;
+		if (service)
+		{
+			if (!fight)
+				fight = Engagement(id);
+			if (fight)
+				fight.RecordContributor(attacker, service, GetDuration(), this);
+		}
+		if (fight)
+		{
+			bool head = hit.m_sHitRegion == "head" && context.struckHitZone && context.struckHitZone.GetHealth() <= 0;
+			fight.m_fShotMetres = -1;
+			vector origin;
+			if (service && hit.m_iDamageType == EDamageType.KINETIC && context.damageSource
+				&& context.hitPosition.LengthSq() > 0.0001 && m_mShotOrigins.Find(context.damageSource.GetID(), origin)
+				&& origin.LengthSq() > 0.0001 && vector.DistanceSq(context.hitPosition, victim.GetOrigin()) <= 25)
+				fight.m_fShotMetres = vector.Distance(origin, context.hitPosition);
+			fight.RecordImpact(service, GetGame().GetWorld().GetFrameNumber(), hit.m_iSequence, head, !patient);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RecordDown(IEntity victim, bool ai)
+	{
+		if (!victim || !InMatch() || m_RecordedDeaths.Contains(victim.GetID()))
+			return;
+		GC_StatsEngagement fight = Engagement(victim.GetID());
+		if (fight)
+			fight.RecordDown(GetGame().GetWorld().GetFrameNumber(), ai);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RecordCombatResult(IEntity victim, GC_StatsPlayer killer, GC_StatsPlayer patient, GC_StatsDeath death,
+		GC_SessionEvent hit, bool delayed, bool friendly)
+	{
+		GC_StatsEngagement fight = m_mEngagements.Get(victim.GetID());
+		if (fight)
+			m_mEngagements.Remove(victim.GetID());
+		if (patient)
+			patient.m_iKillStreak = 0;
+		if (!killer || killer == patient || friendly || !(death.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_ENEMY_PLAYER))
+			return;
+		bool ai = death.m_sVictimKind == "ai";
+		if (!ai && death.m_sVictimKind != "player")
+			return;
+		if (fight)
+			fight.AwardAssists(killer, GetDuration(), ai, false);
+		GC_StatsAssignment assignment = killer.CombatAssignment();
+		bool first = !m_bFirstKill;
+		bool firstPlayer = !ai && !m_bFirstPlayerKill;
+		m_bFirstKill = true;
+		if (!ai)
+			m_bFirstPlayerKill = true;
+		if (!assignment)
+			return;
+		GC_StatsService service = assignment.m_Service;
+		if (first)
+			service.m_bFirstKill = true;
+		if (firstPlayer)
+			service.m_bFirstPlayerKill = true;
+
+		// Death can follow a bleed-out long after the attacker respawns.
+		// Only advance a streak for a living, matching attacking body.
+		GC_StatsCharacterTracker tracker = m_mTrackers.Get(killer.m_sIdentity);
+		if (tracker && tracker.HasLivingBody() && (!delayed || (hit && hit.m_sActorEntity == tracker.GetLifeId().ToString())))
+		{
+			killer.m_iKillStreak++;
+			service.m_iLongestKillStreak = Math.Max(service.m_iLongestKillStreak, killer.m_iKillStreak);
+		}
+		GC_SessionEvent evidence;
+		bool headshot;
+		if (hit && fight && death.m_iDamageEventSequence == hit.m_iSequence && hit.m_sActor == killer.m_sIdentity
+			&& fight.m_iImpactSequence == hit.m_iSequence && (hit.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_ENEMY_PLAYER))
+		{
+			bool direct = !delayed && fight.IsDirectHit(GetGame().GetWorld().GetFrameNumber(), hit.m_iSequence);
+			if (direct || delayed)
+				evidence = hit;
+			headshot = direct && fight.m_bDestroyedHead && hit.m_sHitRegion == "head";
+		}
+		if (evidence)
+			service.RecordEnemyKill(ai, evidence, headshot, fight.m_fShotMetres);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Resolve current vehicle affiliation first, as in the stock XP handler.
+	protected int VehicleRelation(Vehicle vehicle, int playerId)
+	{
+		Faction source = m_Manager.GetPlayerFaction(playerId);
+		Faction target = vehicle.GetFaction();
+		if (!target)
+			target = vehicle.GetDefaultFaction();
+		if (!source || !target)
+			return 0;
+		if (source.IsFactionFriendly(target))
+			return -1;
+		if (source.IsFactionEnemy(target))
+			return 1;
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RecordVehicleImpact(Vehicle vehicle, BaseDamageContext context)
+	{
+		if (!m_bInMatch || context.damageValue <= 0 || !context.instigator || context.damageType == EDamageType.TRUE
+			|| context.instigator.GetInstigatorType() != InstigatorType.INSTIGATOR_PLAYER || !InMatch() || m_RecordedDeaths.Contains(vehicle.GetID()))
+			return;
+		int playerId = context.instigator.GetInstigatorPlayerID();
+		if (playerId <= 0 || VehicleRelation(vehicle, playerId) != 1)
+			return;
+		GC_StatsPlayer player = GetRecordedPlayer(playerId);
+		if (!player)
+			return;
+		EnsureAssignment(playerId, player);
+		GC_StatsService service = player.CurrentService();
+		if (!service)
+			return;
+		GC_StatsEngagement fight = Engagement(vehicle.GetID());
+		if (fight)
+			fight.RecordContributor(player, service, GetDuration(), this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RecordVehicleLoss(Vehicle vehicle, Instigator instigator)
+	{
+		if (!InMatch() || m_RecordedDeaths.Contains(vehicle.GetID()))
+			return;
+		GC_StatsEngagement fight = m_mEngagements.Get(vehicle.GetID());
+		if (fight)
+			m_mEngagements.Remove(vehicle.GetID());
+		if (!instigator || instigator.GetInstigatorType() != InstigatorType.INSTIGATOR_PLAYER)
+			return;
+		int playerId = instigator.GetInstigatorPlayerID();
+		if (playerId <= 0)
+			return;
+		GC_StatsPlayer killer = GetRecordedPlayer(playerId);
+		if (!killer)
+			return;
+		if (m_RecordedDeaths.Count() >= 16384)
+		{
+			MarkIncomplete();
+			return;
+		}
+		m_RecordedDeaths.Insert(vehicle.GetID());
+		EnsureAssignment(playerId, killer);
+		GC_StatsService service = killer.CurrentService();
+		int relation = VehicleRelation(vehicle, playerId);
+		if (relation == 1 && fight)
+			fight.AwardAssists(killer, GetDuration(), false, true);
+		if (!service)
+			return;
+		if (relation == 1)
+			service.m_iVehicleKills++;
+		else if (relation == -1)
+			service.m_iFriendlyVehiclesDestroyed++;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OnControllableDestroyed(notnull SCR_InstigatorContextData instigatorContextData)
 	{
 		super.OnControllableDestroyed(instigatorContextData);
 		if (!TracksLiveCombat())
 			return;
 		IEntity victim = instigatorContextData.GetVictimEntity();
+		Vehicle vehicle = Vehicle.Cast(victim);
+		if (vehicle)
+		{
+			RecordVehicleLoss(vehicle, instigatorContextData.GetInstigator());
+			return;
+		}
 		if (!victim || !ChimeraCharacter.Cast(victim) || victim.FindComponent(GC_LobbySpectatorBodyComponent)
 			|| m_RecordedDeaths.Contains(victim.GetID()))
 			return;
@@ -837,6 +1068,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			return;
 		}
 		m_RecordedDeaths.Insert(victim.GetID());
+		if (m_bInMatch && m_bCollecting)
+			RecordCombatResult(victim, killerRecord, victimRecord, death, lastDamage, delayed, teamKill);
 		if (!m_bLiveCombatOnly)
 		{
 			GC_SessionEvent creditedHit;
@@ -952,7 +1185,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	override void OnControllableSpawned(IEntity entity)
 	{
 		super.OnControllableSpawned(entity);
-		if (!Replication.IsServer() || GetInstance() != this || !ChimeraCharacter.Cast(entity)
+		if (!Replication.IsServer() || GetInstance() != this || (!ChimeraCharacter.Cast(entity) && !Vehicle.Cast(entity))
 			|| entity.FindComponent(GC_LobbySpectatorBodyComponent) || (m_Batch && !m_bCollecting && !m_bLiveCombatOnly)
 			|| m_mDamageObservers.Contains(entity.GetID()))
 			return;
@@ -983,6 +1216,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			if (logs)
 				logs.ForgetDamage(entity);
 			m_RecordedDeaths.RemoveItem(entity.GetID());
+			m_mEngagements.Remove(entity.GetID());
 			GC_StatsCharacterTracker tracker = m_mLives.Get(entity.GetID());
 			if (tracker)
 			{
@@ -1071,6 +1305,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		SyncAssignments();
 		Stop();
 		m_mProjectileWeapons.Clear();
+		m_mShotOrigins.Clear();
 		m_aProjectileOrder.Clear();
 		// Publish any immutable revision before the frozen checkpoint.
 		if (!FlushFrozen())

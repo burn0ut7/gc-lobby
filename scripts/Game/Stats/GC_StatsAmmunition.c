@@ -32,7 +32,7 @@ class GC_StatsAmmunition
 			shot.m_sMagazine = magazinePrefab;
 			shot.m_sWeapon = weaponPrefab;
 		}
-		owner.ObserveProjectile(weaponPrefab, projectile);
+		owner.ObserveProjectile(weaponPrefab, projectile, persistent && shot && shot.m_sType == "shot");
 		if (!assignment)
 			return false;
 		foreach (GC_StatsAmmo existing : assignment.m_aAmmo)

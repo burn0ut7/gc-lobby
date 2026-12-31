@@ -1,3 +1,10 @@
+//! One aggregate per known weapon prefab within this assignment.
+class GC_StatsWeaponKills
+{
+	int m_iPlayers;
+	int m_iAI;
+}
+
 //! One friendly recipient in this assignment, regardless of item or repeat visits.
 class GC_StatsPatient
 {
@@ -10,6 +17,36 @@ class GC_StatsPatient
 //! assignments verbatim, independently of replay. Never sum snapshot revisions.
 class GC_StatsService
 {
+	int m_iKillAssists;
+	int m_iAIKillAssists;
+	int m_iHeadshotKills;
+	int m_iExplosiveKills;
+	int m_iMeleeKills;
+	int m_iCloseQuartersKills;
+	int m_iLongRangeKills;
+	int m_iVehicleKills;
+	int m_iVehicleAssists;
+	int m_iFriendlyVehiclesDestroyed;
+	int m_iEnemyIncapacitations;
+	int m_iEnemyAIIncapacitations;
+	int m_iLongestKillStreak;
+	bool m_bFirstKill;
+	bool m_bFirstPlayerKill;
+	float m_fLongestPlayerKillMetres;
+	float m_fLongestAIKillMetres;
+	float m_fLongestPlayerShotMetres;
+	float m_fLongestAIShotMetres;
+	string m_sLongestPlayerShotWeapon;
+	string m_sLongestAIShotWeapon;
+	float m_fDamageDealt;
+	float m_fDamageReceived;
+	float m_fFriendlyDamageDealt;
+	float m_fFriendlyDamageReceived;
+	float m_fSprintMetres;
+	float m_fAdsSeconds;
+	bool m_bWeaponKillsIncomplete;
+	protected ref map<string, ref GC_StatsWeaponKills> m_mWeaponKills;
+
 	float m_fAliveSeconds;
 	float m_fUnconsciousSeconds;
 	int m_iIncapacitations;
@@ -57,6 +94,60 @@ class GC_StatsService
 	int m_iVehiclesRefueled;
 	int m_iCasualtiesLoaded;
 	bool m_bSupportIncomplete;
+
+	//------------------------------------------------------------------------------------------------
+	//! A confirmed enemy kill. Unknown sources stay out of the weapon breakdown.
+	void RecordEnemyKill(bool ai, notnull GC_SessionEvent hit, bool headshot, float shotMetres)
+	{
+		if (ai && shotMetres > m_fLongestAIShotMetres)
+		{
+			m_fLongestAIShotMetres = shotMetres;
+			m_sLongestAIShotWeapon = hit.m_sWeapon;
+		}
+		else if (!ai && shotMetres > m_fLongestPlayerShotMetres)
+		{
+			m_fLongestPlayerShotMetres = shotMetres;
+			m_sLongestPlayerShotWeapon = hit.m_sWeapon;
+		}
+		if (headshot)
+			m_iHeadshotKills++;
+		if (hit.m_iDamageType == EDamageType.EXPLOSIVE || hit.m_iDamageType == EDamageType.FRAGMENTATION || hit.m_iDamageType == EDamageType.PROCESSED_FRAGMENTATION)
+			m_iExplosiveKills++;
+		else if (hit.m_iDamageType == EDamageType.MELEE)
+			m_iMeleeKills++;
+
+		float distance = hit.m_fDistance;
+		if (distance >= 0)
+		{
+			if (ai)
+				m_fLongestAIKillMetres = Math.Max(m_fLongestAIKillMetres, distance);
+			else
+				m_fLongestPlayerKillMetres = Math.Max(m_fLongestPlayerKillMetres, distance);
+			if (distance < 10)
+				m_iCloseQuartersKills++;
+			else if (distance > 300)
+				m_iLongRangeKills++;
+		}
+		if (hit.m_sWeapon.IsEmpty())
+			return;
+		if (!m_mWeaponKills)
+			m_mWeaponKills = new map<string, ref GC_StatsWeaponKills>();
+		GC_StatsWeaponKills kills = m_mWeaponKills.Get(hit.m_sWeapon);
+		if (!kills)
+		{
+			if (m_mWeaponKills.Count() >= 32)
+			{
+				m_bWeaponKillsIncomplete = true;
+				return;
+			}
+			kills = new GC_StatsWeaponKills();
+			m_mWeaponKills.Set(hit.m_sWeapon, kills);
+		}
+		if (ai)
+			kills.m_iAI++;
+		else
+			kills.m_iPlayers++;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void RecordShot(BaseWeaponComponent weapon)
@@ -206,7 +297,79 @@ class GC_StatsService
 	void Write(SaveContext context)
 	{
 		context.StartObject("service");
-		context.WriteValue("version", 2);
+		context.WriteValue("version", 3);
+		if (m_iKillAssists > 0)
+			context.WriteValue("killAssists", m_iKillAssists);
+		if (m_iAIKillAssists > 0)
+			context.WriteValue("aiKillAssists", m_iAIKillAssists);
+		if (m_iHeadshotKills > 0)
+			context.WriteValue("headshotKills", m_iHeadshotKills);
+		if (m_iExplosiveKills > 0)
+			context.WriteValue("explosiveKills", m_iExplosiveKills);
+		if (m_iMeleeKills > 0)
+			context.WriteValue("meleeKills", m_iMeleeKills);
+		if (m_iCloseQuartersKills > 0)
+			context.WriteValue("closeQuartersKills", m_iCloseQuartersKills);
+		if (m_iLongRangeKills > 0)
+			context.WriteValue("longRangeKills", m_iLongRangeKills);
+		if (m_iVehicleKills > 0)
+			context.WriteValue("vehicleKills", m_iVehicleKills);
+		if (m_iVehicleAssists > 0)
+			context.WriteValue("vehicleAssists", m_iVehicleAssists);
+		if (m_iFriendlyVehiclesDestroyed > 0)
+			context.WriteValue("friendlyVehiclesDestroyed", m_iFriendlyVehiclesDestroyed);
+		if (m_iEnemyIncapacitations > 0)
+			context.WriteValue("enemyIncapacitations", m_iEnemyIncapacitations);
+		if (m_iEnemyAIIncapacitations > 0)
+			context.WriteValue("enemyAIIncapacitations", m_iEnemyAIIncapacitations);
+		if (m_iLongestKillStreak > 0)
+			context.WriteValue("longestKillStreak", m_iLongestKillStreak);
+		if (m_bFirstKill)
+			context.WriteValue("firstKill", m_bFirstKill);
+		if (m_bFirstPlayerKill)
+			context.WriteValue("firstPlayerKill", m_bFirstPlayerKill);
+		if (m_fLongestPlayerShotMetres > 0)
+		{
+			context.WriteValue("longestPlayerShotMetres", m_fLongestPlayerShotMetres);
+			context.WriteValue("longestPlayerShotWeapon", m_sLongestPlayerShotWeapon);
+		}
+		if (m_fLongestAIShotMetres > 0)
+		{
+			context.WriteValue("longestAIShotMetres", m_fLongestAIShotMetres);
+			context.WriteValue("longestAIShotWeapon", m_sLongestAIShotWeapon);
+		}
+		if (m_fLongestPlayerKillMetres > 0)
+			context.WriteValue("longestPlayerKillMetres", m_fLongestPlayerKillMetres);
+		if (m_fLongestAIKillMetres > 0)
+			context.WriteValue("longestAIKillMetres", m_fLongestAIKillMetres);
+		if (m_fDamageDealt > 0)
+			context.WriteValue("damageDealt", m_fDamageDealt);
+		if (m_fDamageReceived > 0)
+			context.WriteValue("damageReceived", m_fDamageReceived);
+		if (m_fFriendlyDamageDealt > 0)
+			context.WriteValue("friendlyDamageDealt", m_fFriendlyDamageDealt);
+		if (m_fFriendlyDamageReceived > 0)
+			context.WriteValue("friendlyDamageReceived", m_fFriendlyDamageReceived);
+		if (m_fSprintMetres > 0)
+			context.WriteValue("sprintMetres", m_fSprintMetres);
+		if (m_fAdsSeconds > 0)
+			context.WriteValue("adsSeconds", m_fAdsSeconds);
+		if (m_bWeaponKillsIncomplete)
+			context.WriteValue("weaponKillsIncomplete", m_bWeaponKillsIncomplete);
+		if (m_mWeaponKills)
+		{
+			int weapons = m_mWeaponKills.Count();
+			context.StartArray("weaponKills", weapons);
+			foreach (string prefab, GC_StatsWeaponKills kills : m_mWeaponKills)
+			{
+				context.StartObject();
+				context.WriteValue("weapon", prefab);
+				context.WriteValue("players", kills.m_iPlayers);
+				context.WriteValue("ai", kills.m_iAI);
+				context.EndObject();
+			}
+			context.EndArray();
+		}
 		if (m_fAliveSeconds > 0)
 			context.WriteValue("aliveSeconds", m_fAliveSeconds);
 		if (m_fUnconsciousSeconds > 0)

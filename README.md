@@ -203,7 +203,7 @@ Leave **Collect GC Lobby statistics, session history and playback** enabled to r
 
 The durable inputs for a future player profile are the latest schema 3 statistics snapshot per server and mission, the mission history and the ordered session events. Keep the assignment intervals, roles and ammunition details. Match events by server, mission and sequence. Session time and statistics time have different origins when collection starts before a player joins. Never sum cumulative revisions or count a death from both streams. Keep the existing completeness flags, event drops and capture windows visible.
 
-Each player assignment has a sparse `service` object. Version 2 is additive. An omitted counter is zero only if that version measured it. Missing service data and fields introduced after the recorded version mean unknown. Sum assignment counters once within the latest snapshot. The current website preserves the assignment JSON separately from the counters it displays.
+Each player assignment has a sparse `service` object. Version 3 extends versions 1 and 2. An omitted counter is zero only if that version measured it. Missing service data and fields introduced after the recorded version mean unknown. The current website preserves the assignment JSON separately from the counters it displays.
 
 | Fields | Meaning during GAME |
 | --- | --- |
@@ -229,6 +229,26 @@ Normal player checkpoints run every 30 seconds while populated. The server encod
 Replay still targets 5 Hz with a cooperative 2 ms budget per tick. A batch becomes due at 768 records, 112 KiB of record data or five seconds. The hard limits are 1,024 records and 128 KiB before the header and framing. A full buffer can roll over while the previous file is being verified. These limits do not change the replay format or its retention policy.
 
 The recorder interleaves new characters with due updates. AI visual loadouts share a separate turn in the same budget so motion, equipment and seats can advance during a wave. Player loadouts are checked on the first sample. Role labels and callsigns are reused only while writing the initial roster. If a recording or AI life ends before a queued first appearance, the server increments `skippedAppearances`. Check this and `observationGaps` alongside the record drop count. Characters still awaiting discovery may have no records.
+
+### Combat records in service version 3
+
+Use the latest cumulative snapshot and keep the service version on each assignment. These counters run during GAME even when playback is disabled. New fields on older missions are unknown. Sum ordinary counters across assignments, take the **maximum** for distances and streaks, and use **any** for first-kill and incomplete flags.
+
+| Fields | Meaning |
+| --- | --- |
+| `longestPlayerKillMetres`, `longestAIKillMetres` | Greatest attacker-to-victim distance at a linked enemy impact. A delayed death uses the credited wound. The attacker may have moved since firing. Explosives count here. |
+| `longestPlayerShotMetres`, `longestAIShotMetres` and corresponding `longestPlayerShotWeapon`, `longestAIShotWeapon` | Straight-line distance from the observed projectile at firing to a valid kinetic impact near the target. Requires the same projectile in the existing 4,096-entry weapon history. Keep the weapon from the winning assignment. Omitted when no shot was measured. |
+| `longRangeKills`, `closeQuartersKills` | Enemy kills above 300 m or below 10 m by impact separation. |
+| `firstKill`, `firstPlayerKill`, `longestKillStreak` | First player to kill an enemy of either kind, first to kill an enemy player, and most enemy kills credited during one life. Role changes preserve the streak. Death and a new body reset it. |
+| `headshotKills`, `explosiveKills`, `meleeKills` | A headshot requires a matching kinetic head hit, a destroyed head zone and direct death in the same simulation frame. Delayed death never counts as a headshot. Blast and fragmentation damage count toward explosive kills. |
+| `weaponKills`, `weaponKillsIncomplete` | Per known weapon prefab, separate `players` and `ai` enemy kills. Up to 32 weapons per assignment. Unknown weapon sources are omitted. |
+| `damageDealt`, `damageReceived`, `friendlyDamageDealt`, `friendlyDamageReceived` | Positive character damage reported by the engine, including overkill and multiple hit zones. Friendly values are subsets. Self damage counts only as received. Excludes healing, regeneration, bleeding ticks, forced TRUE damage and callbacks after a recorded death. These units can exceed actual health lost. |
+| `enemyIncapacitations`, `enemyAIIncapacitations` | Enemy player and AI transitions from conscious to unconscious paired with an enemy hit in the same frame. Recovery and treatment remain separate. |
+| `killAssists`, `aiKillAssists`, `vehicleAssists` | Other players who contributed positive enemy damage in the 60 seconds before a player destroyed that enemy. One credit per contributor and target life, assigned to the most recent contributing assignment. The killer is excluded. Tracks at most eight recent contributors per target and 1,024 active engagements. Overflow of live credits marks the mission incomplete. |
+| `vehicleKills`, `friendlyVehiclesDestroyed` | Player-attributed destruction of enemy and friendly vehicles. Uses current vehicle faction with native default as fallback. Unknown and neutral affiliations receive neither credit. |
+| `sprintMetres`, `adsSeconds` | Distance between consecutive on-foot sprint samples within movement speed limits. Aiming time follows native ADS changes reconciled by the existing one-second sample. Both are estimates. |
+
+Damage links can be absent, particularly for disconnected attackers and indirect effects. Treat distance, weapon and cause breakdowns as evidence-backed subsets of the overall kill count. Use the ordered session events for individual encounters. Never add the shot records to the kill totals.
 
 ## Admin Tools across game modes
 

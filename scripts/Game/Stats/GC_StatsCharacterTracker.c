@@ -13,6 +13,7 @@ class GC_StatsCharacterTracker
 	protected int m_iSlotId = -1;
 	protected float m_fRoleFrom;
 	protected float m_fMovementFrom;
+	protected bool m_bSprinting;
 	protected vector m_vPreviousPosition;
 	protected IEntity m_MovementEntity;
 	protected IEntity m_PreviousPilot;
@@ -84,6 +85,7 @@ class GC_StatsCharacterTracker
 		if (m_Events)
 		{
 			m_Events.RemoveScriptHandler("OnProjectileShot", this, OnShot);
+			m_Events.RemoveScriptHandler("OnADSChanged", this, OnADSChanged);
 			m_Events.RemoveScriptHandler("OnGrenadeThrown", this, OnGrenade);
 		}
 		if (m_Controller)
@@ -117,6 +119,7 @@ class GC_StatsCharacterTracker
 		if (m_Events)
 		{
 			m_Events.RegisterScriptHandler("OnProjectileShot", this, OnShot);
+			m_Events.RegisterScriptHandler("OnADSChanged", this, OnADSChanged);
 			m_Events.RegisterScriptHandler("OnGrenadeThrown", this, OnGrenade);
 		}
 		m_Controller = SCR_CharacterControllerComponent.Cast(player.GetCharacterController());
@@ -202,6 +205,19 @@ class GC_StatsCharacterTracker
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool HasLivingBody()
+	{
+		return m_Character && m_Controller && m_Controller.GetLifeState() != ECharacterLifeState.DEAD;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnADSChanged(BaseWeaponComponent weapon, bool inADS)
+	{
+		if (m_Stats && m_Stats.InMatch() && ControlsBody())
+			m_Record.SetAim(m_Stats.GetDuration(), inADS);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected bool ControlsBody()
 	{
 		return m_iPlayerId > 0 && m_Controller && m_Character
@@ -238,6 +254,8 @@ class GC_StatsCharacterTracker
 			return;
 		m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
 		m_Record.SetMeasuredLife(m_Stats.GetDuration(), state, !isJIP && previous != state);
+		if (!isJIP && previous == ECharacterLifeState.ALIVE && state == ECharacterLifeState.INCAPACITATED)
+			m_Stats.RecordDown(m_Character, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -250,6 +268,13 @@ class GC_StatsCharacterTracker
 			m_MovementEntity = null;
 			return false;
 		}
+		bool playing = m_Stats && m_Stats.InMatch() && ControlsBody() && m_Controller.GetLifeState() == ECharacterLifeState.ALIVE;
+		if (playing)
+		{
+			CharacterInputContext input = m_Controller.GetInputContext();
+			m_Record.SetAim(now, m_Controller.IsWeaponADS() || (input && input.IsWeaponADS()));
+		}
+		bool sprinting = playing && m_Controller.IsSprinting();
 		IEntity moving = m_Character;
 		int kind = ON_FOOT;
 		CompartmentAccessComponent access = CompartmentAccessComponent.Cast(m_Character.FindComponent(CompartmentAccessComponent));
@@ -314,13 +339,18 @@ class GC_StatsCharacterTracker
 			if (distance <= maximumSpeed * elapsed)
 			{
 				if (kind == ON_FOOT)
+				{
 					m_Record.m_fWalkMetres += distance;
+					if (sprinting && m_bSprinting && assignment)
+						assignment.m_Service.m_fSprintMetres += distance * Math.Clamp(now - assignment.m_fFrom, 0, elapsed) / elapsed;
+				}
 				else if (kind == DRIVER)
 					m_Record.m_fDriveMetres += distance;
 				else if (kind == PILOT)
 					m_Record.m_fPilotMetres += distance;
 			}
 		}
+		m_bSprinting = sprinting;
 		m_MovementEntity = moving;
 		m_PreviousPilot = pilot;
 		m_iMovementKind = kind;
