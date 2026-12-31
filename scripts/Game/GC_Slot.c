@@ -44,8 +44,12 @@ class GC_Slot
 	protected GC_SlotState m_eState = GC_SlotState.FREE;
 	//! Admin locking applies only while the slot is empty.
 	protected bool m_bAdminLocked;
+	//! Only the initial selection gate can yield to a website reservation. Authority only.
+	protected bool m_bOpeningLock;
 	//! Initial admin reservation has no reconnect deadline until its first join.
 	protected bool m_bAwaitingInitialJoin;
+	//! Server only. Never include Steam in the slot snapshot or roster export.
+	protected string m_sEventSteam;
 
 
 	//! Character or spectator prefab authored on the group slot.
@@ -144,10 +148,17 @@ class GC_Slot
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void SetAdminLocked(bool value, bool notify = true)
+	bool HasExplicitAdminLock()
+	{
+		return m_bAdminLocked && !m_bOpeningLock;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetAdminLocked(bool value, bool notify = true, bool opening = false)
 	{
 		if (value && !CanAdminLock())
 			return;
+		m_bOpeningLock = opening && value;
 		if (m_bAdminLocked == value)
 			return;
 		m_bAdminLocked = value;
@@ -163,14 +174,30 @@ class GC_Slot
 
 	//------------------------------------------------------------------------------------------------
 	//! Authority validates availability and identity before reserving the existing claim.
-	void ReserveIdentity(UUID identity, string playerName)
+	void ReserveIdentity(UUID identity, string playerName, string eventSteam = "")
 	{
+		m_sEventSteam = eventSteam;
+		if (eventSteam.IsEmpty())
+			m_bOpeningLock = false;
 		m_iPlayerId = -1;
 		m_PlayerUUID = identity;
 		m_sCachedPlayerName = playerName;
 		m_bAwaitingInitialJoin = true;
 		m_eState = GC_SlotState.RESERVED;
 		NotifyChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsWaitingForEventPlayer()
+	{
+		return m_bAwaitingInitialJoin && !m_sEventSteam.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool MatchesEventPlayer(string steam, UUID identity)
+	{
+		return IsWaitingForEventPlayer() && steam == m_sEventSteam && !identity.IsEmpty()
+			&& (m_PlayerUUID.IsEmpty() || m_PlayerUUID == identity);
 	}
 
 	int GetID()
@@ -228,7 +255,7 @@ class GC_Slot
 
 	bool HasClaim()
 	{
-		return m_iPlayerId > 0 || !m_PlayerUUID.IsEmpty();
+		return m_iPlayerId > 0 || !m_PlayerUUID.IsEmpty() || m_bAwaitingInitialJoin;
 	}
 
 	bool IsKIA()
@@ -415,6 +442,8 @@ class GC_Slot
 			string playerIdentity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
 			m_iPlayerId = playerId;
 			m_bAwaitingInitialJoin = false;
+			m_sEventSteam = "";
+			m_bOpeningLock = false;
 			m_PlayerUUID = playerIdentity;
 			m_sCachedPlayerName = GetGame().GetPlayerManager().GetPlayerNameByIdentity(playerIdentity);
 			if (!m_sCachedPlayerName)
@@ -443,6 +472,8 @@ class GC_Slot
 
 		m_iPlayerId = playerId;
 		m_bAwaitingInitialJoin = false;
+		m_sEventSteam = "";
+		m_bOpeningLock = false;
 		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
 		if (!identity.IsEmpty())
 			m_PlayerUUID = identity;
@@ -465,9 +496,12 @@ class GC_Slot
 	//! Releases a reservation while retaining KIA state and the dead entity reference.
 	void ReleaseClaim()
 	{
+		if (IsWaitingForEventPlayer() && m_bOpeningLock)
+			m_bAdminLocked = true;
 		m_iPlayerId = -1;
 		m_PlayerUUID = "";
 		m_bAwaitingInitialJoin = false;
+		m_sEventSteam = "";
 		m_sCachedPlayerName = "";
 		if (m_eState != GC_SlotState.KIA)
 			m_eState = GC_SlotState.FREE;

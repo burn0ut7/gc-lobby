@@ -931,6 +931,11 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	protected void RpcAsk_SlotReservation(string action, int slotId, string expectedClaim, string identity, string playerName, string input, int requestId)
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		if (manager && (action == "event-load" || action == "event-unload"))
+		{
+			manager.GC_AdminEvent(this, action == "event-unload", input, requestId);
+			return;
+		}
 		string output;
 		string outcome = "GC Lobby is no longer active.";
 		if (manager)
@@ -945,6 +950,13 @@ class GC_LobbyPlayerController : SCR_PlayerController
 				currentClaim = slot.GetUUID();
 		}
 		Rpc(RpcDo_SlotReservation, requestId, outcome, output, currentClaim);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GC_EventResult(int requestId, string result)
+	{
+		if (Replication.IsServer() && GC_LobbyManager.GetManager() && GetGame().GetPlayerManager().GetPlayerController(GetPlayerId()) == this)
+			Rpc(RpcDo_SlotReservation, requestId, result, "", "");
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -7,6 +7,78 @@ FrameWidgetClass {
   Name "ReportContent"
   Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
   {
+FrameWidgetClass {
+ Name "MissionReview"
+ Slot FrameWidgetSlot { Anchor .22 .135 .84 .76 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+ "Is Visible" 0
+ {
+  TextWidgetClass { Name "ReviewTitle" Slot FrameWidgetSlot { Anchor 0 0 1 .12 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 34 Wrap 1 "Ignore Cursor" 1 }
+  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+ Name "ReviewUp"
+ Slot FrameWidgetSlot { Anchor 0 .15 .19 .24 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+ components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } }
+ {
+  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "thumbs-up" }
+   } }
+  } }
+ }
+}
+  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+ Name "ReviewDown"
+ Slot FrameWidgetSlot { Anchor .20 .15 .39 .24 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+ components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } }
+ {
+  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "thumbs-down" }
+   } }
+  } }
+ }
+}
+  FrameWidgetClass {
+   Name "ReviewTextPanel"
+   Slot FrameWidgetSlot { Anchor 0 .29 .86 .59 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+   {
+    TextWidgetClass { Name "ReviewLabel" Slot FrameWidgetSlot { Anchor 0 0 1 .25 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .78 .8 .82 1 "Font Size" 21 Wrap 1 "Ignore Cursor" 1 }
+    PanelWidgetClass { Name "ReviewInputBackground" Slot FrameWidgetSlot { Anchor 0 .26 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .02 .02 .02 .45 style full "Ignore Cursor" 1 }
+    MultilineEditBoxWidgetClass : "{E341A258BC700002}UI/layouts/Admin/Lobby_AdminMultilineEditBox.layout" {
+     Name "ReviewComment"
+     Slot FrameWidgetSlot { Anchor 0 .26 1 1 OffsetLeft 12 OffsetTop 8 OffsetRight 12 OffsetBottom 8 }
+     Wrap 1
+     "Font Size" 21
+     components { SCR_EventHandlerComponent "{6BF452EB00002E01}" {} }
+    }
+   }
+  }
+  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+ Name "ReviewConfirm"
+ Slot FrameWidgetSlot { Anchor 0 .64 .33 .73 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+ components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+ {
+  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "check" }
+   } }
+  } }
+ }
+}
+  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+ Name "ReviewRefresh"
+ Slot FrameWidgetSlot { Anchor 0 .64 .33 .73 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+ components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+ {
+  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "restart" }
+   } }
+  } }
+ }
+}
+  TextWidgetClass { Name "ReviewStatus" Slot FrameWidgetSlot { Anchor .35 .64 1 .80 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .78 .8 .82 1 "Font Size" 21 Wrap 1 "Ignore Cursor" 1 }
+ }
+}
 VerticalLayoutWidgetClass { Name "DebriefSelections" Slot FrameWidgetSlot { Anchor .025 .10 .18 .80 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 TextWidgetClass {
  Name "DebriefPlayer"

@@ -404,7 +404,9 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			m_Batch.m_aPlayers.Insert(player);
 		}
 		player.m_sName = GetGame().GetPlayerManager().GetPlayerName(playerId);
-		if (player.m_sSteamId.IsEmpty())
+		if (player.m_sPlatform.IsEmpty())
+			player.m_sPlatform = GC_PlayerPlatformIdentity.Platform(playerId);
+		if (player.m_sPlatform == "steam" && player.m_sSteamId.IsEmpty())
 			player.m_sSteamId = GC_PlayerPlatformIdentity.SteamId(playerId);
 		return player;
 	}

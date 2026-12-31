@@ -5,6 +5,7 @@ class GC_WebsiteRoutes
 	string m_sDetail = "api/v1/catalog/selection/{id}";
 	string m_sLaunch = "api/v1/catalog/selection/launch";
 	string m_sSnapshot = "api/v1/catalog/selection/snapshot";
+	string m_sReviews = "api/v1/catalog/reviews";
 	string m_sVoting = "api/v1/catalog/voting";
 	string m_sVoteLaunch = "api/v1/catalog/voting/launch";
 	string m_sVoteStatus = "api/v1/catalog/voting/launch/{id}";
@@ -13,6 +14,7 @@ class GC_WebsiteRoutes
 	string m_sModerationSteam = "api/v1/players/moderation/steam";
 	string m_sFirstVisit = "api/v1/players/{id}/first-visit";
 	int m_iTimeoutSeconds;
+	string m_sEvent = "api/game/events/{id}/briefing";
 	string m_sBriefing = "api/game/launch/{id}/briefing";
 
 	//------------------------------------------------------------------------------------------------
@@ -56,18 +58,39 @@ class GC_WebsiteRoutes
 			return false;
 		return ReadPath(json, "query", m_sQuery) && ReadPath(json, "detail", m_sDetail, true)
 			&& ReadPath(json, "launch", m_sLaunch) && ReadPath(json, "snapshot", m_sSnapshot)
+			&& ReadPath(json, "reviews", m_sReviews)
 			&& ReadPath(json, "voting", m_sVoting) && ReadPath(json, "voteLaunch", m_sVoteLaunch)
 			&& ReadPath(json, "voteStatus", m_sVoteStatus, true) && ReadPath(json, "admin", m_sAdmin, true)
 			&& ReadPath(json, "adminChanges", m_sAdminChanges)
 			&& ReadPath(json, "moderationSteam", m_sModerationSteam)
 			&& ReadPath(json, "firstVisit", m_sFirstVisit, true)
-			&& ReadPath(json, "briefing", m_sBriefing, true);
+			&& ReadPath(json, "briefing", m_sBriefing, true) && ReadPath(json, "event", m_sEvent, true);
 	}
 }
 
 //! Private machine credentials shared by voting and authenticated admin catalogue requests.
 class GC_MissionServerConnection
 {
+	static string Scenario()
+	{
+		MissionHeader header = GetGame().GetMissionHeader();
+		if (!header)
+			return string.Empty;
+
+		string resource = header.GetHeaderResourceName();
+		if (resource.Length() < 18 || resource.Substring(0, 1) != "{" || resource.Substring(17, 1) != "}")
+			return string.Empty;
+		string guid = resource.Substring(1, 16);
+		guid.ToUpper();
+		for (int i; i < 16; i++)
+		{
+			if (!"0123456789ABCDEF".Contains(guid.Substring(i, 1)))
+				return string.Empty;
+		}
+		return guid;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool IsRequestId(string value)
 	{
 		if (value.Length() != 36)

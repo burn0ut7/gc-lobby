@@ -2,6 +2,30 @@
 class GC_PlayerPlatformIdentity
 {
 	//------------------------------------------------------------------------------------------------
+	//! Platform family only. No console account identifier or client-reported OS.
+	static string Platform(int playerId)
+	{
+		if (!Replication.IsServer() || playerId <= 0)
+			return string.Empty;
+
+		PlayerManager players = GetGame().GetPlayerManager();
+		if (!players || !players.IsPlayerConnected(playerId))
+			return string.Empty;
+
+		switch (players.GetPlatformKind(playerId))
+		{
+			case PlatformKind.STEAM:
+				return "steam";
+			case PlatformKind.XBOX:
+				return "xbox";
+			case PlatformKind.PSN:
+				return "psn";
+		}
+
+		return string.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static string SteamId(int playerId)
 	{
 		if (!Replication.IsServer() || playerId <= 0)

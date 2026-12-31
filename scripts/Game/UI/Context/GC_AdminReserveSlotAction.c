@@ -9,16 +9,21 @@ class GC_AdminReserveSlotAction : GC_ContextMenuAction
 	//------------------------------------------------------------------------------------------------
 	override string GetLabel(GC_ContextMenuContext context)
 	{
-		return "Reserve slot...";
+		if (context && context.GetSlot() && context.GetSlot().IsAwaitingInitialJoin())
+			return "#GC-Event_Manage";
+		return "#GC-Event_Reserve";
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool IsVisible(GC_ContextMenuContext context)
 	{
 		GC_LobbyManager manager = GC_LobbyManager.GetManager();
-		return context && manager && context.GetTargetType() == GC_EContextTargetType.SLOT
+		if (!context || !manager || context.GetTargetType() != GC_EContextTargetType.SLOT)
+			return false;
+		GC_Slot slot = context.GetSlot();
+		return slot && !slot.IsKIA() && (!slot.HasClaim() || slot.IsAwaitingInitialJoin())
 			&& SCR_Global.IsAdmin(context.GetRequesterPlayerId())
-			&& !GC_LobbyPhase.IsAtOrAfter(manager.GetLobbyPhase(), SCR_EGameModeState.GAME);
+			&& manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME;
 	}
 
 	//------------------------------------------------------------------------------------------------

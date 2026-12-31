@@ -4,6 +4,7 @@ class GC_AdminReservationsComponent : SCR_ScriptedWidgetComponent
 	protected GC_LobbyManager m_Manager;
 	protected GC_LobbyPlayerController m_Controller;
 	protected MultilineEditBoxWidget m_Transfer;
+	protected EditBoxWidget m_EventID;
 	protected TextWidget m_Status;
 	protected int m_iPending = -1;
 	protected bool m_bConfirmClear;
@@ -16,6 +17,10 @@ class GC_AdminReservationsComponent : SCR_ScriptedWidgetComponent
 		m_Controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 		m_Transfer = MultilineEditBoxWidget.Cast(w.FindAnyWidget("ReservationData"));
 		m_Status = TextWidget.Cast(w.FindAnyWidget("ReservationStatus"));
+		m_EventID = EditBoxWidget.Cast(w.FindAnyWidget("ReservationEventID"));
+		m_EventID.SetPlaceholderText("#GC-Event_Link");
+		Bind("ReservationEventLoad", "#GC-Event_Load");
+		Bind("ReservationEventUnload", "#GC-Event_Unload");
 		Bind("ReservationExport", "Export roster");
 		Bind("ReservationCopy", "Copy");
 		Bind("ReservationPaste", "Paste");
@@ -26,6 +31,7 @@ class GC_AdminReservationsComponent : SCR_ScriptedWidgetComponent
 			m_Controller.m_OnSlotReservationResult.Insert(OnResult);
 		if (m_Manager)
 		{
+			m_Manager.m_OnGC_EventNameChanged.Insert(Refresh);
 			m_Manager.m_OnLobbyPhaseChanged.Insert(OnPhaseChanged);
 			m_Manager.m_OnPlayerRoleChanged.Insert(OnRoleChanged);
 		}
@@ -62,6 +68,20 @@ class GC_AdminReservationsComponent : SCR_ScriptedWidgetComponent
 		bool canChange = idle && !GC_LobbyPhase.IsAtOrAfter(m_Manager.GetLobbyPhase(), SCR_EGameModeState.GAME);
 		if (!canChange)
 			m_bConfirmClear = false;
+		bool live = idle && m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME;
+		TextWidget label = TextWidget.Cast(m_wRoot.FindAnyWidget("ReservationEventLabel"));
+		string title;
+		if (m_Manager)
+			title = m_Manager.GC_EventName();
+		if (title.IsEmpty())
+			label.SetText("#GC-Event_Title");
+		else if (title == "#GC-Event_Active")
+			label.SetText(title);
+		else
+			label.SetText(string.Format(WidgetManager.Translate("#GC-Event_Named"), title));
+		m_EventID.SetEnabled(live);
+		SCR_ButtonTextComponent.GetButtonText("ReservationEventLoad", m_wRoot).SetEnabled(live);
+		SCR_ButtonTextComponent.GetButtonText("ReservationEventUnload", m_wRoot).SetEnabled(idle);
 		m_Transfer.SetEnabled(idle);
 		SCR_ButtonTextComponent.GetButtonText("ReservationExport", m_wRoot).SetEnabled(idle);
 		SCR_ButtonTextComponent.GetButtonText("ReservationCopy", m_wRoot).SetEnabled(idle);
@@ -116,7 +136,15 @@ class GC_AdminReservationsComponent : SCR_ScriptedWidgetComponent
 			return;
 		}
 		string action;
-		if (name == "ReservationExport")
+		string input;
+		if (name == "ReservationEventLoad")
+		{
+			action = "event-load";
+			input = m_EventID.GetText();
+		}
+		else if (name == "ReservationEventUnload")
+			action = "event-unload";
+		else if (name == "ReservationExport")
 			action = "export";
 		else if (name == "ReservationImport")
 			action = "import";
@@ -125,9 +153,16 @@ class GC_AdminReservationsComponent : SCR_ScriptedWidgetComponent
 		else
 			return;
 		m_iPending = m_Controller.ReserveAdminPlayerToolRequest();
-		m_Status.SetText("Waiting for server...");
+		if (action == "import")
+			input = m_Transfer.GetText();
+		if (action == "event-load")
+			m_Status.SetText("#GC-Event_Wait");
+		else if (action == "event-unload")
+			m_Status.SetText("#GC-Event_Clear");
+		else
+			m_Status.SetText("Waiting for server...");
 		Refresh();
-		m_Controller.RequestSlotReservation(action, -1, UUID.NULL_UUID, "", "", m_Transfer.GetText(), m_iPending);
+		m_Controller.RequestSlotReservation(action, -1, UUID.NULL_UUID, "", "", input, m_iPending);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -161,10 +196,11 @@ class GC_AdminReservationsComponent : SCR_ScriptedWidgetComponent
 			m_Controller.m_OnSlotReservationResult.Remove(OnResult);
 		if (m_Manager)
 		{
+			m_Manager.m_OnGC_EventNameChanged.Remove(Refresh);
 			m_Manager.m_OnLobbyPhaseChanged.Remove(OnPhaseChanged);
 			m_Manager.m_OnPlayerRoleChanged.Remove(OnRoleChanged);
 		}
-		array<string> buttons = {"ReservationExport", "ReservationCopy", "ReservationPaste", "ReservationImport", "ReservationClearAll", "ReservationCancelClear"};
+		array<string> buttons = {"ReservationEventLoad", "ReservationEventUnload", "ReservationExport", "ReservationCopy", "ReservationPaste", "ReservationImport", "ReservationClearAll", "ReservationCancelClear"};
 		foreach (string name : buttons)
 		{
 			Widget buttonRoot = m_wRoot.FindAnyWidget(name);

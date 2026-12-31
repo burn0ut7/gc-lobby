@@ -11,6 +11,8 @@ class GC_SlotReservationMenu : ChimeraMenuBase
 	protected TextWidget m_Status;
 	protected SCR_EventHandlerComponent m_IdentityEvents;
 	protected UUID m_ExpectedClaim;
+	protected string m_sExpectedName;
+	protected bool m_bClearing;
 	protected int m_iPending = -1;
 
 	//------------------------------------------------------------------------------------------------
@@ -26,6 +28,7 @@ class GC_SlotReservationMenu : ChimeraMenuBase
 			return;
 		menu.m_Slot = slot;
 		menu.m_ExpectedClaim = slot.GetUUID();
+		menu.m_sExpectedName = slot.GetCachedPlayerName();
 		if (slot.HasClaim())
 			menu.m_Identity.SetText(slot.GetUUID());
 		menu.m_PlayerName.SetText(slot.GetCachedPlayerName());
@@ -103,7 +106,7 @@ class GC_SlotReservationMenu : ChimeraMenuBase
 	{
 		return m_Manager && m_Manager == GC_LobbyManager.GetManager() && m_Controller
 			&& SCR_Global.IsAdmin(m_Controller.GetPlayerId())
-			&& !GC_LobbyPhase.IsAtOrAfter(m_Manager.GetLobbyPhase(), SCR_EGameModeState.GAME);
+			&& m_Manager.GetLobbyPhase() != SCR_EGameModeState.POSTGAME;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -133,12 +136,15 @@ class GC_SlotReservationMenu : ChimeraMenuBase
 			if (m_Slot.IsKIA())
 				state = "KIA - this character is unavailable";
 			else if (m_Slot.IsAwaitingInitialJoin())
-				state = "Reserved for " + m_Slot.GetUUID();
+			{
+				string displayName = m_Slot.GetCachedPlayerName();
+				if (displayName.IsEmpty())
+					displayName = m_Slot.GetUUID();
+				state = "Reserved for " + displayName;
+			}
 			else if (m_Slot.HasClaim())
 				state = "Claimed by " + m_Slot.GetCachedPlayerName();
-			else if (m_Slot.IsKIA())
-				state = "Slot unavailable";
-			if (m_Slot.GetUUID() != m_ExpectedClaim && m_iPending < 0)
+			if ((m_Slot.GetUUID() != m_ExpectedClaim || (m_ExpectedClaim.IsEmpty() && m_Slot.GetCachedPlayerName() != m_sExpectedName)) && m_iPending < 0)
 				state = "Claim changed. Close and reopen to review this slot.";
 		}
 		TextWidget.Cast(root.FindAnyWidget("ReservationTarget")).SetText(target);
@@ -146,10 +152,11 @@ class GC_SlotReservationMenu : ChimeraMenuBase
 		TextWidget.Cast(root.FindAnyWidget("ReservationCurrent")).SetText(state);
 		bool idle = m_iPending < 0;
 		root.FindAnyWidget("ReservationFields").SetEnabled(idle);
-		bool editable = idle && current && m_Slot.GetUUID() == m_ExpectedClaim && !m_Slot.IsKIA();
+		bool editable = idle && current && m_Slot.GetUUID() == m_ExpectedClaim && !m_Slot.IsKIA()
+			&& (!m_ExpectedClaim.IsEmpty() || m_sExpectedName == m_Slot.GetCachedPlayerName());
 		string identity = m_Identity.GetText();
 		identity.TrimInPlace();
-		SCR_ButtonTextComponent.GetButtonText("ReservationApply", root).SetEnabled(editable && UUID.IsUUID(identity));
+		SCR_ButtonTextComponent.GetButtonText("ReservationApply", root).SetEnabled(editable && !m_Slot.HasClaim() && UUID.IsUUID(identity));
 		SCR_ButtonTextComponent.GetButtonText("ReservationClear", root).SetEnabled(editable && m_Slot.IsAwaitingInitialJoin());
 		if (IsFocused() && !GetGame().GetInputManager().IsUsingMouseAndKeyboard())
 		{
@@ -190,13 +197,14 @@ class GC_SlotReservationMenu : ChimeraMenuBase
 		if (!HasAccess() || !m_Slot || m_iPending >= 0 || !button.GetRootWidget().IsEnabled())
 			return;
 		string action = "reserve";
-		if (name == "ReservationClear")
+		m_bClearing = name == "ReservationClear";
+		if (m_bClearing)
 			action = "clear";
 		m_Players.CloseRoster();
 		m_iPending = m_Controller.ReserveAdminPlayerToolRequest();
 		m_Status.SetText("Waiting for server...");
 		Refresh();
-		m_Controller.RequestSlotReservation(action, m_Slot.GetID(), m_ExpectedClaim, m_Identity.GetText(), m_PlayerName.GetText(), "", m_iPending);
+		m_Controller.RequestSlotReservation(action, m_Slot.GetID(), m_ExpectedClaim, m_Identity.GetText(), m_PlayerName.GetText(), m_sExpectedName, m_iPending);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -208,6 +216,16 @@ class GC_SlotReservationMenu : ChimeraMenuBase
 		m_Status.SetText(outcome);
 		// The reply and slot replication travel on different replication items.
 		// Bind the next action to the server snapshot, not a possibly older local claim.
+		if (currentClaim.IsEmpty() && (m_bClearing || (m_Slot && !m_Slot.HasClaim())))
+		{
+			m_sExpectedName = "";
+			if (m_bClearing)
+			{
+				m_Identity.SetText("");
+				m_PlayerName.SetText("");
+			}
+		}
+		m_bClearing = false;
 		m_ExpectedClaim = currentClaim;
 		Refresh();
 	}
@@ -216,7 +234,11 @@ class GC_SlotReservationMenu : ChimeraMenuBase
 	protected void OnSlotChanged(GC_Slot slot)
 	{
 		if (slot == m_Slot)
+		{
+			if (m_iPending >= 0 && !slot.HasClaim())
+				m_sExpectedName = "";
 			Refresh();
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

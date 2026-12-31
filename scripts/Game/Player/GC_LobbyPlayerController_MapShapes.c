@@ -31,6 +31,8 @@ modded class GC_LobbyPlayerController
 			GetGame().GetCallqueue().CallLater(GC_InitMapShapes, 0);
 		else if (m_GC_MapShapes)
 		{
+			m_sGC_EventParts = "";
+			m_GC_LocalEventBoard = null;
 			GC_MapClosed(null);
 			if (m_GC_MapMarkers)
 				m_GC_MapMarkers.Stop();
@@ -276,6 +278,12 @@ modded class GC_LobbyPlayerController
 		if (first)
 		{
 			m_sGC_EventParts = "";
+			if (m_GC_LocalEventBoard && !last)
+			{
+				m_GC_LocalEventBoard = null;
+				manager.m_OnBriefingsChanged.Invoke(0);
+				manager.m_OnBriefingMarkersChanged.Invoke(0);
+			}
 			m_GC_LocalEventBoard = null;
 		}
 		m_sGC_EventParts += part;
@@ -289,6 +297,7 @@ modded class GC_LobbyPlayerController
 				m_GC_LocalEventBoard = board;
 		}
 		m_sGC_EventParts = "";
+		manager.m_OnBriefingsChanged.Invoke(0);
 		manager.m_OnBriefingMarkersChanged.Invoke(0);
 	}
 }

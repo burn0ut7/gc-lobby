@@ -119,12 +119,39 @@ class GC_EventMapStroke
 	}
 }
 
+//! A CO's plain-text overlay. Never write these pages into the replicated mission catalog.
+class GC_EventPage
+{
+	int order;
+	string title;
+	string content;
+
+	//------------------------------------------------------------------------------------------------
+	bool SerializationLoad(LoadContext context)
+	{
+		if (!context.ReadValue("order", order) || order < 0 || (order > 32 && order < 100) || order > 107)
+			return false;
+		if (!context.ReadValue("title", title) || title.Trim().IsEmpty() || title.Length() > 128 || title.Contains("\n"))
+			return false;
+		if (!context.ReadValue("content", content) || content.Trim().IsEmpty() || content.Length() > 16384)
+			return false;
+		return !title.Contains("<") && !title.Contains(">") && !content.Contains("<") && !content.Contains(">");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool SerializationSave(SaveContext context)
+	{
+		return context.WriteValue("order", order) && context.WriteValue("title", title) && context.WriteValue("content", content);
+	}
+}
+
 class GC_EventMapBoard
 {
 	string faction;
 	ref array<ref GC_EventMapSymbol> markers;
 	ref array<ref GC_EventMapStroke> shapes;
 	ref array<ref GC_EventMapEdit> markerEdits;
+	ref array<ref GC_EventPage> pages = {};
 
 	bool SerializationLoad(LoadContext context)
 	{
@@ -134,6 +161,22 @@ class GC_EventMapBoard
 			return false;
 		if (!context.ReadValue("shapes", shapes) || !shapes || shapes.Count() > 384 || shapes.Contains(null))
 			return false;
+		if (context.DoesKeyExist("pages"))
+		{
+			if (!context.ReadValue("pages", pages) || !pages || pages.Count() > 41)
+				return false;
+			array<int> orders = {};
+			int bytes;
+			foreach (GC_EventPage page : pages)
+			{
+				if (!page || orders.Contains(page.order))
+					return false;
+				bytes += page.content.Length();
+				if (bytes > 65536)
+					return false;
+				orders.Insert(page.order);
+			}
+		}
 		return context.ReadValue("markerEdits", markerEdits) && markerEdits && markerEdits.Count() <= 512 && !markerEdits.Contains(null);
 	}
 
@@ -143,6 +186,7 @@ class GC_EventMapBoard
 		context.WriteValue("markers", markers);
 		context.WriteValue("shapes", shapes);
 		context.WriteValue("markerEdits", markerEdits);
+		context.WriteValue("pages", pages);
 		return true;
 	}
 
@@ -151,6 +195,41 @@ class GC_EventMapBoard
 		return xyz && xyz.Count() == 3 && Math.AbsFloat(xyz[0]) <= 1000000 && Math.AbsFloat(xyz[1]) <= 1000000 && Math.AbsFloat(xyz[2]) <= 1000000;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	//! Only replace a currently visible authored page. Private messages and runtime gates win.
+	void ApplyPages(GC_LobbyManager manager, array<ref GC_Briefing> visible)
+	{
+		array<string> team = {faction};
+		foreach (GC_EventPage page : pages)
+		{
+			GC_Briefing seed = manager.GetBriefing(page.order);
+			int index = -1;
+			if (page.order < 100)
+			{
+				if (!seed || seed.GetShowAtGameModeState() != SCR_EGameModeState.PREGAME || seed.IsGameModeStateInverted())
+					continue;
+				index = visible.Find(seed);
+				if (index < 0)
+					continue;
+			}
+			else if (seed)
+				continue;
+
+			GC_Briefing overlay = new GC_Briefing();
+			if (index >= 0)
+			{
+				overlay.Set(page.order, page.title, page.content, team, SCR_EGameModeState.PREGAME, false, true, GC_EBriefingAudience.DEFAULT, seed.GetIcon(), seed.GetIconName());
+				visible[index] = overlay;
+			}
+			else
+			{
+				overlay.Set(page.order, page.title, page.content, team, SCR_EGameModeState.PREGAME);
+				visible.Insert(overlay);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void ApplyMarkers(array<ref GC_BriefingMarker> visible)
 	{
 		// Match edits against the original visible seeds before adding event-only symbols.

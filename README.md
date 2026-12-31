@@ -101,6 +101,33 @@ aims. In helicopters, Shift/Ctrl control collective, W/S pitch,
 A/D roll and Q/E yaw. If the AI dies or loses consciousness, control ends.
 Removing the casualty or toggling the setting cannot restore that vehicle's AI life.
 
+## Website events
+
+Launch an event from the website to load its saved lineup, orders and map
+automatically. In **Pause → Admin Tools → Reservations**, use **Load event**
+to refresh the loaded event or find the current one for this mission. Paste an
+event URL or ID to choose it explicitly. A failed refresh keeps the prior plan.
+
+A clock and muted name mark a reserved player who hasn't arrived. The server
+checks the linked Steam account before placing them in the role and bringing
+them to the current phase. The player receives only their faction's event
+orders and drawings. Slots without a verified account link stay available.
+Use the slot's admin menu to reserve an open role or clear a pending claim.
+**Unload event** removes pending event claims and restores the mission
+briefing and map. Occupied roles and independent admin reservations remain.
+
+## Mission feedback and platforms
+
+Choose **Mission review** on the debrief screen, select a thumb and confirm.
+The website, Discord and game share one permanent vote per linked account
+and mission. A single optional public comment (up to 300 characters) can be
+added immediately or later. Link Discord and Steam on the website first.
+
+Player statistics use Reforger's server-reported platform when available.
+Steam identifies PC players. Xbox and PlayStation are recorded separately.
+An unknown platform stays unspecified. No console account identifier or PC
+operating system is collected by this metric.
+
 ## Join in progress
 
 Set **Join in progress** on the GC Lobby game mode. **Manual** is the default.
@@ -368,6 +395,8 @@ send linked-admin requests to `https://community.example/lobby/members/{id}/admi
 | adminChanges | POST | `api/v1/players/game-admin/changes` | |
 | firstVisit | POST | `api/v1/players/{id}/first-visit` | Reforger identity UUID |
 | briefing | GET | `api/game/launch/{id}/briefing` | Launch |
+| event | GET | `api/game/events/{id}/briefing` | Scenario GUID |
+| reviews | POST | `api/v1/catalog/reviews` | |
 
 Paths are relative to the base URL. Use letters, digits, slash, dot,
 underscore, tilde and hyphen. Keep exactly one `{id}` where shown. Leading

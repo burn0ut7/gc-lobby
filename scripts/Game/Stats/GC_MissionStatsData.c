@@ -180,6 +180,7 @@ class GC_StatsPlayer : GC_StatsCounters
 {
 	string m_sIdentity;
 	string m_sSteamId;
+	string m_sPlatform;
 	string m_sName;
 	//! Session bookkeeping is deliberately omitted from the wire contract.
 	int m_iLastSlotId = -1;
@@ -203,6 +204,8 @@ class GC_StatsPlayer : GC_StatsCounters
 	{
 		super.Write(context);
 		context.WriteValue("identity", m_sIdentity);
+		if (!m_sPlatform.IsEmpty())
+			context.WriteValue("platform", m_sPlatform);
 		if (!m_sSteamId.IsEmpty())
 			context.WriteValue("steamId", m_sSteamId);
 		context.WriteValue("name", m_sName);

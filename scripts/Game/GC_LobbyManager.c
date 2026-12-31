@@ -1192,7 +1192,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		// live player ID was cleared when they disconnected.
 		GC_Slot slot = m_Roster.GetSlotByPlayerId(playerId);
 		if (!slot)
+		{
 			slot = m_Roster.GetSlotByUUID(identity);
+			// An event claim also requires the live platform identity, even for a known UID.
+			if (!slot || slot.IsWaitingForEventPlayer())
+				slot = GC_LobbyManager.Cast(this).GC_FindEventSeat(playerId, identity);
+		}
 		if (!slot)
 		{
 			PrintFormat("GC | Lifecycle | catch-up unassigned spectator: player=%1", playerId);
@@ -2241,7 +2246,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
             GC_Slot slot = new GC_Slot();
             slot.SetID(m_Roster.AllocateSlotId());
-            slot.SetAdminLocked(ShouldNewSlotsStartLocked());
+            slot.SetAdminLocked(ShouldNewSlotsStartLocked(), true, m_iNewSlotLockOverride < 0);
             slot.SetGroupSlotIndex(unitIndex);
             slot.SetAuthoredPrefab(prefab);
             slot.SetResolvedPrefab(resolvedPrefab);
@@ -2715,8 +2720,10 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		string outcome;
 		if (action == "export")
 			outcome = ExportSlotReservations(output);
-		else if (GC_LobbyPhase.IsAtOrAfter(GetLobbyPhase(), SCR_EGameModeState.GAME))
-			outcome = "Reservations can be changed during slotting or briefing.";
+		else if (GetLobbyPhase() == SCR_EGameModeState.POSTGAME)
+			outcome = "This mission has ended.";
+		else if (GetLobbyPhase() == SCR_EGameModeState.GAME && action != "reserve" && action != "clear")
+			outcome = "Bulk reservations can be changed during slotting or briefing.";
 		else if (action == "import")
 			outcome = ImportSlotReservations(input);
 		else if (action == "clear-all")
@@ -2737,7 +2744,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			outcome = "The slot changed. Select it again and retry.";
 			if (slot && slot.GetUUID() == expectedClaim)
 			{
-				if (action == "clear" && slot.IsAwaitingInitialJoin() && slot.GetPlayerId() <= 0)
+				if (action == "clear" && slot.IsAwaitingInitialJoin() && slot.GetPlayerId() <= 0 && !slot.IsKIA()
+					&& (!expectedClaim.IsEmpty() || input == slot.GetCachedPlayerName()))
 				{
 					ReleaseSlotClaim(slot);
 					outcome = "Reservation cleared.";
@@ -2791,8 +2799,10 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return "The slot's group is unavailable.";
 		if (slot.HasClaim() && slot.GetUUID() != identity)
 			return "This slot is already claimed. Clear its reservation or remove its player first.";
+		if (GetLotteryForSlot(slot.GetID()))
+			return "This slot has an active lottery.";
 		GC_Slot current = m_Roster.GetSlotByUUID(identity);
-		if (current && current != slot && current.GetPlayerId() <= 0)
+		if (current && current != slot && (current.GetPlayerId() <= 0 || GetLobbyPhase() == SCR_EGameModeState.GAME))
 			return "This UID already holds another slot. Clear that claim first.";
 		return "";
 	}
@@ -3988,7 +3998,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 				if (!group || !group.GetFaction() || group.GetFaction().GetFactionKey() != factionKey)
 					continue;
 			}
-			if (!purge && !slot.CanAdminLock())
+			// Unlocking the lobby also cancels the opening lock behind a waiting event seat.
+			if (!purge && !slot.CanAdminLock() && (locked || !slot.IsWaitingForEventPlayer()))
 				continue;
 			slotIds.Insert(slot.GetID());
 		}
@@ -4049,10 +4060,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		foreach (int slotId : slotIds)
 		{
 			GC_Slot slot = GetSlot(slotId);
-			if (!slot || !slot.CanAdminLock() || slot.IsAdminLocked() == locked)
+			if (!slot || (!slot.CanAdminLock() && (locked || !slot.IsWaitingForEventPlayer())))
 				continue;
+			// Explicitly locking an already-locked seat upgrades the opening gate.
+			if (slot.IsAdminLocked() != locked)
+				changed.Insert(slot);
 			slot.SetAdminLocked(locked, false);
-			changed.Insert(slot);
 		}
 		NotifySlotBatch(changed);
 		return !changed.IsEmpty();

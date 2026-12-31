@@ -10,6 +10,7 @@ class GC_DebriefPlayerRow
 class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 {
 	protected GC_LobbyPlayerController m_Controller;
+	protected ref GC_MissionReviewPanel m_Review;
 	protected ref map<SCR_ButtonBaseComponent, string> m_mSelections = new map<SCR_ButtonBaseComponent, string>();
 	protected ref map<SCR_ButtonBaseComponent, string> m_mRows = new map<SCR_ButtonBaseComponent, string>();
 	protected ref array<SCR_ButtonBaseComponent> m_aActions = {};
@@ -71,6 +72,8 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		GC_IncidentReportComponent incidents = GC_IncidentReportComponent.GetInstance();
 		if (incidents)
 			AddSelection(incidents.GetTitle(), "incidents");
+		AddSelection("#GC-Review_Title", "review");
+		m_Review = new GC_MissionReviewPanel(root.FindAnyWidget("MissionReview"), m_Controller);
 		Bind("DebriefBack", "Back");
 		Bind("PlayerActivity", "View activity");
 		Bind("ActivityNewer", "Newer");
@@ -157,7 +160,14 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		m_sFaction = m_mSelections.Get(selected);
 		m_sSubject = "";
 		m_sTitle = TextWidget.Cast(selected.GetRootWidget().FindAnyWidget("Cell1")).GetText();
-		if (m_sFaction == "players")
+		if (m_sFaction == "review")
+		{
+			m_sView = "review";
+			SetStatus("");
+			Refresh();
+			m_Review.Open();
+		}
+		else if (m_sFaction == "players")
 			ShowPlayers();
 		else if (m_sFaction == "activity")
 			ShowCombat();
@@ -426,6 +436,7 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		bool combat = m_sView == "combat";
 		bool incidents = m_sView == "incidents";
 		bool table = players || combat || incidents;
+		root.FindAnyWidget("MissionReview").SetVisible(m_sView == "review");
 		root.FindAnyWidget("DebriefBack").SetVisible((combat && m_sFaction != "activity") || (!players && m_sFaction == "players") || (m_Controller && m_Controller.GC_HasVoteChoices()));
 		foreach (SCR_ButtonBaseComponent selection, string key : m_mSelections)
 			selection.SetToggled(key == m_sFaction, false, false);
@@ -485,7 +496,8 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 			RenderIncidents();
 		else if (overview)
 			RenderOverview();
-		RenderHeroes();
+		if (m_sView != "review")
+			RenderHeroes();
 		GetGame().GetCallqueue().Remove(AlignReportHeader);
 		if (table)
 			GetGame().GetCallqueue().CallLater(AlignReportHeader, 0);
@@ -835,6 +847,9 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 	//------------------------------------------------------------------------------------------------
 	override void OnMenuClose()
 	{
+		if (m_Review)
+			m_Review.Close();
+		m_Review = null;
 		if (m_MenuChat)
 			m_MenuChat.Stop();
 		m_MenuChat = null;

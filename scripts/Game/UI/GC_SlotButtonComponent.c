@@ -218,7 +218,7 @@ class GC_SlotButtonComponent : GC_ContextButtonComponent
 			else if (m_Slot.GetPlayerId() >= 0)
 				statusImage = "player";
 			else if (m_Slot.IsAwaitingInitialJoin())
-				statusImage = "admin";
+				statusImage = "time";
 			else if (state == GC_SlotState.DISCONNECTED)
 				statusImage = "disconnection";
 			else if (state == GC_SlotState.RESERVED)
@@ -228,6 +228,8 @@ class GC_SlotButtonComponent : GC_ContextButtonComponent
 
 			if (!statusImage.IsEmpty())
 				playerName = m_Slot.GetCachedPlayerName();
+			if (m_Slot.IsAwaitingInitialJoin() && playerName.IsEmpty())
+				playerName = "#GC-Event_Reserved";
 		}
 
 		GC_LobbyManager lotteryManager = GC_LobbyManager.GetManager();

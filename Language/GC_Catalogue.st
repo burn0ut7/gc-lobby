@@ -1,6 +1,51 @@
 StringTable {
  ItemClassName "CustomStringTableItem"
  Items {
+  CustomStringTableItem "{6BF452EB00002F50}" { Id "GC-Event_Active" Target_en_us "EVENT LOADED" }
+  CustomStringTableItem "{6BF452EB00002F51}" { Id "GC-Event_Named" Target_en_us "EVENT · %1" }
+  CustomStringTableItem "{6BF452EB00002F52}" { Id "GC-Event_Reserved" Target_en_us "Reserved" }
+  CustomStringTableItem "{6BF452EB00002F20}" { Id "GC-Event_SignIn" Target_en_us "Sign in as an administrator to manage events." }
+  CustomStringTableItem "{6BF452EB00002F21}" { Id "GC-Event_Changed" Target_en_us "The requesting player or mission changed." }
+  CustomStringTableItem "{6BF452EB00002F22}" { Id "GC-Event_Cancelled" Target_en_us "Event load cancelled." }
+  CustomStringTableItem "{6BF452EB00002F23}" { Id "GC-Event_Released" Target_en_us "Event unloaded · Released %1" }
+  CustomStringTableItem "{6BF452EB00002F24}" { Id "GC-Event_Inactive" Target_en_us "No active mission is available for an event." }
+  CustomStringTableItem "{6BF452EB00002F25}" { Id "GC-Event_InvalidLink" Target_en_us "Paste an event link or ID, or leave blank for the current event." }
+  CustomStringTableItem "{6BF452EB00002F26}" { Id "GC-Event_Busy" Target_en_us "An event is already loading." }
+  CustomStringTableItem "{6BF452EB00002F27}" { Id "GC-Event_Unavailable" Target_en_us "Event service unavailable. Check the server website configuration." }
+  CustomStringTableItem "{6BF452EB00002F28}" { Id "GC-Event_Missing" Target_en_us "No matching event. Check the mission and event time." }
+  CustomStringTableItem "{6BF452EB00002F29}" { Id "GC-Event_Choose" Target_en_us "Choose an event by its link or ID." }
+  CustomStringTableItem "{6BF452EB00002F2A}" { Id "GC-Event_Timeout" Target_en_us "Event request timed out. Try again." }
+  CustomStringTableItem "{6BF452EB00002F2B}" { Id "GC-Event_HTTP" Target_en_us "Event request failed (HTTP %1)." }
+  CustomStringTableItem "{6BF452EB00002F2C}" { Id "GC-Event_Departed" Target_en_us "Event load cancelled. The requester left." }
+  CustomStringTableItem "{6BF452EB00002F2D}" { Id "GC-Event_Expired" Target_en_us "Event load cancelled. Sign in again." }
+  CustomStringTableItem "{6BF452EB00002F2E}" { Id "GC-Event_WrongMission" Target_en_us "Event plan rejected. Check the mission and roster." }
+  CustomStringTableItem "{6BF452EB00002F2F}" { Id "GC-Event_Result" Target_en_us "Event loaded · Teams %1 · Reserved %2 · Skipped %3 · Unlinked %4" }
+  CustomStringTableItem "{6BF452EB00002F00}" { Id "GC-Event_Title" Target_en_us "EVENT" }
+  CustomStringTableItem "{6BF452EB00002F01}" { Id "GC-Event_Link" Target_en_us "Current event or paste link / ID" }
+  CustomStringTableItem "{6BF452EB00002F02}" { Id "GC-Event_Load" Target_en_us "Load event" }
+  CustomStringTableItem "{6BF452EB00002F03}" { Id "GC-Event_Unload" Target_en_us "Unload event" }
+  CustomStringTableItem "{6BF452EB00002F04}" { Id "GC-Event_Wait" Target_en_us "Loading event..." }
+  CustomStringTableItem "{6BF452EB00002F05}" { Id "GC-Event_Clear" Target_en_us "Unloading event..." }
+  CustomStringTableItem "{6BF452EB00002F06}" { Id "GC-Event_Reserve" Target_en_us "Reserve slot..." }
+  CustomStringTableItem "{6BF452EB00002F07}" { Id "GC-Event_Manage" Target_en_us "Manage reservation..." }
+  CustomStringTableItem "{6BF452EB00002E10}" { Id "GC-Review_Title" Target_en_us "Mission review" }
+  CustomStringTableItem "{6BF452EB00002E11}" { Id "GC-Review_Post" Target_en_us "Confirm review" }
+  CustomStringTableItem "{6BF452EB00002E12}" { Id "GC-Review_Comment" Target_en_us "Publish comment" }
+  CustomStringTableItem "{6BF452EB00002E13}" { Id "GC-Review_Note" Target_en_us "Optional comment · Public with your GC name" }
+  CustomStringTableItem "{6BF452EB00002E14}" { Id "GC-Review_Public" Target_en_us "Comment · Public with your GC name" }
+  CustomStringTableItem "{6BF452EB00002E15}" { Id "GC-Review_Once" Target_en_us "One vote per mission" }
+  CustomStringTableItem "{6BF452EB00002E16}" { Id "GC-Review_Recorded" Target_en_us "Already reviewed" }
+  CustomStringTableItem "{6BF452EB00002E17}" { Id "GC-Review_Empty" Target_en_us "Enter a comment" }
+  CustomStringTableItem "{6BF452EB00002E18}" { Id "GC-Review_Loading" Target_en_us "Checking review…" }
+  CustomStringTableItem "{6BF452EB00002E19}" { Id "GC-Review_Saving" Target_en_us "Saving…" }
+  CustomStringTableItem "{6BF452EB00002E1A}" { Id "GC-Review_Offline" Target_en_us "Review unavailable" }
+  CustomStringTableItem "{6BF452EB00002E1B}" { Id "GC-Review_Retry" Target_en_us "Check again" }
+  CustomStringTableItem "{6BF452EB00002E1C}" { Id "GC-Review_Link" Target_en_us "Connect Steam and Discord on the GC website" }
+  CustomStringTableItem "{6BF452EB00002E1D}" { Id "GC-Review_Restricted" Target_en_us "Reviews disabled" }
+  CustomStringTableItem "{6BF452EB00002E1E}" { Id "GC-Review_Unlisted" Target_en_us "Mission not listed" }
+  CustomStringTableItem "{6BF452EB00002E1F}" { Id "GC-Review_Invalid" Target_en_us "Check comment · 300 characters maximum" }
+  CustomStringTableItem "{6BF452EB00002E20}" { Id "GC-Review_Busy" Target_en_us "Review pending" }
+  CustomStringTableItem "{6BF452EB00002E21}" { Id "GC-Review_CommentOnly" Target_en_us "One comment per review" }
   CustomStringTableItem "{6BF452EB00002D51}" { Id "GC-Admin_Unban" Target_en_us "Unban player" }
   CustomStringTableItem "{6BF452EB00002C01}" { Id "GC-RoleGear_Return" Target_en_us "Return item" }
   CustomStringTableItem "{6BF452EB00002C02}" { Id "GC-RoleGear_Returned" Target_en_us "Returned to loadouts" }

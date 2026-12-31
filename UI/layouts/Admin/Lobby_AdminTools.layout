@@ -250,10 +250,37 @@ ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.la
 PanelWidgetClass { Name "ReservationsSelectedBar" Slot FrameWidgetSlot { Anchor 0.018 0.565 .021 0.61 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.95 0.73 0.3 1 style full "Ignore Cursor" 1 }
 FrameWidgetClass { Name "ReservationPanel" Slot FrameWidgetSlot { Anchor 0.24 0.10 0.98 0.98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { GC_AdminReservationsComponent "{6A5A000000000099}" {} }
 {
-TextWidgetClass { Name "ReservationRosterLabel" Slot FrameWidgetSlot { Anchor 0 0 1 0.04 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "ROSTER (ARMA UIDs)" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
-PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0 0.05 1 0.60 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.02 0.02 0.02 0.45 style full "Ignore Cursor" 1 }
+TextWidgetClass { Name "ReservationEventLabel" Slot FrameWidgetSlot { Anchor 0 0 1 0.04 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "#GC-Event_Title" "Font Size" 22 "Ignore Cursor" 1 }
+PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0 0.05 0.52 0.14 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.02 0.02 0.02 0.45 style full "Ignore Cursor" 1 }
+EditBoxWidgetClass : "{E341A258BC700001}UI/layouts/Admin/Lobby_AdminEditBox.layout" { Name "ReservationEventID" Slot FrameWidgetSlot { Anchor 0 0.05 0.52 0.14 OffsetLeft 12 OffsetTop 4 OffsetRight 12 OffsetBottom 4 } "Use placeholder text" 1 "Placeholder text" "#GC-Event_Link" }
+ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+ Name "ReservationEventLoad"
+ Slot FrameWidgetSlot { Anchor 0.54 0.05 0.76 0.14 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+ components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+ {
+  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "download" }
+   } }
+  } }
+ }
+}
+ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+ Name "ReservationEventUnload"
+ Slot FrameWidgetSlot { Anchor 0.78 0.05 1 0.14 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+ components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+ {
+  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "cancel" }
+   } }
+  } }
+ }
+}
+TextWidgetClass { Name "ReservationRosterLabel" Slot FrameWidgetSlot { Anchor 0 0.18 1 0.22 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "ROSTER (ARMA UIDs)" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
+PanelWidgetClass { Slot FrameWidgetSlot { Anchor 0 0.23 1 0.60 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.02 0.02 0.02 0.45 style full "Ignore Cursor" 1 }
 
-MultilineEditBoxWidgetClass : "{E341A258BC700002}UI/layouts/Admin/Lobby_AdminMultilineEditBox.layout" { Name "ReservationData" Slot FrameWidgetSlot { Anchor 0 0.05 1 0.60 OffsetLeft 12 OffsetTop 6 OffsetRight 12 OffsetBottom 6 } Wrap 1 components { SCR_EventHandlerComponent "{7C41F8A018B24D01}" {} } }
+MultilineEditBoxWidgetClass : "{E341A258BC700002}UI/layouts/Admin/Lobby_AdminMultilineEditBox.layout" { Name "ReservationData" Slot FrameWidgetSlot { Anchor 0 0.23 1 0.60 OffsetLeft 12 OffsetTop 6 OffsetRight 12 OffsetBottom 6 } Wrap 1 components { SCR_EventHandlerComponent "{7C41F8A018B24D01}" {} } }
 ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" { Name "ReservationExport" Slot FrameWidgetSlot { Anchor 0 0.64 0.24 0.73 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }   components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
 
  {
