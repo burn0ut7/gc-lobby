@@ -137,13 +137,16 @@ class GC_UntreatedCasualty
 	void Resolve(GC_IncidentReportComponent report, GC_SessionEvent death, GC_MissionStatsComponent stats)
 	{
 		GC_LobbyManager lobby = GC_LobbyManager.GetManager();
-		if (!lobby || !m_Patient || death.m_sDeathCause != "bleeding" || death.m_sTargetKind != "player")
+		bool respawn = death.m_sDeathCause == "respawn";
+		if (!lobby || !m_Patient || (!respawn && death.m_sDeathCause != "bleeding") || death.m_sTargetKind != "player")
 			return;
 		GC_StatsPlayer patient = stats.GetRecordedPlayer(m_iId);
 		if (!patient || patient.m_sIdentity != death.m_sTarget)
 			return;
 		SCR_CharacterDamageManagerComponent health = SCR_CharacterDamageManagerComponent.Cast(m_Patient.GetDamageManager());
-		if (MovedOrTreated(health) || !health.GetBloodHitZone() || health.GetBloodHitZone().GetDamageState() != ECharacterBloodState.DESTROYED)
+		if (MovedOrTreated(health))
+			return;
+		if (!respawn && (!health.GetBloodHitZone() || health.GetBloodHitZone().GetDamageState() != ECharacterBloodState.DESTROYED))
 			return;
 		float now = stats.GetDuration();
 		SCR_AIGroup group = lobby.GetPlayerGroup(m_iId);

@@ -172,11 +172,15 @@ defaults to `CIV`. Clear it to omit the separate count of civilian players
 killed. The page shows an unavailable state when match statistics are off.
 
 **Team damage** totals recorded friendly hits in engine damage units.
-**Team kills** uses the final credited attacker, including delayed deaths.
+**Team kills** counts kills of players in your own or an allied faction,
+including delayed deaths attributed to your hit. Killing a player in the
+configured civilian faction from another faction counts only under
+**Civilians killed**, even if the factions are friendly.
 **Left untreated** requires an unconscious, bleeding player and a conscious
 squadmate on foot with a bandage, in sight within 8 m for at least five
 seconds. That squadmate must move beyond 12 m and remain away for at least
-ten seconds before the casualty bleeds out. A return, care, recovery,
+ten seconds before the casualty bleeds out or selects Respawn while still
+unconscious and bleeding. A return, care, recovery,
 evacuation, a new hit or a different cause of death can disqualify the
 case. The check records observed events and cannot establish intent.
 
