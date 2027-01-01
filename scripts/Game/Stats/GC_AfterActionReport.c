@@ -86,7 +86,7 @@ class GC_AfterActionReport
 		int required;
 		if (objective.m_bRequiredForVictory && state != SCR_ETaskState.CANCELLED)
 			required = 1;
-		array<string> fields = {"O", objective.m_sFaction, GC_DebriefText.Short(objective.Title(), 128), status,
+		array<string> fields = {"O", GC_DebriefText.Short(objective.m_sFaction), GC_DebriefText.Short(objective.Title(), 128), status,
 			steps.ToString(), objective.m_iTarget.ToString(), objective.ResolvedAt().ToString(), required.ToString()};
 		return string.Join("\n", fields, false);
 	}
@@ -94,7 +94,7 @@ class GC_AfterActionReport
 	//------------------------------------------------------------------------------------------------
 	protected string FactionRow(GC_FactionResult side)
 	{
-		array<string> fields = {"F", side.m_sFaction, side.m_eOutcome.ToString(), side.m_eModifier.ToString(), side.m_sBasis,
+		array<string> fields = {"F", GC_DebriefText.Short(side.m_sFaction), side.m_eOutcome.ToString(), side.m_eModifier.ToString(), side.m_sBasis,
 			side.m_iCompleted.ToString(), side.m_iObjectives.ToString(),
 			side.m_iLost.ToString(), side.m_iStarting.ToString(), side.m_eBasis.ToString(),
 			side.m_iPlayerDeaths.ToString(), side.m_iAIDeaths.ToString(), side.m_iPlayers.ToString(), side.m_iAI.ToString()};
@@ -198,28 +198,9 @@ class GC_AfterActionReport
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Read(int cursor, array<string> rows, out int next, array<string> notes = null)
+	void AppendTo(GC_DebriefStream stream)
 	{
-		next = -1;
-		int remaining = GC_MissionStatsComponent.GC_REPORT_PAYLOAD_LIMIT - 128;
-		int count = m_aRows.Count();
-		if (notes)
-			count += notes.Count();
-		for (int i = cursor; i < count; i++)
-		{
-			string row;
-			if (i < m_aRows.Count())
-				row = m_aRows[i];
-			else
-				row = notes[i - m_aRows.Count()];
-			int bytes = row.Length() + 8;
-			if (bytes > remaining)
-			{
-				next = i;
-				break;
-			}
-			rows.Insert(row);
-			remaining -= bytes;
-		}
+		foreach (string row : m_aRows)
+			stream.Add(row);
 	}
 }

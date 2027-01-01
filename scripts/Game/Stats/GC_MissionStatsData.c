@@ -150,6 +150,9 @@ class GC_StatsAssignment : GC_StatsCounters
 	float m_fFrom;
 	float m_fUntil;
 	ref array<ref GC_StatsAmmo> m_aAmmo = {};
+	//! Debrief distances only. Keep the persistent session counters and website schema unchanged.
+	float m_fMatchFootMetres;
+	float m_fMatchVehicleMetres;
 	//! A match-only total by projectile, independent of the weapon/magazine history limit.
 	//! These counts never enter the persistent assignment schema.
 	int m_iProjectiles;

@@ -220,6 +220,18 @@ class GC_StatsService
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Deduplicate a medic's patients across assignments on the server. Only the count is displayed.
+	bool CollectPatients(notnull set<string> patients)
+	{
+		if (m_aPatients)
+		{
+			foreach (GC_StatsPatient patient : m_aPatients)
+				patients.Insert(patient.m_sIdentity);
+		}
+		return !m_bPatientsIncomplete;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void RecordPatient(string identity, bool unconscious)
 	{
 		if (identity.IsEmpty())

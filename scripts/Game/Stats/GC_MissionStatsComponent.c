@@ -8,6 +8,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected ref GC_MissionStatsBatch m_Batch;
 	protected ref GC_StatsDebrief m_AllReport;
 	protected ref array<string> m_aDebriefNotes = {};
+	protected ref map<string, int> m_mReportOrdinals = new map<string, int>();
 	protected ref GC_MissionStatsAI m_AIStats = new GC_MissionStatsAI();
 	protected ref map<string, ref GC_StatsPlayer> m_mPlayers = new map<string, ref GC_StatsPlayer>();
 	protected ref map<string, ref GC_StatsCharacterTracker> m_mTrackers = new map<string, ref GC_StatsCharacterTracker>();
@@ -195,7 +196,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	{
 		m_AllReport = new GC_StatsDebrief();
 		GC_SessionLogComponent events = GC_SessionLogComponent.GetInstance();
-		foreach (GC_StatsPlayer player : m_Batch.m_aPlayers)
+		foreach (int ordinal, GC_StatsPlayer player : m_Batch.m_aPlayers)
 		{
 			// A provisional identity can leave an empty connection record before a body is assigned.
 			// Preserve the sealed batch and its ordinals, but omit empty records from the scoreboard.
@@ -219,16 +220,12 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 				}
 				faction.AddAssignment(assignment, player.m_sIdentity, true);
 			}
-			personal.Seal(true);
+			m_mReportOrdinals.Set(player.m_sIdentity, ordinal);
 			m_mPersonalReports.Set(player.m_sIdentity, personal);
 		}
 		m_AIStats.AddToReports(m_AllReport, m_mFactionReports);
 		foreach (string key, GC_StatsDebrief report : m_mFactionReports)
-		{
 			report.AppendFaction(key, m_aDebriefNotes);
-			report.Seal(false);
-		}
-		m_AllReport.Seal(false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -253,10 +250,25 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			return;
 		seconds = Math.Min(seconds, covered);
 		player.m_fRadioSecondsReported += seconds;
+		GC_StatsDebrief personal;
+		if (m_bAwaitingFinal)
+			personal = m_mPersonalReports.Get(player.m_sIdentity);
+		if (personal)
+		{
+			personal.CreditFinalRadio(seconds);
+			m_AllReport.CreditFinalRadio(seconds);
+		}
 		foreach (GC_StatsAssignment segment : player.m_aAssignments)
 		{
 			float overlap = Math.Max(0, Math.Min(until, segment.m_fUntil) - Math.Max(from, segment.m_fFrom));
-			segment.m_fRadioSecondsReported += seconds * overlap / covered;
+			float credit = seconds * overlap / covered;
+			segment.m_fRadioSecondsReported += credit;
+			if (m_bAwaitingFinal)
+			{
+				GC_StatsDebrief faction = m_mFactionReports.Get(segment.m_sFaction);
+				if (faction)
+					faction.CreditFinalRadio(credit);
+			}
 		}
 	}
 
@@ -531,6 +543,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	{
 		if (!m_bInMatch)
 			return;
+		// Both the lobby phase and the engine end event can arrive first.
+		SampleMovement();
 		StopMatchListeners();
 		float until = GetDuration();
 		foreach (string identity, GC_StatsCharacterTracker tracker : m_mTrackers)
@@ -1446,6 +1460,10 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	override void OnGameModeEnd(SCR_GameModeEndData data)
 	{
 		super.OnGameModeEnd(data);
+		// Defer until all POSTGAME listeners, including the objective snapshot, have finished.
+		// Disabled collectors still send the mission result and game clock.
+		if (Replication.IsServer() && GC_LobbyGameMode.GetGameMode() == GetOwner())
+			GetGame().GetCallqueue().CallLater(GC_MissionStatsComponent.Cast(this).PublishDebrief, 0);
 		if ((!m_bCollecting && !m_bLiveCombatOnly) || !Replication.IsServer() || GetInstance() != this)
 			return;
 		if (m_bLiveCombatOnly)
@@ -1456,12 +1474,12 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 				Finalize();
 			return;
 		}
-		SampleMovement();
 		m_Batch.m_fDuration = GetDuration();
 		FinishMatchObservation();
 		SyncAssignments();
 		Stop();
 		m_bAwaitingFinal = true;
+		BuildDebriefs();
 		// Give owners a bounded window to submit their last radio sample; gameplay counters are frozen.
 		GetGame().GetCallqueue().CallLater(Finalize, 2000, false);
 	}
@@ -1472,15 +1490,13 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		m_bAwaitingFinal = false;
 		SyncAssignments();
 		m_Batch.m_bFinal = true;
-		BuildDebriefs();
-		array<int> players = {};
-		GetGame().GetPlayerManager().GetPlayers(players);
-		foreach (int playerId : players)
-		{
-			GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
-			if (controller)
-				controller.GC_SendDebrief();
-		}
+		if (!m_AllReport)
+			BuildDebriefs();
+		foreach (string identity, GC_StatsDebrief personal : m_mPersonalReports)
+			personal.Seal(true);
+		foreach (string key, GC_StatsDebrief faction : m_mFactionReports)
+			faction.Seal(false);
+		m_AllReport.Seal(false);
 		if (!Flush())
 			GetGame().GetCallqueue().CallLater(RetryFinal, 30000, true);
 	}
@@ -1539,6 +1555,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	override void OnGameEnd()
 	{
+		GC_MissionStatsComponent.Cast(this).StopDebrief();
 		if (m_bCollecting)
 			SampleMovement();
 		if (m_bAwaitingFinal)

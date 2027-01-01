@@ -28,7 +28,7 @@ class GC_IncidentReportComponentClass : SCR_BaseGameModeComponentClass
 {
 }
 
-//! Match-only evidence. The sealed debrief uses the ordinary report queue, never the website or live roster.
+//! Match-only evidence included in the shared POSTGAME snapshot.
 class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 {
 	[Attribute("", UIWidgets.EditBox, "Custom page title. Leave empty for Shame.")]
@@ -38,7 +38,6 @@ class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 	protected FactionKey m_sCivilianFaction;
 
 	protected ref map<string, ref GC_IncidentEntry> m_mEntries = new map<string, ref GC_IncidentEntry>();
-	protected ref array<GC_IncidentEntry> m_aRanked;
 	protected ref map<string, ref GC_UntreatedCasualty> m_mPatients = new map<string, ref GC_UntreatedCasualty>();
 	protected GC_SessionLogComponent m_Logs;
 
@@ -200,43 +199,26 @@ class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! Only display names and sealed player ordinals leave the server.
-	void ReadIncidents(int cursor, notnull array<string> rows, out int next, out string status)
+	string AppendIncidents(GC_DebriefStream stream, GC_MissionStatsComponent stats)
 	{
-		next = -1;
-		status = string.Empty;
-		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
-		if (!m_Logs || !stats || !stats.IsFinalized())
+		if (!Replication.IsServer() || GetInstance() != this || !m_Logs || GC_MissionStatsComponent.GetReportSource() != stats)
+			return "#GC-Report_NoStats";
+		array<GC_IncidentEntry> ranked = Rank();
+		foreach (GC_IncidentEntry entry : ranked)
 		{
-			status = "#GC-Report_NoStats";
-			return;
-		}
-		if (!m_aRanked)
-			m_aRanked = Rank();
-		int payload = 128;
-		for (int i = cursor; i < m_aRanked.Count(); i++)
-		{
-			GC_IncidentEntry entry = m_aRanked[i];
-			int size = entry.m_sName.Length() + entry.m_sFaction.Length() + entry.m_sVictim.Length() + 128;
-			if (i > cursor && payload + size > GC_MissionStatsComponent.GC_REPORT_PAYLOAD_LIMIT)
-			{
-				next = i;
-				return;
-			}
-			payload += size;
-			rows.Insert(entry.m_sName);
-			rows.Insert(entry.m_sFaction);
-			rows.Insert(entry.m_sVictim);
-			rows.Insert(entry.m_iTeamKills.ToString());
 			string amount = (Math.Round(entry.m_fDamage * 10) * 0.1).ToString();
 			if (entry.m_fDamage > 0 && entry.m_fDamage < 0.1)
 				amount = "<0.1";
-			rows.Insert(amount);
-			rows.Insert(entry.m_iUntreated.ToString());
-			rows.Insert(entry.m_iCivilians.ToString());
-			rows.Insert(stats.IncidentPlayerOrdinal(entry.m_sActor));
+			string subject;
+			int ordinal = stats.ReportOrdinal(entry.m_sActor);
+			if (ordinal >= 0)
+				subject = ordinal.ToString();
+			stream.Add(string.Join("\n", {"I", entry.m_sName, GC_DebriefText.Short(entry.m_sFaction), entry.m_sVictim,
+				entry.m_iTeamKills.ToString(), amount, entry.m_iUntreated.ToString(), entry.m_iCivilians.ToString(), subject}, false));
 		}
 		if (!stats.IsHistoryComplete())
-			status = "#GC-Report_Partial";
+			return "#GC-Report_Partial";
+		return "";
 	}
 
 	//------------------------------------------------------------------------------------------------

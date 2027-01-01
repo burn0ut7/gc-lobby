@@ -1,14 +1,16 @@
-//! Read-only projections of the final backend batch, delivered through one paced queue.
+//! One POSTGAME publication for the entire session. The controller carries only the private
+//! roster index and, for a late join, the missing prefix of the same immutable packets.
 modded class GC_MissionStatsComponent
 {
-	protected ref array<GC_LobbyPlayerController> m_aGC_ReportQueue = {};
-	protected bool m_bGC_ReportPump;
-	static const int GC_REPORTS_PER_TICK = 8;
-	static const int GC_REPORT_PAYLOAD_LIMIT = 3800;
-	static const int GC_REPORT_TICK_BUDGET = 8000;
+	protected ref GC_DebriefStream m_ReportStream;
+	protected ref GC_DebriefCache m_ClientReport;
+	protected ref array<GC_LobbyPlayerController> m_aReportOwners = {};
+	protected ref array<GC_LobbyPlayerController> m_aCatchUp = {};
+	protected int m_iPublished;
+	protected bool m_bReportPump;
 
 	//------------------------------------------------------------------------------------------------
-	//! The queue also carries mission results when statistics collection is disabled.
+	//! Results and the match clock are available even when collection is disabled.
 	static GC_MissionStatsComponent GetReportSource()
 	{
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
@@ -18,193 +20,184 @@ modded class GC_MissionStatsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void QueueReport(GC_LobbyPlayerController controller)
+	GC_DebriefCache ClientReport()
+	{
+		if (!m_ClientReport)
+			m_ClientReport = new GC_DebriefCache();
+		return m_ClientReport;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	int ReportOrdinal(string identity)
+	{
+		int ordinal;
+		if (!identity.IsEmpty() && m_mReportOrdinals.Find(identity, ordinal))
+			return ordinal;
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void PublishDebrief()
+	{
+		if (!Replication.IsServer() || GetReportSource() != this || m_ReportStream)
+			return;
+		m_ReportStream = new GC_DebriefStream(this);
+		GC_LobbyManager manager = GC_LobbyManager.GetManager();
+		string summary;
+		bool collected = GetInstance() == this && m_AllReport;
+		if (manager && manager.GC_GetAfterActionReport())
+		{
+			manager.GC_GetAfterActionReport().AppendTo(m_ReportStream);
+			foreach (string row : m_aDebriefNotes)
+				m_ReportStream.Add(row);
+			m_aDebriefNotes.Clear();
+			if (collected && (!IsHistoryComplete() || m_AIStats.IsPartial()))
+				summary = "#GC-Report_Partial";
+		}
+		else
+			summary = "#GC-Report_Unavailable";
+		m_ReportStream.Add("S\n" + summary);
+
+		string directory = "#GC-Report_NoStats";
+		string incidents = directory;
+		string combat = directory;
+		int missionCount, total;
+		if (collected)
+		{
+			GC_SessionLogComponent log = GC_SessionLogComponent.GetInstance();
+			foreach (int index, GC_StatsPlayer player : m_Batch.m_aPlayers)
+			{
+				GC_StatsDebrief card = m_mPersonalReports.Get(player.m_sIdentity);
+				if (!card)
+					continue;
+				bool partial;
+				int history;
+				if (log)
+					history = log.PersonalLogSize(player.m_sIdentity, partial);
+				string truncated = "0";
+				if (partial)
+					truncated = "1";
+				m_ReportStream.Add(string.Join("\n", {"R", index.ToString(), card.GetPlayerName(), card.GetFactions(),
+					truncated, history.ToString(), card.GetDetails(), card.GetHighlight().Encode()}, false));
+			}
+			directory = "";
+			if (!IsHistoryComplete())
+				directory = "#GC-Report_Partial";
+			GC_IncidentReportComponent report = GC_IncidentReportComponent.GetInstance();
+			if (report)
+				incidents = report.AppendIncidents(m_ReportStream, this);
+			combat = "#GC-Report_LogMissing";
+			if (log)
+				combat = log.CollectDebriefCombat(m_ReportStream, this, missionCount, total);
+		}
+		m_ReportStream.Add(string.Join("\n", {"C", directory, incidents, combat, missionCount.ToString(), total.ToString()}, false));
+
+		foreach (GC_LobbyPlayerController owner : m_aReportOwners)
+			IdentifyOwner(owner);
+		m_aReportOwners.Clear();
+		PumpReports();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RegisterReportOwner(GC_LobbyPlayerController controller)
 	{
 		if (!Replication.IsServer() || GetReportSource() != this || !controller)
 			return;
-		if (m_aGC_ReportQueue.Find(controller) < 0)
-			m_aGC_ReportQueue.Insert(controller);
-		if (!m_bGC_ReportPump)
-		{
-			m_bGC_ReportPump = true;
-			GetGame().GetCallqueue().CallLater(PumpReports, 50);
-		}
+		if (m_ReportStream)
+			IdentifyOwner(controller);
+		else
+			m_aReportOwners.Insert(controller);
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void IdentifyOwner(GC_LobbyPlayerController controller)
+	{
+		if (!controller || GetGame().GetPlayerManager().GetPlayerController(controller.GetPlayerId()) != controller)
+			return;
+		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(controller.GetPlayerId());
+		controller.GC_SendReportIndex(ReportOrdinal(identity), m_iPublished);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void QueueCatchUp(GC_LobbyPlayerController controller)
+	{
+		if (!Replication.IsServer() || GetReportSource() != this || !m_ReportStream || !controller)
+			return;
+		m_aCatchUp.Insert(controller);
+		if (!m_bReportPump)
+			ScheduleReports();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ScheduleReports()
+	{
+		m_bReportPump = true;
+		GetGame().GetCallqueue().CallLater(PumpReports, 50);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Two bounded packets per tick across all recipients. Reserve a slot for late joins,
+	//! rotating between them without multiplying the common broadcast by the player count.
 	protected void PumpReports()
 	{
-		if (!Replication.IsServer() || GetReportSource() != this)
-		{
-			m_bGC_ReportPump = false;
-			m_aGC_ReportQueue.Clear();
+		m_bReportPump = false;
+		if (!Replication.IsServer() || GetReportSource() != this || !m_ReportStream)
 			return;
-		}
-		if (IsFinalized() || (!m_bCollecting && !m_bAwaitingFinal && !m_bLiveCombatOnly))
+		for (int slot; slot < 2; slot++)
 		{
-			int remaining = GC_REPORT_TICK_BUDGET;
-			for (int i; i < GC_REPORTS_PER_TICK && remaining >= GC_REPORT_PAYLOAD_LIMIT && !m_aGC_ReportQueue.IsEmpty(); i++)
+			if (m_ReportStream.HasPacket(m_iPublished) && (slot == 0 || m_aCatchUp.IsEmpty()))
 			{
-				GC_LobbyPlayerController controller = m_aGC_ReportQueue[0];
-				m_aGC_ReportQueue.RemoveOrdered(0);
-				if (controller && GetGame().GetPlayerManager().GetPlayerController(controller.GetPlayerId()) == controller)
-					remaining -= controller.GC_DeliverReport(this);
+				BroadcastReport(m_iPublished, m_ReportStream.Packet(m_iPublished));
+				m_iPublished++;
 			}
+			else if (!m_aCatchUp.IsEmpty())
+			{
+				GC_LobbyPlayerController controller = m_aCatchUp[0];
+				m_aCatchUp.RemoveOrdered(0);
+				if (controller && GetGame().GetPlayerManager().GetPlayerController(controller.GetPlayerId()) == controller
+					&& controller.GC_SendCatchUp(m_ReportStream))
+					m_aCatchUp.Insert(controller);
+			}
+			else
+				break;
 		}
-		if (!m_aGC_ReportQueue.IsEmpty())
-		{
-			m_bGC_ReportPump = true;
-			GetGame().GetCallqueue().CallLater(PumpReports, 50);
-		}
-		else
-			m_bGC_ReportPump = false;
+		if (m_ReportStream.HasPacket(m_iPublished) || !m_aCatchUp.IsEmpty())
+			ScheduleReports();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	string IncidentPlayerOrdinal(string identity)
+	protected void BroadcastReport(int index, GC_DebriefPacket packet)
 	{
-		GC_StatsPlayer player = m_mPlayers.Get(identity);
-		if (!player || !m_mPersonalReports.Contains(identity))
-			return "";
-		int ordinal = m_Batch.m_aPlayers.Find(player);
-		if (ordinal < 0)
-			return "";
-		return ordinal.ToString();
+		Rpc(RpcDo_Report, index, packet.m_aRows, packet.m_aEvents);
+		if (RplSession.Mode() != RplMode.Dedicated)
+			ClientReport().Receive(index, packet.m_aRows, packet.m_aEvents);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! No caller-provided account identity is accepted. Ordinals are fixed by the sealed batch.
-	void ReadReport(int requester, string kind, string subject, int cursor, int filter, out array<string> rows, out int next, out string status)
+	[RplRpc(RplChannel.Reliable, RplRcver.Broadcast)]
+	protected void RpcDo_Report(int index, array<string> rows, array<int> events)
 	{
-		rows = {};
-		next = -1;
-		status = "#GC-Report_Unavailable";
-		if (!Replication.IsServer() || GetReportSource() != this)
-			return;
-		if (!GetGame().GetPlayerManager().GetPlayerController(requester) || cursor < 0)
-			return;
-		status = string.Empty;
-		if (kind == "ending")
+		// The reliable mode stream can beat the local POSTGAME callback. No UI reads it before POSTGAME.
+		if (!Replication.IsServer() && GC_LobbyGameMode.GetGameMode() == GetOwner())
+			ClientReport().Receive(index, rows, events);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void StopDebrief()
+	{
+		if (GetGame())
 		{
-			GC_LobbyManager manager = GC_LobbyManager.GetManager();
-			if (manager && manager.GC_GetAfterActionReport() && subject.IsEmpty() && !filter)
-			{
-				manager.GC_GetAfterActionReport().Read(cursor, rows, next, m_aDebriefNotes);
-				if (IsFinalized() && (!IsHistoryComplete() || m_AIStats.IsPartial()))
-					status = "#GC-Report_Partial";
-			}
-			else
-				status = "#GC-Report_Unavailable";
-			return;
+			GetGame().GetCallqueue().Remove(PublishDebrief);
+			GetGame().GetCallqueue().Remove(PumpReports);
 		}
-		if (GetInstance() != this || !IsFinalized())
-		{
-			status = "#GC-Report_NoStats";
-			return;
-		}
-		if (kind == "players")
-		{
-			if (cursor > m_Batch.m_aPlayers.Count())
-			{
-				status = "#GC-Report_PageMissing";
-				return;
-			}
-			int until = Math.Min(cursor + 16, m_Batch.m_aPlayers.Count());
-			int payloadSize = 128;
-			for (int i = cursor; i < until; i++)
-			{
-				GC_StatsPlayer player = m_Batch.m_aPlayers[i];
-				GC_StatsDebrief cached = m_mPersonalReports.Get(player.m_sIdentity);
-				if (!cached)
-					continue;
-				string name = cached.GetPlayerName();
-				string factions = cached.GetFactions();
-				int rowSize = name.Length() + factions.Length() + cached.GetCard().Length() + 40;
-				if (payloadSize + rowSize > GC_REPORT_PAYLOAD_LIMIT)
-				{
-					until = i;
-					break;
-				}
-				payloadSize += rowSize;
-				rows.Insert(i.ToString());
-				rows.Insert(name);
-				rows.Insert(factions);
-				rows.Insert(cached.GetCard());
-			}
-			if (until < m_Batch.m_aPlayers.Count())
-				next = until;
-			return;
-		}
-		if (kind == "missionCombat")
-		{
-			if (!subject.IsEmpty())
-			{
-				status = "#GC-Report_Unavailable";
-				return;
-			}
-			GC_SessionLogComponent missionEvents = GC_SessionLogComponent.GetInstance();
-			if (missionEvents)
-				missionEvents.ReadDebriefCombat("", cursor, filter, rows, next, status, true);
-			else
-				status = "#GC-Report_LogMissing";
-			return;
-		}
-		if (kind == "incidents")
-		{
-			GC_IncidentReportComponent incidents = GC_IncidentReportComponent.GetInstance();
-			if (incidents && subject.IsEmpty() && filter == 0)
-				incidents.ReadIncidents(cursor, rows, next, status);
-			else
-				status = "#GC-Report_Unavailable";
-			return;
-		}
-		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(requester);
-		if (kind == "player" || kind == "combat")
-		{
-			if (!subject.IsEmpty())
-			{
-				int ordinal = GC_DebriefText.Ordinal(subject);
-				if (ordinal < 0 || ordinal >= m_Batch.m_aPlayers.Count() || ordinal.ToString() != subject)
-				{
-					status = "#GC-Report_PlayerMissing";
-					return;
-				}
-				identity = m_Batch.m_aPlayers[ordinal].m_sIdentity;
-			}
-			if (kind == "combat")
-			{
-				GC_SessionLogComponent events = GC_SessionLogComponent.GetInstance();
-				if (events)
-					events.ReadDebriefCombat(identity, cursor, filter, rows, next, status);
-				else
-					status = "#GC-Report_LogMissing";
-				return;
-			}
-		}
-		GC_StatsDebrief report;
-		if (kind == "all")
-			report = m_AllReport;
-		else if (kind == "faction")
-			report = m_mFactionReports.Get(subject);
-		else if (kind == "player")
-			report = m_mPersonalReports.Get(identity);
-		if (!report)
-		{
-			status = "#GC-Report_NoStats";
-			return;
-		}
-		if (kind == "player")
-		{
-			rows.Insert(report.GetDetails());
-			rows.Insert(report.GetHighlight().Encode());
-		}
-		else
-		{
-			rows.Insert(report.GetSummary());
-			rows.Insert(report.GetAmmunition());
-		}
-		if (!IsHistoryComplete() || ((kind == "all" || kind == "faction") && m_AIStats.IsPartial()))
-			status = "#GC-Report_Partial";
+		m_aReportOwners.Clear();
+		m_aCatchUp.Clear();
+		m_ReportStream = null;
+		if (m_ClientReport)
+			m_ClientReport.Stop();
+		m_ClientReport = null;
+		m_bReportPump = false;
+		m_iPublished = 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -227,8 +220,7 @@ modded class GC_MissionStatsComponent
 	//------------------------------------------------------------------------------------------------
 	void ~GC_MissionStatsComponent()
 	{
-		if (GetGame())
-			GetGame().GetCallqueue().Remove(PumpReports);
+		StopDebrief();
 	}
 }
 
@@ -283,8 +275,6 @@ class GC_DebriefText
 		string detail = Weapon(source);
 		if (detail.IsEmpty())
 			detail = "Unknown source";
-		if (source.m_fDistance >= 0)
-			detail += string.Format(" · %1 m", Math.Round(source.m_fDistance));
 		string cause;
 		if (entry.m_sDeathCause == "bleeding")
 			cause = "Bled to death";

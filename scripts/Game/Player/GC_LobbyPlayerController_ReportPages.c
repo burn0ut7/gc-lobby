@@ -1,151 +1,118 @@
-class GC_DebriefPage
-{
-	ref array<string> m_aRows = {};
-	string m_sStatus;
-	int m_iNext = -1;
-}
-
-class GC_DebriefRequest
-{
-	string m_sKind;
-	string m_sSubject;
-	int m_iCursor;
-	int m_iFilter;
-
-	string Key()
-	{
-		return string.Format("%1|%2|%3|%4", m_sKind, m_sSubject, m_iCursor, m_iFilter);
-	}
-}
-
+//! Navigation never requests data. Ownership at POSTGAME identifies the local roster entry once.
 modded class GC_LobbyPlayerController
 {
-	ref ScriptInvoker m_GC_OnReportPage = new ScriptInvoker();
-	protected ref map<string, ref GC_DebriefPage> m_mGC_ReportPages = new map<string, ref GC_DebriefPage>();
-	protected ref array<string> m_aGC_ReportPageOrder = {};
-	protected ref array<ref GC_DebriefRequest> m_aGC_ReportRequests = {};
-	protected string m_sGC_ActiveReportKey;
-	protected string m_sGC_ServerReportKey;
-	protected ref GC_DebriefRequest m_GC_ServerReport;
+	protected bool m_bGC_ReportStarted;
+	protected bool m_bGC_ReportRegistered;
+	protected int m_iGC_SentAtJoin;
+	protected int m_iGC_CatchUp = -1;
+	protected int m_iGC_LocalIndex = -2;
 
 	//------------------------------------------------------------------------------------------------
-	void GC_RequestReport(string kind, string subject = "", int cursor = 0, int filter = 0)
+	int GC_LocalReportIndex()
 	{
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (!mode || mode.GetState() != SCR_EGameModeState.POSTGAME || GetGame().GetPlayerController() != this)
-			return;
-		GC_DebriefRequest request = new GC_DebriefRequest();
-		request.m_sKind = kind;
-		request.m_sSubject = subject;
-		request.m_iCursor = cursor;
-		request.m_iFilter = filter;
-		string key = request.Key();
-		GC_DebriefPage cached = m_mGC_ReportPages.Get(key);
-		if (cached)
-		{
-			m_GC_OnReportPage.Invoke(key, cached);
-			return;
-		}
-		if (key == m_sGC_ActiveReportKey)
-			return;
-		foreach (GC_DebriefRequest queued : m_aGC_ReportRequests)
-		{
-			if (queued.Key() == key)
-				return;
-		}
-		// UI keeps at most one foreground request plus one incremental directory page.
-		if (m_aGC_ReportRequests.Count() >= 8)
-			m_aGC_ReportRequests.RemoveOrdered(0);
-		m_aGC_ReportRequests.Insert(request);
-		GC_PumpReportRequests();
+		return m_iGC_LocalIndex;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void GC_PumpReportRequests()
+	void GC_BeginReport()
 	{
-		if (!m_sGC_ActiveReportKey.IsEmpty() || m_aGC_ReportRequests.IsEmpty())
+		if (m_bGC_ReportStarted || GetGame().GetPlayerController() != this || !GC_MissionStatsComponent.GetReportSource())
 			return;
-		GC_DebriefRequest request = m_aGC_ReportRequests[0];
-		m_aGC_ReportRequests.RemoveOrdered(0);
-		m_sGC_ActiveReportKey = request.Key();
-		Rpc(GC_RpcAsk_ReportPage, request.m_sKind, request.m_sSubject, request.m_iCursor, request.m_iFilter);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void GC_SetServerReport(string kind, string subject, int cursor, int filter)
-	{
-		m_GC_ServerReport = new GC_DebriefRequest();
-		m_GC_ServerReport.m_sKind = kind;
-		m_GC_ServerReport.m_sSubject = subject;
-		m_GC_ServerReport.m_iCursor = cursor;
-		m_GC_ServerReport.m_iFilter = filter;
-		m_sGC_ServerReportKey = m_GC_ServerReport.Key();
+		m_bGC_ReportStarted = true;
+		if (Replication.IsServer())
+			GC_RpcAsk_BeginReport();
+		else
+			Rpc(GC_RpcAsk_BeginReport);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
-	protected void GC_RpcAsk_ReportPage(string kind, string subject, int cursor, int filter)
+	protected void GC_RpcAsk_BeginReport()
 	{
 		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetReportSource();
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (!Replication.IsServer() || !stats || !mode || mode.GetState() != SCR_EGameModeState.POSTGAME)
+		if (!Replication.IsServer() || !stats || m_bGC_ReportRegistered || GetGame().GetPlayerManager().GetPlayerController(GetPlayerId()) != this)
 			return;
-		if ((kind != "player" && kind != "faction" && kind != "all" && kind != "players" && kind != "combat" && kind != "missionCombat" && kind != "ending" && kind != "incidents") || subject.Length() > 80 || cursor < 0 || filter < 0 || filter > 4)
-			return;
-		// One slot per owning controller; queued requests never multiply server work.
-		GC_SetServerReport(kind, subject, cursor, filter);
-		stats.QueueReport(this);
+		m_bGC_ReportRegistered = true;
+		stats.RegisterReportOwner(this);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	int GC_DeliverReport(GC_MissionStatsComponent stats)
+	void GC_SendReportIndex(int ordinal, int sent)
 	{
-		if (!Replication.IsServer() || !m_GC_ServerReport || m_sGC_ServerReportKey.IsEmpty())
-			return 0;
-		array<string> rows;
-		int next;
-		string status;
-		stats.ReadReport(GetPlayerId(), m_GC_ServerReport.m_sKind, m_GC_ServerReport.m_sSubject, m_GC_ServerReport.m_iCursor, m_GC_ServerReport.m_iFilter, rows, next, status);
-		string key = m_sGC_ServerReportKey;
-		m_sGC_ServerReportKey = string.Empty;
-		int payloadSize = key.Length() + status.Length() + 64;
-		foreach (string field : rows)
-			payloadSize += field.Length() + 8;
-		if (payloadSize > GC_MissionStatsComponent.GC_REPORT_PAYLOAD_LIMIT)
-		{
-			rows.Clear();
-			next = -1;
-			status = "Report too large";
-			payloadSize = 128;
-		}
-		Rpc(GC_RpcDo_ReportPage, key, rows, next, status);
-		return payloadSize;
+		m_iGC_SentAtJoin = sent;
+		if (GetGame().GetPlayerController() == this)
+			GC_RpcDo_ReportIndex(ordinal, sent);
+		else
+			Rpc(GC_RpcDo_ReportIndex, ordinal, sent);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
-	protected void GC_RpcDo_ReportPage(string key, array<string> rows, int next, string status)
+	protected void GC_RpcDo_ReportIndex(int ordinal, int sent)
 	{
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (!mode || mode.GetState() != SCR_EGameModeState.POSTGAME || GetGame().GetPlayerController() != this)
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetReportSource();
+		if (!stats || GetGame().GetPlayerController() != this)
 			return;
-		GC_DebriefPage page = new GC_DebriefPage();
-		page.m_aRows.Copy(rows);
-		page.m_iNext = next;
-		page.m_sStatus = status;
-		if (!m_mGC_ReportPages.Contains(key))
-		{
-			if (m_aGC_ReportPageOrder.Count() == 128)
-			{
-				m_mGC_ReportPages.Remove(m_aGC_ReportPageOrder[0]);
-				m_aGC_ReportPageOrder.RemoveOrdered(0);
-			}
-			m_aGC_ReportPageOrder.Insert(key);
-		}
-		m_mGC_ReportPages.Set(key, page);
-		if (m_sGC_ActiveReportKey == key)
-			m_sGC_ActiveReportKey = string.Empty;
-		m_GC_OnReportPage.Invoke(key, page);
-		GC_PumpReportRequests();
+		m_iGC_LocalIndex = ordinal;
+		GC_DebriefCache cache = stats.ClientReport();
+		cache.m_OnChanged.Invoke();
+		// Allow packets already in flight on the mode entity to arrive before requesting a gap.
+		if (cache.NextPacket() < sent && !Replication.IsServer())
+			GetGame().GetCallqueue().CallLater(GC_CheckReportPrefix, 100, false, sent);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void GC_CheckReportPrefix(int sent)
+	{
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetReportSource();
+		if (!stats || GetGame().GetPlayerController() != this)
+			return;
+		int next = stats.ClientReport().NextPacket();
+		if (next < sent)
+			Rpc(GC_RpcAsk_ReportPrefix, next);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void GC_RpcAsk_ReportPrefix(int next)
+	{
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetReportSource();
+		if (!Replication.IsServer() || !stats || !m_bGC_ReportRegistered || m_iGC_CatchUp >= 0
+			|| next < 0 || next >= m_iGC_SentAtJoin || GetGame().GetPlayerManager().GetPlayerController(GetPlayerId()) != this)
+			return;
+		// At most one replay per controller, bounded by the server's own publication watermark.
+		m_iGC_CatchUp = next;
+		stats.QueueCatchUp(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool GC_SendCatchUp(GC_DebriefStream stream)
+	{
+		if (!Replication.IsServer() || m_iGC_CatchUp < 0 || m_iGC_CatchUp >= m_iGC_SentAtJoin)
+			return false;
+		GC_DebriefPacket packet = stream.Packet(m_iGC_CatchUp);
+		Rpc(GC_RpcDo_ReportPrefix, m_iGC_CatchUp, packet.m_aRows, packet.m_aEvents);
+		m_iGC_CatchUp++;
+		return m_iGC_CatchUp < m_iGC_SentAtJoin;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void GC_RpcDo_ReportPrefix(int index, array<string> rows, array<int> events)
+	{
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetReportSource();
+		if (stats && GetGame().GetPlayerController() == this)
+			stats.ClientReport().Receive(index, rows, events);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void GC_ResetReportOwner()
+	{
+		GetGame().GetCallqueue().Remove(GC_CheckReportPrefix);
+		m_bGC_ReportStarted = false;
+		m_bGC_ReportRegistered = false;
+		m_iGC_CatchUp = -1;
+		m_iGC_SentAtJoin = 0;
+		m_iGC_LocalIndex = -2;
 	}
 }

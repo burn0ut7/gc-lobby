@@ -46,100 +46,70 @@ modded class GC_SessionLogComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void ReadDebriefCombat(string identity, int before, int filter, out array<string> rows, out int next, out string status, bool mission = false)
+	//! An empty or short personal log can become usable before the rest of the match arrives.
+	int PersonalLogSize(string identity, out bool truncated)
 	{
-		rows = {};
-		next = -1;
-		status = "#GC-Report_NoEvents";
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (!Replication.IsServer() || GetInstance() != this || !mode || mode.GetState() != SCR_EGameModeState.POSTGAME || (mission && !identity.IsEmpty()) || (!mission && identity.IsEmpty()) || before < 0 || filter < 0 || filter > 4)
+		GC_SpectatorEventBuffer personal = m_mPersonalEvents.Get(identity);
+		truncated = personal && personal.WasTruncated();
+		if (!personal)
+			return 0;
+		int size = personal.Count();
+		if (size > 0 && personal.GetNewest(size - 1).m_iSequence <= m_iFirstMatchSequence)
 		{
-			status = "#GC-Report_Unavailable";
-			return;
+			size = 0;
+			while (size < personal.Count() && personal.GetNewest(size).m_iSequence > m_iFirstMatchSequence)
+				size++;
 		}
-		GC_SpectatorEventBuffer buffer = m_SpectatorEvents;
-		if (!mission)
-			buffer = m_mPersonalEvents.Get(identity);
-		if (!buffer)
-			return;
-		int last;
-		for (int i; i < buffer.Count(); i++)
+		return size;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Newest first. Preserve personal history older than the mission ring without sending a
+	//! second copy of an event shared by its attacker, victim or the mission log.
+	string CollectDebriefCombat(GC_DebriefStream stream, GC_MissionStatsComponent stats, out int missionCount, out int total)
+	{
+		missionCount = 0;
+		total = 0;
+		if (!Replication.IsServer() || GetInstance() != this || GC_MissionStatsComponent.GetReportSource() != stats)
+			return "#GC-Report_LogMissing";
+		array<ref GC_SessionEvent> events = {};
+		for (int i; i < m_SpectatorEvents.Count(); i++)
 		{
-			GC_SessionEvent entry = buffer.GetNewest(i);
+			GC_SessionEvent entry = m_SpectatorEvents.GetNewest(i);
 			if (entry.m_iSequence <= m_iFirstMatchSequence)
 				break;
-			if (before > 0 && entry.m_iSequence >= before)
-				continue;
-			bool damage = entry.m_sType == "damage";
-			bool incoming = !mission && entry.m_sTarget == identity;
-			if (mission)
-			{
-				if (filter == 1 && entry.m_sType != "kill" && entry.m_sType != "aiKill")
-					continue;
-				if (filter == 2 && entry.m_sType != "teamKill")
-					continue;
-				if (filter == 3 && !damage)
-					continue;
-				if (filter == 4 && entry.m_sType != "death")
-					continue;
-			}
-			else
-			{
-				bool outgoing = entry.m_sActor == identity;
-				if (filter == 1 && (damage || !outgoing || incoming))
-					continue;
-				if (filter == 2 && (damage || !incoming))
-					continue;
-				if (filter == 3 && (!damage || !incoming))
-					continue;
-				if (filter == 4 && (!damage || !outgoing))
-					continue;
-			}
-			if (rows.Count() == 48)
-			{
-				next = last;
-				break;
-			}
-			last = entry.m_iSequence;
-			rows.Insert(FormatEventTime(Math.Max(0, entry.m_fSeconds - m_fMatchStart), false));
-			string label = "#GC-Report_Kill";
-			if (entry.m_sType == "aiKill")
-				label = "#GC-Report_AIKill";
-			if (incoming || entry.m_sType == "death")
-				label = "#GC-Report_Death";
-			if (damage)
-				label = "#GC-Report_Damage";
-			if (entry.m_sType == "teamKill")
-				label = "#GC-Report_TeamKill";
-			rows.Insert(label);
-			GC_SessionEvent source = GC_DebriefText.CombatSource(entry);
-			rows.Insert(GC_DebriefText.Actor(source.m_sActorName, source.m_sActorKind, source.m_sActorPrefab));
-			rows.Insert(GC_DebriefText.Actor(entry.m_sTargetName, entry.m_sTargetKind, entry.m_sTargetPrefab));
-			string amount = "—";
-			if (damage)
-				amount = (Math.Round(entry.m_fDamage * 10) * 0.1).ToString();
-			rows.Insert(amount);
-			rows.Insert(GC_DebriefText.CombatDetail(entry));
-			GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
-			string actorFaction = source.m_sActorFaction;
-			string targetFaction = entry.m_sTargetFaction;
-			if (stats)
-			{
-				if (actorFaction.IsEmpty())
-					actorFaction = stats.GetReportFactionAt(source.m_sActor, m_fStarted + source.m_fSeconds);
-				if (targetFaction.IsEmpty())
-					targetFaction = stats.GetReportFactionAt(entry.m_sTarget, m_fStarted + entry.m_fSeconds);
-			}
-			rows.Insert(actorFaction);
-			rows.Insert(targetFaction);
+			events.Insert(entry);
 		}
-		if (!rows.IsEmpty())
-			status = string.Empty;
-		if (buffer.WasTruncated())
+		missionCount = events.Count();
+		if (missionCount && m_SpectatorEvents.WasTruncated())
 		{
-			status = "#GC-Report_RecentPlayer";
-			if (mission)
-				status = "#GC-Report_RecentMission";
+			int oldest = events[missionCount - 1].m_iSequence;
+			map<int, GC_SessionEvent> older = new map<int, GC_SessionEvent>();
+			array<int> sequences = {};
+			foreach (string identity, GC_SpectatorEventBuffer personal : m_mPersonalEvents)
+			{
+				if (stats.ReportOrdinal(identity) < 0)
+					continue;
+				for (int offset = personal.Count() - 1; offset >= 0; offset--)
+				{
+					GC_SessionEvent previous = personal.GetNewest(offset);
+					int sequence = previous.m_iSequence;
+					if (sequence >= oldest)
+						break;
+					if (sequence <= m_iFirstMatchSequence || older.Contains(sequence))
+						continue;
+					older.Set(sequence, previous);
+					sequences.Insert(sequence);
+				}
+			}
+			sequences.Sort();
+			for (int j = sequences.Count() - 1; j >= 0; j--)
+				events.Insert(older.Get(sequences[j]));
 		}
+		total = events.Count();
+		stream.SetLog(events, m_fStarted, m_fMatchStart);
+		if (m_SpectatorEvents.WasTruncated())
+			return "#GC-Report_RecentMission";
+		return string.Empty;
 	}
 }

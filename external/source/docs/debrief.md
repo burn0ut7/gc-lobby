@@ -16,7 +16,7 @@ voting for the next one remain separate actions.
 | Kills and deaths | Kills are confirmed enemy player and AI credits. Deaths count confirmed losses of playing characters and AI, including later lives. Team kills, accidents and deaths without a known opponent can make these totals differ. |
 | Participants | Each human who deployed counts once per faction, even after rejoining or changing roles. AI count by deployed character, including reinforcements. A mixed force shows its split on the faction page. Factions with players come first. **AI only** requires at least one recorded AI and no human deployment. |
 | Projectiles | All recorded match launches, grouped across weapons and magazines by projectile prefab. This includes thrown grenades, launcher rounds, rockets and occupied turrets. The muzzle and character callbacks share one launch per entity. Each type gets its own line, most used first. A pair of factions expands down together and the entire overview scrolls. |
-| Assists, grenades and treatments | Player service records for the side. Assists include player and AI targets. Grenades count identified frag and smoke throws. Treatments count completed teammate bandages, tourniquets, saline and morphine. Multiple treatments can help one person. AI-only forces omit these fields. |
+| Assists, distance traveled and treatments | Player service on that side. Assists include player and AI targets. Distance sums each deployed player's travel on foot and in vehicles during GAME. Two players riding a kilometre contribute two player-kilometres. Treatments count completed teammate bandages, tourniquets, saline and morphine. AI-only forces omit these figures. |
 | Personal highlight | The selected player’s page can feature one contribution. Examples include a run of enemy kills within ten seconds in a single life, three teammate treatments, two repairs, three assists or a kill at 100 metres or more. These observations never affect the result. |
 
 A **faction** opens with the result, starting losses, kills, deaths and
@@ -29,27 +29,33 @@ on that side. AI-only sides show the enemy kill split and omit player
 service figures. Each view has one scroll area for the whole breakdown.
 
 The **Players** directory supports search by name or faction and sorting by
-name, player kills, AI kills, assists or deaths. Selecting someone loads the
-same view as **Your stats**. The top line gives time alive, enemy kills
-(split by player and AI when both are present) and projectiles. Combat adds
-assists, headshots, longest kill, best streak and grenades. Field support
-covers teammate treatments, treatment of unconscious players, loaded
-casualties, repairs and placed explosives. Survival and movement cover
-deaths, incapacitations, time unconscious, sprint distance and time in vehicles.
+name, player kills, AI kills, assists or deaths. Selecting someone opens
+the same view as **Your stats**. The top line gives time alive, enemy kills
+(split by player and AI when both are present) and projectiles.
 
-Alive time includes time unconscious. Longest kill measures separation at
-a credited hit and can include explosives. A missing distance is shown as a
-dash. Sprint distance and vehicle time come from samples. A new assignment
-adds to totals, while longest distance and streak retain the maximum.
+- **Combat** covers assists, enemies downed, damage dealt excluding friendly
+  fire and self-damage, longest kill, headshot kills and best kill streak.
+  Longest kill uses the separation at a credited hit and can include explosives.
+  An unknown range appears as a dash.
+- **Field support** distinguishes teammates treated from treatments given.
+  A medic who bandages one person twice and gives another saline has helped
+  two people with three treatments. Each patient counts once across assignments.
+  A plus sign marks a lower bound when patient history is incomplete. The
+  remaining figures cover aid to downed teammates, casualties loaded,
+  vehicles repaired and smoke grenades thrown.
+- **Survival & movement** covers deaths, times downed, self-treatments and
+  travel, with separate distances on foot and in vehicles. Alive time includes
+  time unconscious. The movement sample rejects teleports and counts each seat
+  once, including passengers and gunners. Sprinting is part of foot travel.
+
 [Service records](../../../README.md#combat-records-in-service-version-3)
 also retain weapon-specific kills, vehicle credits, damage, aiming time and
 other detail for history. The lobby needs no website lookup for this report.
 
 ## Activity and scope
 
-- **Activity log** reads the server's existing combat buffers in reverse
-  order. The mission view filters kills, team kills, damage and other
-  deaths. The individual view separates damage dealt and received alongside
+- **Activity log** shows the cached combat events, newest first. The
+  mission view filters kills, team kills, damage and other deaths. The individual view separates damage dealt and received alongside
   kills and deaths. Event rows show game time, source, target, damage when
   applicable and the recorded cause. Affiliation follows the event or the
   assignment at that time.
@@ -64,10 +70,28 @@ other detail for history. The lobby needs no website lookup for this report.
 - Session history also has firing, phase and administrative data. Individual
   launches are summarized by projectile type. Administrative traffic, account
   identifiers, patient lists and replay data stay out of this display.
-- A sealed mission result and starting-loss snapshot remain available with
-  statistics collection disabled. The report uses the existing paced,
-  owner-directed channel. It requests details by final roster index.
-  The gameplay phase and task system never depend on opening a menu.
+- The mission result, starting losses and clock remain available with
+  statistics collection disabled.
+
+## When the data arrives
+
+At POSTGAME the server freezes gameplay counters and sends the overview,
+roster, player details, incidents and combat history automatically. The
+two-second window for late radio samples still applies to the final server
+record. It does not hold up the scoreboard.
+
+The server broadcasts up to two reliable packets per 50 ms tick, each budgeted
+at 3,800 bytes including an allowance for framing. It sends each combat event
+once. Repeated participant names, affiliations and weapon labels use a shared
+dictionary. Personal logs also retain older entries that have fallen out of
+the mission log. The server keeps the packed report for late joins.
+
+The local controller identifies its own row once at the phase change. A late
+joiner can recover a missing prefix through that controller. The game mode
+keeps the cache across report and vote menus. Changing tabs, selecting a
+player, sorting, filtering or paging never asks the server for statistics.
+A large log can still be arriving when the first tab opens. Vote updates
+and submitting or checking a mission review are separate network actions.
 
 ## Design references
 

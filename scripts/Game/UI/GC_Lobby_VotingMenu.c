@@ -1,6 +1,7 @@
 class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 {
 	protected GC_LobbyPlayerController m_Controller;
+	protected GC_DebriefCache m_Cache;
 	protected int m_iClockSeconds = -1;
 	protected ref array<SCR_ButtonBaseComponent> m_aCards = {};
 	protected ref array<SCR_ButtonTextComponent> m_aDetails = {};
@@ -49,22 +50,25 @@ class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 			m_aRendered.Insert("");
 		}
 		if (m_Controller)
-		{
 			m_Controller.m_GC_OnVoteChanged.Insert(Refresh);
-			m_Controller.m_GC_OnReportPage.Insert(OnResult);
-			m_Controller.GC_RequestReport("ending");
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetReportSource();
+		if (stats)
+		{
+			m_Cache = stats.ClientReport();
+			m_Cache.m_OnChanged.Insert(OnResult);
+			OnResult();
 		}
 		Refresh();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The same sealed mission result stays visible during the timed ballot and on return.
-	protected void OnResult(string key, GC_DebriefPage page)
+	protected void OnResult()
 	{
-		if (key != "ending||0|0" || page.m_aRows.IsEmpty())
+		if (!m_Cache || !m_Cache.m_Mission.m_bReady)
 			return;
-		GC_DebriefMission mission = new GC_DebriefMission();
-		mission.Append(page);
+		m_Cache.m_OnChanged.Remove(OnResult);
+		GC_DebriefMission mission = m_Cache.m_Mission;
 		mission.ShowClock(GetRootWidget());
 		string result = WidgetManager.Translate(mission.Headline(m_Controller));
 		TextWidget.Cast(GetRootWidget().FindAnyWidget("VotingResult")).SetText(result);
@@ -418,10 +422,9 @@ class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 	{
 		GetGame().GetCallqueue().Remove(ResizeDescriptions);
 		if (m_Controller)
-		{
 			m_Controller.m_GC_OnVoteChanged.Remove(Refresh);
-			m_Controller.m_GC_OnReportPage.Remove(OnResult);
-		}
+		if (m_Cache)
+			m_Cache.m_OnChanged.Remove(OnResult);
 		if (m_MenuChat)
 			m_MenuChat.Stop();
 		foreach (SCR_ButtonBaseComponent card : m_aCards)

@@ -90,7 +90,7 @@ class GC_DebriefSide
 	//------------------------------------------------------------------------------------------------
 	void AddProjectile(string name, int count)
 	{
-		// Maintain a stable most-used-first list across page boundaries.
+		// Maintain a stable most-used-first list as packets arrive.
 		int low;
 		int high = m_aAmmunition.Count();
 		while (low < high)
@@ -157,43 +157,40 @@ class GC_DebriefMission
 	string m_sTitle;
 	int m_iSeconds = -1;
 	int m_iPlayers = -1;
-	int m_iNext;
+	bool m_bReady;
 	string m_sStatus = "#GC-Report_Loading";
 	ref array<ref GC_DebriefSide> m_aSides = {};
 	ref array<ref GC_DebriefObjective> m_aObjectives = {};
 
 	//------------------------------------------------------------------------------------------------
-	void Append(GC_DebriefPage page)
+	void Decode(array<string> fields)
 	{
-		m_iNext = page.m_iNext;
-		if (m_iNext < 0)
-			m_sStatus = page.m_sStatus;
-		foreach (string row : page.m_aRows)
+		if (fields.Count() == 4 && fields[0] == "M")
 		{
-			array<string> fields = {};
-			row.Split("\n", fields, false);
-			if (fields.Count() == 4 && fields[0] == "M")
-			{
-				m_sTitle = fields[1];
-				m_iSeconds = fields[2].ToInt();
-				m_iPlayers = fields[3].ToInt();
-			}
-			else if (fields.Count() == 14 && fields[0] == "F")
-				m_aSides.Insert(new GC_DebriefSide(fields));
-			else if (fields.Count() == 8 && fields[0] == "O")
-				m_aObjectives.Insert(new GC_DebriefObjective(fields));
-			else if (fields.Count() >= 2 && fields[0] == "A")
-			{
-				GC_DebriefSide side = Side(fields[1]);
-				if (side)
-					side.m_Match = GC_DebriefTotals.Decode(fields);
-			}
-			else if (fields.Count() == 4 && fields[0] == "P")
-			{
-				GC_DebriefSide team = Side(fields[1]);
-				if (team)
-					team.AddProjectile(fields[3], fields[2].ToInt());
-			}
+			m_sTitle = fields[1];
+			m_iSeconds = fields[2].ToInt();
+			m_iPlayers = fields[3].ToInt();
+		}
+		else if (fields.Count() == 14 && fields[0] == "F")
+			m_aSides.Insert(new GC_DebriefSide(fields));
+		else if (fields.Count() == 8 && fields[0] == "O")
+			m_aObjectives.Insert(new GC_DebriefObjective(fields));
+		else if (fields.Count() >= 2 && fields[0] == "A")
+		{
+			GC_DebriefSide side = Side(fields[1]);
+			if (side)
+				side.m_Match = GC_DebriefTotals.Decode(fields);
+		}
+		else if (fields.Count() == 4 && fields[0] == "P")
+		{
+			GC_DebriefSide team = Side(fields[1]);
+			if (team)
+				team.AddProjectile(fields[3], fields[2].ToInt());
+		}
+		else if (fields.Count() == 2 && fields[0] == "S")
+		{
+			m_bReady = true;
+			m_sStatus = fields[1];
 		}
 	}
 

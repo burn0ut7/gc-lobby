@@ -53,6 +53,7 @@ modded class GC_LobbyPlayerController
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		if (!mode || mode.GetState() != SCR_EGameModeState.POSTGAME || GetGame().GetPlayerController() != this)
 			return;
+		GC_LobbyPlayerController.Cast(this).GC_BeginReport();
 		GC_LobbyPlayerController.Cast(this).GC_OpenDebriefView();
 		m_iGC_MenuAttempts = 0;
 		GC_TryOpenPostgameMenu();

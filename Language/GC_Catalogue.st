@@ -1,6 +1,13 @@
 StringTable {
  ItemClassName "CustomStringTableItem"
  Items {
+  CustomStringTableItem "{6BF452EB00004147}" { Id "GC-Report_Travel" Target_en_us "Distance traveled" }
+  CustomStringTableItem "{6BF452EB00004148}" { Id "GC-Report_EnemiesDown" Target_en_us "Enemies downed" }
+  CustomStringTableItem "{6BF452EB00004149}" { Id "GC-Report_Patients" Target_en_us "Teammates treated" }
+  CustomStringTableItem "{6BF452EB0000414A}" { Id "GC-Report_SelfAid" Target_en_us "Self-treatments" }
+  CustomStringTableItem "{6BF452EB0000414B}" { Id "GC-Report_Smoke" Target_en_us "Smoke grenades thrown" }
+  CustomStringTableItem "{6BF452EB0000414C}" { Id "GC-Report_OnFoot" Target_en_us "On foot" }
+  CustomStringTableItem "{6BF452EB0000414D}" { Id "GC-Report_ByVehicle" Target_en_us "By vehicle" }
   CustomStringTableItem "{6BF452EB00004146}" { Id "GC-Review_Open" Target_en_us "Open in browser" }
   CustomStringTableItem "{6BF452EB00004145}" { Id "GC-Report_OnePlayerForce" Target_en_us "1 player + %1 AI" }
   CustomStringTableItem "{6BF452EB00004140}" { Id "GC-Report_Shame" Target_en_us "Shame" }

@@ -229,7 +229,12 @@ class GC_StatsCharacterTracker
 	{
 		m_MovementEntity = null;
 		if (ControlsBody())
-			m_Record.SetMeasuredLife(m_Stats.GetDuration(), m_Controller.GetLifeState());
+		{
+			float now = m_Stats.GetDuration();
+			m_Record.SetMeasuredLife(now, m_Controller.GetLifeState());
+			// Start the first interval at GAME, even if a periodic sample is not due yet.
+			SampleMovement(now);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -312,7 +317,7 @@ class GC_StatsCharacterTracker
 			float maximumSpeed = 15;
 			if (kind == DRIVER || kind == PASSENGER || kind == GUNNER)
 				maximumSpeed = 100;
-			if (kind == PILOT || (kind == PASSENGER && (moving.FindComponent(HelicopterControllerComponent) || moving.FindComponent(AirplaneControllerComponent))))
+			if (kind == PILOT || ((kind == PASSENGER || kind == GUNNER) && (moving.FindComponent(HelicopterControllerComponent) || moving.FindComponent(AirplaneControllerComponent))))
 				maximumSpeed = 400;
 			GC_StatsAssignment assignment = m_Record.m_ActiveAssignment;
 			if (kind != ON_FOOT && assignment && m_Stats.InMatch() && ControlsBody())
@@ -320,6 +325,9 @@ class GC_StatsCharacterTracker
 				// Never charge the previous assignment's time to a new role.
 				float seconds = Math.Clamp(now - assignment.m_fFrom, 0, elapsed);
 				GC_StatsService service = assignment.m_Service;
+				// A player in a seat travels once, independent of driving or transport credit.
+				if (distance <= maximumSpeed * elapsed)
+					assignment.m_fMatchVehicleMetres += distance * seconds / elapsed;
 				if (kind == DRIVER)
 					service.m_fDriverSeconds += seconds;
 				else if (kind == PILOT)
@@ -343,6 +351,8 @@ class GC_StatsCharacterTracker
 				if (kind == ON_FOOT)
 				{
 					m_Record.m_fWalkMetres += distance;
+					if (playing && assignment)
+						assignment.m_fMatchFootMetres += distance * Math.Clamp(now - assignment.m_fFrom, 0, elapsed) / elapsed;
 					if (sprinting && m_bSprinting && assignment)
 						assignment.m_Service.m_fSprintMetres += distance * Math.Clamp(now - assignment.m_fFrom, 0, elapsed) / elapsed;
 				}
