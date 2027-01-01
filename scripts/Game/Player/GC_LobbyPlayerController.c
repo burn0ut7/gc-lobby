@@ -2528,7 +2528,11 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		m_bSpectatorPresentationRequested = false;
 
 		if (remainsSpectator)
+		{
+			// The reliable possession RPC may arrive before the replicated POSTGAME state.
+			GC_LobbyPlayerController.Cast(this).GC_RememberSpectatorView();
 			SetLobbyPlayerState(GC_ELobbyPlayerState.SPECTATOR);
+		}
 		else
 		{
 			SetLobbyPlayerState(GC_ELobbyPlayerState.PLAYING);
@@ -2603,6 +2607,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	//------------------------------------------------------------------------------------------------
 	override void OnControlledEntityChanged(IEntity from, IEntity to)
 	{
+		GC_LobbyPlayerController.Cast(this).GC_RememberDebriefSeat(from, to);
 		// A new character starts a new life; null and spectator transfers retain
 		// the previous view until spectator activation succeeds, in either RPC order.
 		if (to && !to.FindComponent(GC_LobbySpectatorBodyComponent))
@@ -2654,6 +2659,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		}
 
 		BindLobbyVoiceActivity(to);
+		GC_LobbyPlayerController.Cast(this).GC_ReconcileDebriefView();
 		if (to && !to.FindComponent(GC_LobbySpectatorBodyComponent))
 			CloseRosterAfterPossession(GC_LobbyGameMode.GetGameMode());
 
@@ -2792,6 +2798,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			|| GetLobbyPlayerState() != GC_ELobbyPlayerState.SPECTATOR)
 			return;
 
+		GC_LobbyPlayerController.Cast(this).GC_CloseDebriefView();
 		// POSTGAME ends automatic spectator presentation; explicit Game navigation
 		// may resume it without changing possession or the authoritative phase.
 		m_bSpectatorPresentationRequested = true;

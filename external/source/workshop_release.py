@@ -15,6 +15,8 @@ INPUTS = ("addon.gproj", "thumbnail.png", "Configs", "Language", "Prefabs",
 CONNECTION = "scripts/game/lobby/gc_missionserverconnection.c"
 PAYLOAD = "scripts/game/lobby/gc_missionclientpayload.c"
 WELCOME = "scripts/game/player/gc_firstvisitcontroller.c"
+REVIEW = "scripts/game/ui/gc_missionreviewpanel.c"
+ACCOUNT_CALL = b'platform.OpenBrowser("https://new.globalconflicts.net/account.html#connections");'
 INVITE_HOST = b'protected static const string GC_DISCORD_HOST = "discord.globalconflicts.net";'
 INVITE_CALL = b'platform.OpenBrowser("https://" + GC_DISCORD_HOST + "/");'
 SECRET = re.compile(rb"""(?ix)
@@ -38,10 +40,12 @@ def check(entries):
         if SECRET.search(data):
             raise ValueError(f"Possible credential in {name}")
         if path.suffix in {".c", ".layout", ".conf", ".et"}:
-            # Only the constant, displayed address and single invite call may reference the host.
+            # Allow one exact, fixed destination at each of the two user-initiated links.
             web_data = data
             if key == WELCOME and INVITE_HOST in data and data.lower().count(b"gc_discord_host") == 3:
                 web_data = data.replace(INVITE_CALL, b"", 1)
+            elif key == REVIEW:
+                web_data = data.replace(ACCOUNT_CALL, b"", 1)
             if re.search(rb"OpenBrowser|SCR_BrowserLinkComponent|allowLocalTest", web_data, re.I):
                 raise ValueError(f"Forbidden web access in {name}")
             if key != CONNECTION and re.search(rb"GetRestApi|SetHeaders\s*\(", data, re.I):

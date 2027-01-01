@@ -86,7 +86,7 @@ modded class GC_LobbyPlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void GC_RpcAsk_ReportPage(string kind, string subject, int cursor, int filter)
 	{
-		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetReportSource();
 		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
 		if (!Replication.IsServer() || !stats || !mode || mode.GetState() != SCR_EGameModeState.POSTGAME)
 			return;

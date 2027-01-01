@@ -7,8 +7,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 {
 	protected ref GC_MissionStatsBatch m_Batch;
 	protected ref GC_StatsDebrief m_AllReport;
-	protected ref SCR_GameModeEndData m_EndData;
-	protected string m_sEndMessage;
+	protected ref array<string> m_aDebriefNotes = {};
 	protected ref GC_MissionStatsAI m_AIStats = new GC_MissionStatsAI();
 	protected ref map<string, ref GC_StatsPlayer> m_mPlayers = new map<string, ref GC_StatsPlayer>();
 	protected ref map<string, ref GC_StatsCharacterTracker> m_mTrackers = new map<string, ref GC_StatsCharacterTracker>();
@@ -25,6 +24,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected ref array<EntityID> m_aProjectileOrder = {};
 	protected int m_iProjectileCursor;
 	protected GC_LobbyManager m_Manager;
+	protected GC_IncidentReportComponent m_Incidents;
 	protected SCR_SupportStationManagerComponent m_Stations;
 	protected ref set<GC_StatsCharacterTracker> m_Moving = new set<GC_StatsCharacterTracker>();
 	protected float m_fStarted;
@@ -194,10 +194,16 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	protected void BuildDebriefs()
 	{
 		m_AllReport = new GC_StatsDebrief();
+		GC_SessionLogComponent events = GC_SessionLogComponent.GetInstance();
 		foreach (GC_StatsPlayer player : m_Batch.m_aPlayers)
 		{
+			// A provisional identity can leave an empty connection record before a body is assigned.
+			// Preserve the sealed batch and its ordinals, but omit empty records from the scoreboard.
+			if (!GC_StatsDebrief.HasParticipation(player))
+				continue;
 			GC_StatsDebrief personal = new GC_StatsDebrief();
 			personal.UsePersonalCounters(player);
+			personal.BuildCard(player, events);
 			m_AllReport.UsePersonalCounters(player);
 			foreach (GC_StatsAssignment assignment : player.m_aAssignments)
 			{
@@ -218,7 +224,10 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		}
 		m_AIStats.AddToReports(m_AllReport, m_mFactionReports);
 		foreach (string key, GC_StatsDebrief report : m_mFactionReports)
+		{
+			report.AppendFaction(key, m_aDebriefNotes);
 			report.Seal(false);
+		}
 		m_AllReport.Seal(false);
 	}
 
@@ -345,30 +354,103 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The existing muzzle callbacks also cover emplacements and vehicle weapons. Attribute
+	//! shots to the actual gunner when the instigator is a vehicle or a turret.
+	protected IEntity DebriefGunner(BaseMuzzleComponent muzzle, Instigator instigator)
+	{
+		IEntity source;
+		if (instigator)
+		{
+			source = instigator.GetInstigatorEntity();
+			if (ChimeraCharacter.Cast(source))
+				return source;
+			int playerId = instigator.GetInstigatorPlayerID();
+			if (playerId > 0)
+			{
+				IEntity gunner = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
+				if (gunner)
+					return gunner;
+			}
+		}
+		for (IEntity parent = muzzle.GetOwner(); parent; parent = parent.GetParent())
+		{
+			TurretControllerComponent turret = TurretControllerComponent.Cast(parent.FindComponent(TurretControllerComponent));
+			if (turret && turret.GetCompartmentSlot() && turret.GetCompartmentSlot().GetOccupant())
+				return turret.GetCompartmentSlot().GetOccupant();
+			if (ChimeraCharacter.Cast(parent) || Vehicle.Cast(parent))
+				return parent;
+		}
+		return source;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RecordAIFired(BaseMuzzleComponent muzzle, IEntity projectile)
 	{
 		if (!IsCollecting() || !muzzle || !projectile || m_mProjectileWeapons.Contains(projectile.GetID()))
 			return;
 		BaseProjectileComponent flight = BaseProjectileComponent.Cast(projectile.FindComponent(BaseProjectileComponent));
-		if (!flight || !flight.GetInstigator())
+		Instigator instigator;
+		if (flight)
+			instigator = flight.GetInstigator();
+		IEntity shooter = DebriefGunner(muzzle, instigator);
+		if (!shooter || shooter.FindComponent(GC_LobbySpectatorBodyComponent))
 			return;
-		IEntity character = flight.GetInstigator().GetInstigatorEntity();
-		if (!ChimeraCharacter.Cast(character) || IsPlayerCharacter(character))
+
+		// A mounted weapon need not raise the character event. The shared projectile ring
+		// prevents charging a second round when both callbacks do arrive.
+		if (IsPlayerCharacter(shooter))
+		{
+			if (!m_bInMatch)
+				return;
+			GC_StatsCharacterTracker tracker = m_mLives.Get(shooter.GetID());
+			if (!tracker || tracker.GetPlayerId() <= 0 || GetGame().GetPlayerManager().GetPlayerControlledEntity(tracker.GetPlayerId()) != shooter)
+				return;
+			GC_StatsPlayer player = tracker.GetRecord();
+			EnsureAssignment(tracker.GetPlayerId(), player);
+			if (player && player.m_ActiveAssignment)
+				ObserveProjectile(GC_StatsAmmunition.Prefab(muzzle.GetOwner()), projectile, false, player.m_ActiveAssignment, GC_StatsAmmunition.Prefab(projectile));
 			return;
+		}
 		BaseWeaponComponent weapon = BaseWeaponComponent.Cast(muzzle.GetOwner().FindComponent(BaseWeaponComponent));
-		if (weapon)
-			m_AIStats.RecordShot(this, character, weapon, projectile);
+		if (ChimeraCharacter.Cast(shooter) && weapon)
+			m_AIStats.RecordShot(this, shooter, weapon, projectile);
+		else if (m_bInMatch)
+			ObserveProjectile(GC_StatsAmmunition.Prefab(muzzle.GetOwner()), projectile, false, m_AIStats.AIStats(shooter), GC_StatsAmmunition.Prefab(projectile));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Called synchronously by the validated player and AI shot handlers.
-	void ObserveProjectile(string weaponPrefab, IEntity projectile, bool playerShot = false)
+	void RecordAIThrow(IEntity character, BaseWeaponComponent weapon, IEntity projectile)
 	{
-		if (!projectile || weaponPrefab.IsEmpty())
+		if (!InMatch() || !character || IsPlayerCharacter(character))
+			return;
+		GC_StatsAssignment assignment = m_AIStats.AIStats(character);
+		if (!assignment)
+			return;
+		string weaponPrefab;
+		if (weapon)
+			weaponPrefab = GC_StatsAmmunition.Prefab(weapon.GetOwner());
+		ObserveProjectile(weaponPrefab, projectile, false, assignment, GC_StatsAmmunition.Prefab(projectile));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A projectile has one launch, even when muzzle and character callbacks arrive in reverse order.
+	void ObserveProjectile(string weaponPrefab, IEntity projectile, bool playerShot, GC_StatsAssignment report, string projectilePrefab)
+	{
+		if (projectile && m_mProjectileWeapons.Contains(projectile.GetID()))
+		{
+			if (playerShot && m_bInMatch && !m_mShotOrigins.Contains(projectile.GetID()))
+				m_mShotOrigins.Set(projectile.GetID(), projectile.GetOrigin());
+			return;
+		}
+		if (report)
+		{
+			if (projectilePrefab.IsEmpty())
+				projectilePrefab = weaponPrefab;
+			report.CountProjectile(projectilePrefab);
+		}
+		if (!projectile || (weaponPrefab.IsEmpty() && !report))
 			return;
 		EntityID id = projectile.GetID();
-		if (m_mProjectileWeapons.Contains(id))
-			return;
 		if (m_aProjectileOrder.Count() < 4096)
 			m_aProjectileOrder.Insert(id);
 		else
@@ -429,6 +511,10 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (phase == SCR_EGameModeState.GAME && !m_bInMatch)
 		{
 			m_bInMatch = true;
+			m_Incidents = GC_IncidentReportComponent.GetInstance();
+			GC_SessionLogComponent events = GC_SessionLogComponent.GetInstance();
+			if (events)
+				events.BeginDebriefWindow();
 			SCR_PlaceableInventoryItemComponent.GetOnPlacementDoneInvoker().Insert(OnPlacementDone);
 			m_Stations = SCR_SupportStationManagerComponent.GetInstance();
 			if (m_Stations)
@@ -457,6 +543,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (!m_bInMatch)
 			return;
 		m_bInMatch = false;
+		m_Incidents = null;
 		m_mEngagements.Clear();
 		SCR_PlaceableInventoryItemComponent.GetOnPlacementDoneInvoker().Remove(OnPlacementDone);
 		if (m_Stations)
@@ -643,6 +730,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (!m_bCollecting || !Replication.IsServer() || GetInstance() != this)
 			return;
 		float now = GetDuration();
+		if (m_Incidents)
+			m_Incidents.Sample(now);
 		for (int i = m_Moving.Count() - 1; i >= 0; i--)
 		{
 			GC_StatsCharacterTracker tracker = m_Moving[i];
@@ -781,6 +870,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		bool self = (attacker && attacker == patient) || hit.m_sActorEntity == hit.m_sTargetEntity;
 		bool friendly = !self && (hit.m_bFriendly || (hit.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_FRIENDLY_PLAYER)
 			|| (hit.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_FRIENDLY_AI));
+		if (m_Incidents)
+			m_Incidents.Impact(hit, friendly);
 		if (patient)
 		{
 			GC_StatsAssignment assignment = patient.CombatAssignment();
@@ -828,10 +919,19 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	void CancelAidWatch(IEntity victim)
+	{
+		if (m_Incidents && InMatch())
+			m_Incidents.Cancel(victim);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void RecordDown(IEntity victim, bool ai)
 	{
 		if (!victim || !InMatch() || m_RecordedDeaths.Contains(victim.GetID()))
 			return;
+		if (!ai && m_Incidents)
+			m_Incidents.Down(victim);
 		GC_StatsEngagement fight = Engagement(victim.GetID());
 		if (fight)
 			fight.RecordDown(GetGame().GetWorld().GetFrameNumber(), ai);
@@ -1075,7 +1175,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			GC_SessionEvent creditedHit;
 			if (delayed)
 				creditedHit = lastDamage;
-			m_AIStats.RecordDeath(victim, killer, death.m_sVictimKind, death.m_sKillerKind, creditedHit);
+			bool enemyAIKill = m_bInMatch && (death.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_ENEMY_AI);
+			m_AIStats.RecordDeath(victim, killer, death.m_sVictimKind, death.m_sKillerKind, creditedHit, enemyAIKill);
 			if (victimRecord)
 			{
 				bool byPlayer = killerRecord && killerRecord != victimRecord;
@@ -1185,9 +1286,20 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 	override void OnControllableSpawned(IEntity entity)
 	{
 		super.OnControllableSpawned(entity);
+		ObserveControllable(entity);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Some authored AI already exist when the mode first receives spawn notifications.
+	void ObserveControllable(IEntity entity, bool deployedAI = false)
+	{
 		if (!Replication.IsServer() || GetInstance() != this || (!ChimeraCharacter.Cast(entity) && !Vehicle.Cast(entity))
-			|| entity.FindComponent(GC_LobbySpectatorBodyComponent) || (m_Batch && !m_bCollecting && !m_bLiveCombatOnly)
-			|| m_mDamageObservers.Contains(entity.GetID()))
+			|| entity.FindComponent(GC_LobbySpectatorBodyComponent) || (m_Batch && !m_bCollecting && !m_bLiveCombatOnly))
+			return;
+		// A deployed AI faction can legitimately finish the match without firing a round.
+		if (deployedAI)
+			m_AIStats.AIStats(entity);
+		if (m_mDamageObservers.Contains(entity.GetID()))
 			return;
 		GC_StatsAIDamageTracker observer = new GC_StatsAIDamageTracker();
 		observer.Start(this, entity);
@@ -1333,10 +1445,6 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		super.OnGameModeEnd(data);
 		if ((!m_bCollecting && !m_bLiveCombatOnly) || !Replication.IsServer() || GetInstance() != this)
 			return;
-		m_EndData = data;
-		GC_LobbyManager manager = GC_LobbyManager.GetManager();
-		if (manager)
-			m_sEndMessage = manager.GetEndMessage();
 		if (m_bLiveCombatOnly)
 		{
 			m_bLiveCombatOnly = false;

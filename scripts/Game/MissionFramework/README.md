@@ -49,11 +49,136 @@ the player activates the action from inside it.
 4. Implement `protected bool StartLocal(int elapsedMs)` and `protected void StopLocal()` on the mission component. Own a separate player per anchor. Bind to the anchor's origin. At zero start normally, including time-zero cues. For a positive offset, seek silently to the lesser of elapsed and duration, then resume only if time remains. Hold the final pose for a late arrival. Release props, sounds, emitters and callbacks on stop or failed start.
 5. Test outside, inside, re-entry, late arrival and Match exit. The server replicates a revision and server timestamp. Each client renders locally. Early cues can be skipped in transit, so leave a lead-in before an important one-shot. Keep collision, gameplay consequences and subsequent rules on the server. The action reports acceptance of a start, independent of local rendering success.
 
+## Objectives and results
+
+On the mission's **GC Lobby Manager** component, enable mission events and
+add an entry under **Objectives** for each faction task. A task is a goal,
+and an event controls when that goal changes. Use **End Mission Action** to
+end the match.
+
+### Example — secure three crossings
+
+1. Create an objective with ID `crossings`, faction `US`, title **Secure the
+   crossings** and target **3**. Use an ID unique across all factions.
+   Set **Required For Victory** if the crossings decide the mission.
+2. For each bridge, put an **Objective Action** after the capture succeeds.
+   Enter `crossings` and choose **Add progress** with one step. Make each
+   capture count once. For recapturable bridges, **Set progress** to the
+   current number held, including decreases.
+3. To change orders after two captures, use **Objective Condition** with
+   **At least this many steps** set to **2**. Choose **Rename** with
+   **Secure the final bridge**. The journal adds **(2/3)** automatically.
+4. At three steps the task completes. A second event can check **Completed**
+   and reveal an extraction objective or run **End Mission Action**. Choose
+   **Neutral** to let the objectives decide. Choose a specific faction result
+   when the ending itself determines the winner.
+
+A visible goal appears in its faction's briefing and in Reforger's task
+list during the match. **Map Anchor** can name a world entity to mark its
+position when revealed. A blank or missing anchor leaves a journal entry.
+**Hidden** keeps a goal out of the plan and scoring until its first action.
+An action can also supply a new title without changing the ID.
+
+| Action | Effect |
+| --- | --- |
+| Reveal or Rename | Show a goal or change its title without changing progress. |
+| Add progress | Apply a signed step count to an open goal. Steps stay between zero and the target. |
+| Set progress | Set an absolute count. This can reverse a completion or reopen a failed task. |
+| Complete or Fail | Resolve immediately. A failed goal earns no credit. |
+| Cancel | Show a cancelled goal in the side's report and exclude it from scoring and totals. |
+| Reopen | Reset any resolved goal to zero steps. |
+
+**Objective Condition** checks completion, failure, cancellation or minimum
+progress once per second. Use a stable ID of at most 64 characters, a title
+of at most 128 characters and a target of 1–1,000 steps. Invalid and
+duplicate IDs are ignored. Tasks from other systems are left alone.
+
+### Deciding the result
+
+The server freezes results at the transition from Game to Debrief. The report
+does not end the game or overwrite the mission's native ending.
+
+1. An explicit win, loss or draw takes precedence. A named victor defeats its
+   hostile participants. A named loser implies a winner only in a clear duel.
+2. On a neutral ending, each faction must complete **all** its revealed,
+   uncancelled required goals to win. When both opposing sides have required
+   goals, they draw if both succeed or both fall short. When only one side
+   has requirements, the opponent receives the inverse result.
+3. Otherwise, compare the percentage of each side's available objective
+   points earned. **Weight** defaults to 1. Zero excludes a goal from points
+   while preserving any requirement. **Partial Credit** awards unfinished
+   steps proportionally. A completed two-point goal and a half-finished
+   one-point goal with partial credit earn 2.5 of 3 points.
+4. If neither side has points to play for, **Estimate From Losses** can
+   compare the fraction of each starting force lost. This requires a mutual
+   pair of opponents, two known starting strengths and at least one confirmed
+   starting loss. Otherwise the result is **Inconclusive**.
+
+A pair exists only when each side has exactly one participating enemy
+according to native faction relations. With several enemies, the report
+assesses each side's own required goals or compares its points to 50%.
+The same 50% reference applies when only one side in a duel has points.
+The unscored opponent then receives the inverse result.
+
+### Tuning Result Rules
+
+Leave **Result Rules** empty for these defaults. Adjust the settings per
+mission when the scenario calls for different stakes.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Draw Margin | 10 points | A gap of 10 percentage points or less is a draw for automatic comparisons. |
+| Major Margin | 50 points | A decisive lead can earn Major victory and Major defeat. Must exceed Draw Margin. |
+| Major Max Loss | 25% | A winner that lost more than this share of its starting force gets no Major modifier. |
+| Pyrrhic Loss | 70% | At or above this loss rate the winner gets Pyrrhic victory. Its paired opponent gets Pyrrhic defeat. A side drawing at this cost gets Costly draw. Set to zero to disable these cost modifiers. |
+| Loss Basis | Combined | Count starting players and AI together. Alternatives are players only, AI only, or players when present and AI otherwise. |
+| Estimate From Losses | On | Allow the last-resort comparison for a neutral ending without scored goals. |
+
+### Example — a match without objectives
+
+For a neutral ending, the side that lost the smaller share of its starting
+force has the lead. Each starting life counts once. Reinforcements and
+repeat deaths appear under **Deaths** without inflating that share.
+These examples use the defaults with 60 attackers and 20 defenders.
+
+| Attackers lost | Defenders lost | Attacker result | Defender result |
+| --- | --- | --- | --- |
+| 12 of 60 (20%) | 4 of 20 (20%) | Draw | Draw |
+| 18 of 60 (30%) | 12 of 20 (60%) | Victory | Defeat |
+| 6 of 60 (10%) | 14 of 20 (70%) | Major victory | Major defeat |
+| 42 of 60 (70%) | 18 of 20 (90%) | Pyrrhic victory | Pyrrhic defeat |
+
+**Pyrrhic defeat** means the losing side made victory costly for its opponent.
+
+An explicit mission decision still picks the winner. For example, if the
+attackers lose 42 of 60 and win by extracting a convoy, they get a Pyrrhic
+victory even if the defenders lose nobody. Turning off **Estimate From Losses**
+disables the automatic comparison for neutral endings. Declared wins still
+use the loss rates to set their grade. If there is no comparable opponent,
+a declared winner uses the share of its starting force that survived.
+A winner with unknown starting strength gets a plain victory. A single
+force’s survival cannot decide an otherwise neutral mission.
+
 ## Ending options
 
 **End Mission Action > Countdown Seconds** sets the time between an ending and the debrief. The default is 120. Admins can still adjust, cancel or force the ending.
 
-Add `GC_IncidentReportComponent` to a mission's `GC_LobbyGameMode` to give its debrief a page listing the players who killed teammates or civilians. Missions without the component are unchanged. Player victims are named; AI victims are only counted. **Title** names the page (default "Incident report") and **Civilian Faction** sets which faction counts as civilians (default `CIV`). Kills use the credit already settled for the debrief statistics, so the page has no data on servers that turn statistics off.
+### Shame
+
+The Lobby game mode includes `GC_IncidentReportComponent`. Leave **Title**
+empty for **Shame**. Only incidents between human players appear here. AI
+remain in the combat log and faction statistics. **Civilian Faction**
+defaults to `CIV`. Clear it to omit the separate count of civilian players
+killed. The page shows an unavailable state when match statistics are off.
+
+**Team damage** totals recorded friendly hits in engine damage units.
+**Team kills** uses the final credited attacker, including delayed deaths.
+**Left untreated** requires an unconscious, bleeding player and a conscious
+squadmate on foot with a bandage, in sight within 8 m for at least five
+seconds. That squadmate must move beyond 12 m and remain away for at least
+ten seconds before the casualty bleeds out. A return, care, recovery,
+evacuation, a new hit or a different cause of death can disqualify the
+case. The check records observed events and cannot establish intent.
 
 ## Finding the execution path
 

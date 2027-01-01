@@ -1,6 +1,116 @@
 StringTable {
  ItemClassName "CustomStringTableItem"
  Items {
+  CustomStringTableItem "{6BF452EB00004146}" { Id "GC-Review_Open" Target_en_us "Open in browser" }
+  CustomStringTableItem "{6BF452EB00004145}" { Id "GC-Report_OnePlayerForce" Target_en_us "1 player + %1 AI" }
+  CustomStringTableItem "{6BF452EB00004140}" { Id "GC-Report_Shame" Target_en_us "Shame" }
+  CustomStringTableItem "{6BF452EB00004141}" { Id "GC-Report_TeamDamage" Target_en_us "Team damage" }
+  CustomStringTableItem "{6BF452EB00004142}" { Id "GC-Report_Untreated" Target_en_us "Left untreated" }
+  CustomStringTableItem "{6BF452EB00004143}" { Id "GC-Report_PlayerDeaths" Target_en_us "Player deaths" }
+  CustomStringTableItem "{6BF452EB00004144}" { Id "GC-Report_AIDeaths" Target_en_us "AI deaths" }
+  CustomStringTableItem "{6BF452EB00004120}" { Id "GC-Report_Projectiles" Target_en_us "Projectiles" }
+  CustomStringTableItem "{6BF452EB00004121}" { Id "GC-Report_UnknownProjectile" Target_en_us "Unidentified projectile" }
+  CustomStringTableItem "{6BF452EB00004122}" { Id "GC-Report_Participants" Target_en_us "Participants" }
+  CustomStringTableItem "{6BF452EB00004123}" { Id "GC-Report_AIOnly" Target_en_us "AI only" }
+  CustomStringTableItem "{6BF452EB00004124}" { Id "GC-Report_Required" Target_en_us "Required" }
+  CustomStringTableItem "{6BF452EB00004125}" { Id "GC-Report_MixedForce" Target_en_us "%1 players + %2 AI" }
+  CustomStringTableItem "{6BF452EB00004106}" { Id "GC-Report_Grenades" Target_en_us "Grenades" }
+  CustomStringTableItem "{6BF452EB00004107}" { Id "GC-Report_Treatments" Target_en_us "Treatments" }
+  CustomStringTableItem "{6BF452EB00004108}" { Id "GC-Report_Combat" Target_en_us "Combat" }
+  CustomStringTableItem "{6BF452EB00004109}" { Id "GC-Report_Support" Target_en_us "Field support" }
+  CustomStringTableItem "{6BF452EB0000410A}" { Id "GC-Report_Survival" Target_en_us "Survival & movement" }
+  CustomStringTableItem "{6BF452EB0000410B}" { Id "GC-Report_Headshots" Target_en_us "Headshot kills" }
+  CustomStringTableItem "{6BF452EB0000410C}" { Id "GC-Report_Range" Target_en_us "Longest kill" }
+  CustomStringTableItem "{6BF452EB0000410D}" { Id "GC-Report_Streak" Target_en_us "Best kill streak" }
+  CustomStringTableItem "{6BF452EB0000410E}" { Id "GC-Report_UnconsciousAid" Target_en_us "Aid to downed troops" }
+  CustomStringTableItem "{6BF452EB0000410F}" { Id "GC-Report_Casualties" Target_en_us "Casualties loaded" }
+  CustomStringTableItem "{6BF452EB00004110}" { Id "GC-Report_Repairs" Target_en_us "Vehicles repaired" }
+  CustomStringTableItem "{6BF452EB00004111}" { Id "GC-Report_Explosives" Target_en_us "Mines & charges placed" }
+  CustomStringTableItem "{6BF452EB00004112}" { Id "GC-Report_Downs" Target_en_us "Times downed" }
+  CustomStringTableItem "{6BF452EB00004113}" { Id "GC-Report_Unconscious" Target_en_us "Time unconscious" }
+  CustomStringTableItem "{6BF452EB00004114}" { Id "GC-Report_Sprint" Target_en_us "Distance sprinted" }
+  CustomStringTableItem "{6BF452EB00004115}" { Id "GC-Report_Riding" Target_en_us "Time in vehicles" }
+  CustomStringTableItem "{6BF452EB00004100}" { Id "GC-Report_RequiredGoals" Target_en_us "Decided by required objectives" }
+  CustomStringTableItem "{6BF452EB0000407A}" { Id "GC-Report_OneLost" Target_en_us "1 player lost" }
+  CustomStringTableItem "{6BF452EB0000407B}" { Id "GC-Report_NoneLost" Target_en_us "No player losses" }
+  CustomStringTableItem "{6BF452EB0000407C}" { Id "GC-Report_AidMoment" Target_en_us "Gave %1 treatments to teammates" }
+  CustomStringTableItem "{6BF452EB0000407D}" { Id "GC-Report_RepairMoment" Target_en_us "Repaired %1 vehicles" }
+  CustomStringTableItem "{6BF452EB0000407E}" { Id "GC-Report_AssistMoment" Target_en_us "Assisted with %1 kills" }
+  CustomStringTableItem "{6BF452EB0000407F}" { Id "GC-Report_RangeMoment" Target_en_us "Landed a %1 m kill" }
+  CustomStringTableItem "{6BF452EB00004080}" { Id "GC-Report_RapidMoment" Target_en_us "%1 enemy kills in %2 s" }
+  CustomStringTableItem "{6BF452EB00004081}" { Id "GC-Report_CostlyWin" Target_en_us "Won with heavy losses" }
+  CustomStringTableItem "{6BF452EB00004082}" { Id "GC-Report_CostlyLoss" Target_en_us "The winning side took heavy losses" }
+  CustomStringTableItem "{6BF452EB00004083}" { Id "GC-Report_Aid" Target_en_us "Teammate treatments" }
+  CustomStringTableItem "{6BF452EB00004084}" { Id "GC-Report_SplitKills" Target_en_us "Player / AI kills" }
+  CustomStringTableItem "{6BF452EB0000406F}" { Id "GC-Report_PlayersLost" Target_en_us "%1 of %2 starting players lost" }
+  CustomStringTableItem "{6BF452EB00004070}" { Id "GC-Report_AILost" Target_en_us "%1 of %2 starting AI lost" }
+  CustomStringTableItem "{6BF452EB00004071}" { Id "GC-Report_CombinedLost" Target_en_us "%1 of %2 starting troops lost" }
+  CustomStringTableItem "{6BF452EB00004000}" { Id "GC-Report_AfterAction" Target_en_us "AFTER ACTION REPORT" }
+  CustomStringTableItem "{6BF452EB00004001}" { Id "GC-Report_Activity" Target_en_us "Activity log" }
+  CustomStringTableItem "{6BF452EB00004004}" { Id "GC-Report_AIKill" Target_en_us "AI kill" }
+  CustomStringTableItem "{6BF452EB00004005}" { Id "GC-Report_AIKills" Target_en_us "AI kills" }
+  CustomStringTableItem "{6BF452EB00004006}" { Id "GC-Report_Alive" Target_en_us "Time alive" }
+  CustomStringTableItem "{6BF452EB00004007}" { Id "GC-Report_AllEvents" Target_en_us "All events" }
+  CustomStringTableItem "{6BF452EB00004009}" { Id "GC-Report_Assists" Target_en_us "Assists" }
+  CustomStringTableItem "{6BF452EB0000400A}" { Id "GC-Report_Back" Target_en_us "Back" }
+  CustomStringTableItem "{6BF452EB0000400E}" { Id "GC-Report_Cancelled" Target_en_us "Cancelled" }
+  CustomStringTableItem "{6BF452EB0000400F}" { Id "GC-Report_Cause" Target_en_us "Cause" }
+  CustomStringTableItem "{6BF452EB00004010}" { Id "GC-Report_Civilians" Target_en_us "Civilians killed" }
+  CustomStringTableItem "{6BF452EB00004014}" { Id "GC-Report_Completed" Target_en_us "Completed" }
+  CustomStringTableItem "{6BF452EB00004015}" { Id "GC-Report_CostlyDraw" Target_en_us "Costly draw" }
+  CustomStringTableItem "{6BF452EB00004017}" { Id "GC-Report_Damage" Target_en_us "Damage" }
+  CustomStringTableItem "{6BF452EB00004018}" { Id "GC-Report_DamageDealt" Target_en_us "Damage dealt" }
+  CustomStringTableItem "{6BF452EB00004019}" { Id "GC-Report_DamageReceived" Target_en_us "Damage received" }
+  CustomStringTableItem "{6BF452EB0000401A}" { Id "GC-Report_Death" Target_en_us "Death" }
+  CustomStringTableItem "{6BF452EB0000401B}" { Id "GC-Report_Deaths" Target_en_us "Deaths" }
+  CustomStringTableItem "{6BF452EB0000401C}" { Id "GC-Report_Defeat" Target_en_us "Defeat" }
+  CustomStringTableItem "{6BF452EB0000401D}" { Id "GC-Report_Draw" Target_en_us "Draw" }
+  CustomStringTableItem "{6BF452EB00004020}" { Id "GC-Report_Event" Target_en_us "Event" }
+  CustomStringTableItem "{6BF452EB00004021}" { Id "GC-Report_Faction" Target_en_us "Faction" }
+  CustomStringTableItem "{6BF452EB00004022}" { Id "GC-Report_Failed" Target_en_us "Failed" }
+  CustomStringTableItem "{6BF452EB00004025}" { Id "GC-Report_From" Target_en_us "From" }
+  CustomStringTableItem "{6BF452EB00004028}" { Id "GC-Report_Incomplete" Target_en_us "Incomplete" }
+  CustomStringTableItem "{6BF452EB00004029}" { Id "GC-Report_Kill" Target_en_us "Kill" }
+  CustomStringTableItem "{6BF452EB0000402A}" { Id "GC-Report_Kills" Target_en_us "Kills" }
+  CustomStringTableItem "{6BF452EB0000402C}" { Id "GC-Report_Loading" Target_en_us "Loading…" }
+  CustomStringTableItem "{6BF452EB0000402D}" { Id "GC-Report_LogMissing" Target_en_us "Activity log unavailable" }
+  CustomStringTableItem "{6BF452EB00004030}" { Id "GC-Report_LossEstimate" Target_en_us "Based on starting force losses" }
+  CustomStringTableItem "{6BF452EB00004031}" { Id "GC-Report_MajorDefeat" Target_en_us "Major defeat" }
+  CustomStringTableItem "{6BF452EB00004032}" { Id "GC-Report_MajorVictory" Target_en_us "Major victory" }
+  CustomStringTableItem "{6BF452EB00004035}" { Id "GC-Report_MissionRuling" Target_en_us "Mission decision" }
+  CustomStringTableItem "{6BF452EB00004036}" { Id "GC-Report_Name" Target_en_us "Name" }
+  CustomStringTableItem "{6BF452EB00004037}" { Id "GC-Report_Newer" Target_en_us "Newer" }
+  CustomStringTableItem "{6BF452EB00004038}" { Id "GC-Report_NoDecision" Target_en_us "Inconclusive" }
+  CustomStringTableItem "{6BF452EB00004039}" { Id "GC-Report_NoEvents" Target_en_us "No matching events" }
+  CustomStringTableItem "{6BF452EB0000403A}" { Id "GC-Report_NoIncidents" Target_en_us "No incidents recorded" }
+  CustomStringTableItem "{6BF452EB0000403B}" { Id "GC-Report_NoStats" Target_en_us "No statistics recorded" }
+  CustomStringTableItem "{6BF452EB0000403C}" { Id "GC-Report_Objectives" Target_en_us "Objectives" }
+  CustomStringTableItem "{6BF452EB0000403D}" { Id "GC-Report_ObjectiveScore" Target_en_us "Based on objectives" }
+  CustomStringTableItem "{6BF452EB0000403E}" { Id "GC-Report_Older" Target_en_us "Older" }
+  CustomStringTableItem "{6BF452EB00004040}" { Id "GC-Report_OtherDeaths" Target_en_us "Other deaths" }
+  CustomStringTableItem "{6BF452EB00004041}" { Id "GC-Report_Overview" Target_en_us "Overview" }
+  CustomStringTableItem "{6BF452EB00004042}" { Id "GC-Report_PageMissing" Target_en_us "Page unavailable" }
+  CustomStringTableItem "{6BF452EB00004043}" { Id "GC-Report_Partial" Target_en_us "Partial report" }
+  CustomStringTableItem "{6BF452EB00004046}" { Id "GC-Report_Player" Target_en_us "Player" }
+  CustomStringTableItem "{6BF452EB00004048}" { Id "GC-Report_PlayerKills" Target_en_us "Player kills" }
+  CustomStringTableItem "{6BF452EB00004049}" { Id "GC-Report_PlayerMissing" Target_en_us "Player unavailable" }
+  CustomStringTableItem "{6BF452EB0000404A}" { Id "GC-Report_Players" Target_en_us "Players" }
+  CustomStringTableItem "{6BF452EB0000404C}" { Id "GC-Report_PyrrhicDefeat" Target_en_us "Pyrrhic defeat" }
+  CustomStringTableItem "{6BF452EB0000404D}" { Id "GC-Report_PyrrhicVictory" Target_en_us "Pyrrhic victory" }
+  CustomStringTableItem "{6BF452EB0000404F}" { Id "GC-Report_RecentMission" Target_en_us "Most recent 4,096 combat events" }
+  CustomStringTableItem "{6BF452EB00004050}" { Id "GC-Report_RecentPlayer" Target_en_us "Most recent 256 combat events" }
+  CustomStringTableItem "{6BF452EB00004058}" { Id "GC-Report_Search" Target_en_us "Find player or faction" }
+  CustomStringTableItem "{6BF452EB0000405B}" { Id "GC-Report_Sort" Target_en_us "Sort by name" }
+  CustomStringTableItem "{6BF452EB0000405E}" { Id "GC-Report_TeamKill" Target_en_us "Team kill" }
+  CustomStringTableItem "{6BF452EB0000405F}" { Id "GC-Report_TeamKills" Target_en_us "Team kills" }
+  CustomStringTableItem "{6BF452EB00004060}" { Id "GC-Report_Time" Target_en_us "Time" }
+  CustomStringTableItem "{6BF452EB00004061}" { Id "GC-Report_To" Target_en_us "To" }
+  CustomStringTableItem "{6BF452EB00004062}" { Id "GC-Report_Unavailable" Target_en_us "Report unavailable" }
+  CustomStringTableItem "{6BF452EB00004066}" { Id "GC-Report_Victims" Target_en_us "Victim" }
+  CustomStringTableItem "{6BF452EB00004067}" { Id "GC-Report_Victory" Target_en_us "Victory" }
+  CustomStringTableItem "{6BF452EB00004068}" { Id "GC-Report_Vote" Target_en_us "Mission vote" }
+  CustomStringTableItem "{6BF452EB00004069}" { Id "GC-Report_VoteResult" Target_en_us "Vote result" }
+  CustomStringTableItem "{6BF452EB0000406B}" { Id "GC-Report_YourStats" Target_en_us "Your stats" }
   CustomStringTableItem "{6BF452EB00002F50}" { Id "GC-Event_Active" Target_en_us "EVENT LOADED" }
   CustomStringTableItem "{6BF452EB00002F51}" { Id "GC-Event_Named" Target_en_us "EVENT · %1" }
   CustomStringTableItem "{6BF452EB00002F52}" { Id "GC-Event_Reserved" Target_en_us "Reserved" }

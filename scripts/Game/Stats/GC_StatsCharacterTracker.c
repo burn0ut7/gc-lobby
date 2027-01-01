@@ -256,6 +256,8 @@ class GC_StatsCharacterTracker
 		m_Record.SetMeasuredLife(m_Stats.GetDuration(), state, !isJIP && previous != state);
 		if (!isJIP && previous == ECharacterLifeState.ALIVE && state == ECharacterLifeState.INCAPACITATED)
 			m_Stats.RecordDown(m_Character, false);
+		else if (state == ECharacterLifeState.ALIVE)
+			m_Stats.CancelAidWatch(m_Character);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -403,7 +405,8 @@ class GC_StatsCharacterTracker
 		else
 			m_Record.m_iShots++;
 		GC_StatsService service = m_Record.CurrentService();
-		if (service && inMatch && ControlsBody())
+		bool active = service && inMatch && ControlsBody();
+		if (active)
 		{
 			if (!grenade)
 				service.RecordShot(weapon);
@@ -426,7 +429,7 @@ class GC_StatsCharacterTracker
 				shot.m_sActorName = players.GetPlayerName(playerId);
 			}
 		}
-		GC_StatsAmmunition.Record(m_Stats, m_Record.m_ActiveAssignment, weapon, projectile, true, shot);
+		GC_StatsAmmunition.Record(m_Stats, m_Record.m_ActiveAssignment, weapon, projectile, true, active, shot);
 		if (shot)
 			m_Logs.RecordShot(shot, playerId, weapon, projectile);
 	}
@@ -449,6 +452,9 @@ class GC_StatsCharacterTracker
 			return;
 		m_Stats.EnsureAssignment(m_iPlayerId, m_Record);
 		SCR_EConsumableType type = consumable.GetConsumableType();
+		if (type == SCR_EConsumableType.BANDAGE || type == SCR_EConsumableType.TOURNIQUET
+			|| type == SCR_EConsumableType.SALINE || type == SCR_EConsumableType.MORPHINE)
+			m_Stats.CancelAidWatch(target);
 		// Keep the legacy "other player" counter independent of faction.
 		if (!self && type == SCR_EConsumableType.BANDAGE)
 			m_Record.m_iBandagesOthers++;

@@ -6,6 +6,7 @@ class GC_StatsAIDamageTracker
 	protected Vehicle m_Vehicle;
 	protected SCR_CharacterControllerComponent m_Controller;
 	protected SCR_DamageManagerComponent m_Damage;
+	protected EventHandlerManagerComponent m_Events;
 	protected int m_iLastInstigator;
 	protected float m_fLastImpact = -1;
 
@@ -18,6 +19,9 @@ class GC_StatsAIDamageTracker
 		ChimeraCharacter body = ChimeraCharacter.Cast(character);
 		if (body)
 		{
+			m_Events = EventHandlerManagerComponent.Cast(body.FindComponent(EventHandlerManagerComponent));
+			if (m_Events)
+				m_Events.RegisterScriptHandler("OnGrenadeThrown", this, OnThrown);
 			m_Controller = SCR_CharacterControllerComponent.Cast(body.GetCharacterController());
 			if (m_Controller)
 				m_Controller.m_OnLifeStateChanged.Insert(OnLifeStateChanged);
@@ -30,6 +34,9 @@ class GC_StatsAIDamageTracker
 	//------------------------------------------------------------------------------------------------
 	void Detach()
 	{
+		if (m_Events)
+			m_Events.RemoveScriptHandler("OnGrenadeThrown", this, OnThrown);
+		m_Events = null;
 		if (m_Damage)
 			m_Damage.GetOnDamage().Remove(OnDamage);
 		if (m_Controller)
@@ -39,6 +46,13 @@ class GC_StatsAIDamageTracker
 		m_Damage = null;
 		m_Character = null;
 		m_Stats = null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnThrown(int playerId, BaseWeaponComponent weapon, IEntity projectile)
+	{
+		if (m_Stats && playerId <= 0)
+			m_Stats.RecordAIThrow(m_Character, weapon, projectile);
 	}
 
 	//------------------------------------------------------------------------------------------------

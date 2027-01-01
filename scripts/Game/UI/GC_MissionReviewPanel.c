@@ -6,6 +6,7 @@ class GC_MissionReviewPanel
 	protected SCR_ButtonTextComponent m_Down;
 	protected SCR_ButtonTextComponent m_Send;
 	protected SCR_ButtonTextComponent m_Retry;
+	protected SCR_ButtonTextComponent m_Connect;
 	protected MultilineEditBoxWidget m_Comment;
 	protected Widget m_Input;
 	protected TextWidget m_Label;
@@ -29,16 +30,14 @@ class GC_MissionReviewPanel
 		m_Down = SCR_ButtonTextComponent.GetButtonText("ReviewDown", root);
 		m_Send = SCR_ButtonTextComponent.GetButtonText("ReviewConfirm", root);
 		m_Retry = SCR_ButtonTextComponent.GetButtonText("ReviewRefresh", root);
+		m_Connect = SCR_ButtonTextComponent.GetButtonText("ReviewConnect", root);
+		m_Connect.SetText("#GC-Review_Open");
+		m_Connect.m_OnClicked.Insert(Act);
 		m_Up.m_OnClicked.Insert(Act);
 		m_Down.m_OnClicked.Insert(Act);
 		m_Retry.m_OnClicked.Insert(Act);
 		m_Send.m_OnClicked.Insert(Act);
 		m_Retry.SetText("#GC-Review_Retry");
-		SCR_MissionHeader header = SCR_MissionHeader.Cast(GetGame().GetMissionHeader());
-		TextWidget title = TextWidget.Cast(root.FindAnyWidget("ReviewTitle"));
-		title.SetText("#GC-Review_Title");
-		if (header && !header.m_sName.IsEmpty())
-			title.SetText(header.m_sName);
 		if (m_Controller)
 			m_Controller.m_GC_OnMissionReview.Insert(Receive);
 	}
@@ -60,6 +59,7 @@ class GC_MissionReviewPanel
 		m_Down.m_OnClicked.Remove(Act);
 		m_Send.m_OnClicked.Remove(Act);
 		m_Retry.m_OnClicked.Remove(Act);
+		m_Connect.m_OnClicked.Remove(Act);
 		m_Controller = null;
 	}
 
@@ -87,6 +87,14 @@ class GC_MissionReviewPanel
 	{
 		if (m_bPending || !m_Controller)
 			return;
+		if (clicked == m_Connect)
+		{
+			GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+			if (m_sState == "link" && mode && mode.GetState() == SCR_EGameModeState.POSTGAME
+				&& GetGame().GetPlayerController() == m_Controller && m_Connect.GetRootWidget().IsVisibleInHierarchy())
+				OpenConnections();
+			return;
+		}
 		if (clicked == m_Retry)
 		{
 			Open();
@@ -125,6 +133,15 @@ class GC_MissionReviewPanel
 		}
 		else if (m_sState == "ready" && !m_sChoice.IsEmpty())
 			Request(m_sChoice, comment);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Keep this address fixed. No player, session or mission data go to the browser.
+	protected void OpenConnections()
+	{
+		PlatformService platform = GetGame().GetPlatformService();
+		if (platform)
+			platform.OpenBrowser("https://new.globalconflicts.net/account.html#connections");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -178,7 +195,8 @@ class GC_MissionReviewPanel
 		bool ready = m_sState == "ready";
 		bool reviewed = m_sState == "reviewed";
 		bool canWrite = (ready || reviewed) && m_bCanComment;
-		bool showCounts = ready || reviewed || m_sState == "link" || m_sState == "restricted";
+		bool link = m_sState == "link";
+		bool showCounts = ready || reviewed || ((link || m_sState == "restricted") && (m_iUp > 0 || m_iDown > 0));
 		m_Up.GetRootWidget().SetVisible(showCounts);
 		m_Down.GetRootWidget().SetVisible(showCounts);
 		m_Up.SetText(m_iUp.ToString());
@@ -192,6 +210,28 @@ class GC_MissionReviewPanel
 		m_Send.GetRootWidget().SetVisible(ready || canWrite);
 		m_Send.SetEnabled(!m_bPending && ((ready && !m_sChoice.IsEmpty()) || (reviewed && canWrite)));
 		m_Retry.GetRootWidget().SetVisible(!ready && !reviewed && !m_bPending);
+		m_Connect.GetRootWidget().SetVisible(link && !m_bPending);
+
+		float top = 0.012;
+		if (showCounts)
+			top = 0.14;
+		if (canWrite)
+			top = 0.49;
+		FrameSlot.SetAnchorMin(m_Send.GetRootWidget(), 0, top);
+		FrameSlot.SetAnchorMax(m_Send.GetRootWidget(), 0.32, top + 0.084);
+		if (ready || canWrite)
+			top += 0.105;
+		FrameSlot.SetAnchorMin(m_Status, 0, top);
+		FrameSlot.SetAnchorMax(m_Status, 1, top + 0.084);
+
+		float retryLeft;
+		if (link)
+			retryLeft = 0.294;
+		FrameSlot.SetAnchorMin(m_Connect.GetRootWidget(), 0, top + 0.10);
+		FrameSlot.SetAnchorMax(m_Connect.GetRootWidget(), 0.27, top + 0.184);
+		FrameSlot.SetAnchorMin(m_Retry.GetRootWidget(), retryLeft, top + 0.10);
+		FrameSlot.SetAnchorMax(m_Retry.GetRootWidget(), retryLeft + 0.24, top + 0.184);
+
 		m_Label.SetText("#GC-Review_Note");
 		m_Send.SetText("#GC-Review_Post");
 		if (reviewed)

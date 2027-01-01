@@ -1,0 +1,26 @@
+SizeLayoutWidgetClass {
+ Name "ReportFigure"
+ Slot LayoutSlot { HorizontalAlign 3 }
+ AllowHeightOverride 1 HeightOverride 33
+ "Ignore Cursor" 1
+ {
+  FrameWidgetClass {
+   Name "FigureTexts" Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 3 }
+   "Ignore Cursor" 1
+   {
+    TextWidgetClass {
+     Name "FigureLabel" Text ""
+     Slot FrameWidgetSlot { Anchor 0 0 .79 1 OffsetLeft 0 OffsetTop 0 OffsetRight 4 OffsetBottom 0 }
+     Color .82 .85 .87 1 "Font Size" 21 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+    }
+    TextWidgetClass {
+     Name "FigureValue" Text ""
+     Slot FrameWidgetSlot { Anchor .79 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+     Color 1 1 1 1 "Font Size" 21 "Min Font Size" 17 "Vertical Alignment" Center "Horizontal Alignment" Right "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+    }
+   }
+  }
+ }
+}

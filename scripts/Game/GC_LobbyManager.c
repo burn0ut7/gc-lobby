@@ -7,6 +7,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	[Attribute("", UIWidgets.Object, "Add a mission event with conditions and actions. No conditions means always true. Top-level events with no conditions run at match start. Add Game Mode State to require a particular phase.", category: "GC Lobby")]
 	protected ref array<ref GC_EventDefinition> m_aMissionEvents;
 
+	[Attribute("", UIWidgets.Object, "Faction tasks shown in briefing, the native task journal and debrief. Update them from mission events with Objective Action.", category: "GC Lobby")]
+	protected ref array<ref GC_MissionObjective> m_aObjectives;
+
+	[Attribute("", UIWidgets.Object, "Optional debrief grading. Explicit mission results take precedence. Defaults use objective scores, then a two-sided starting loss estimate.", category: "GC Lobby")]
+	protected ref GC_ResultRules m_ResultRules;
+
 	[Attribute("", UIWidgets.Object, "Optional mission memory. Each flag remembers accepted calls. Set Repeatable and Conditions to control future calls; Call Flag notifies dependent events and flags.", category: "GC Lobby")]
 	protected ref array<ref GC_MissionFlag> m_aMissionFlags;
 
@@ -333,10 +339,13 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	protected void UpdateMissionGameState(SCR_EGameModeState state)
 	{
-		if (!HasMissionRuleAuthority() || !m_bMissionEventsEnabled || state != GetLobbyPhase())
+		if (!HasMissionRuleAuthority() || state != GetLobbyPhase())
+			return;
+		// The debrief needs the same starting cohort even on missions with events disabled.
+		CaptureMissionCasualties(state);
+		if (!m_bMissionEventsEnabled)
 			return;
 		StartMissionRules();
-		CaptureMissionCasualties(state);
 		if (m_MissionRuleEngine)
 			m_MissionRuleEngine.SetGameModeState(state, (GetGame().GetWorld().GetWorldTime() - m_fMissionRulesStartedAt) * 0.001);
 	}
@@ -400,6 +409,8 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			m_MissionRuleEngine.Stop();
 			m_MissionRuleEngine.m_OnStateChanged.Remove(PublishMissionStateChanged);
 		}
+		if (GetGame())
+			GetGame().GetCallqueue().Remove(RecordReinforcement);
 		m_MissionCasualties = null;
 	}
 
@@ -553,6 +564,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		}
 		else
 			GC_LobbyManager.Cast(this).GC_StartAuthoredRespawns();
+		GC_LobbyManager.Cast(this).GC_ObjectivePhase(state);
 		UpdateMissionGameState(state);
 
 		string role = "proxy";
@@ -842,13 +854,6 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return false;
 		}
 
-		if (!message.IsEmpty())
-		{
-			GC_RuleAction notification = new GC_RuleAction();
-			notification.m_sTextOrName = message;
-			notification.m_sMessageTitle = GC_MissionResult.Title(resolvedEndData);
-			GC_LobbyManager.Cast(this).GC_SendMissionMessage(notification);
-		}
 		return true;
 	}
 
@@ -1080,6 +1085,11 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			EntitySpawnParams params = new EntitySpawnParams();
 			params.TransformMode = ETransformMode.WORLD;
 			vector spawnPosition = GetOwner().GetOrigin() + Vector(playerId, 0, 0);
+			// Keep the new invisible radio body in streaming range of the final view.
+			// Never reposition the character or an existing spectator.
+			IEntity previous = playerController.GetControlledEntity();
+			if (phase == SCR_EGameModeState.POSTGAME && previous && !previous.FindComponent(GC_LobbySpectatorBodyComponent))
+				spawnPosition = previous.GetOrigin();
 			while (!IsSpectatorPositionFree(spawnPosition))
 				spawnPosition[0] = spawnPosition[0] + 1;
 			params.Transform[3] = spawnPosition;
@@ -1388,6 +1398,9 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 		GC_LobbyPlayerController controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerManager().GetPlayerController(playerId));
 		if (!controller || !controller.SetLobbyControlledEntity(slot.GetEntity(), false))
 			return false;
+
+		if (m_MissionCasualties && GetLobbyPhase() == SCR_EGameModeState.GAME)
+			m_MissionCasualties.RecordParticipant(slot.GetEntity(), playerId);
 
 		IEntity spectator = m_mLobbySpectators.Get(playerId);
 		if (!spectator)
@@ -1722,6 +1735,29 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			QueuePlayerCatchUp(playerId);
 	}
 
+	override void OnControllableSpawned(IEntity entity)
+	{
+		super.OnControllableSpawned(entity);
+		if (m_MissionCasualties && HasMissionRuleAuthority() && GetLobbyPhase() == SCR_EGameModeState.GAME
+			&& ChimeraCharacter.Cast(entity) && !entity.FindComponent(GC_LobbySpectatorBodyComponent))
+			GetGame().GetCallqueue().CallLater(RecordReinforcement, 0, false, entity);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RecordReinforcement(IEntity entity)
+	{
+		if (!entity || !m_MissionCasualties || !HasMissionRuleAuthority() || GetLobbyPhase() != SCR_EGameModeState.GAME
+			|| GetSlotByEntity(entity) || GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(entity) > 0)
+			return;
+		AIControlComponent control = AIControlComponent.Cast(entity.FindComponent(AIControlComponent));
+		if (!control || !control.GetAIAgent())
+			return;
+		SCR_AIGroup group = SCR_AIGroup.Cast(control.GetAIAgent().GetParentGroup());
+		if (!group || !group.IsPlayable())
+			m_MissionCasualties.RecordParticipant(entity, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OnControllableDestroyed(notnull SCR_InstigatorContextData instigatorContextData)
 	{
 		super.OnControllableDestroyed(instigatorContextData);
@@ -1730,8 +1766,9 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 			return;
 
 		IEntity victim = instigatorContextData.GetVictimEntity();
-		bool casualtyChanged = HasMissionRuleAuthority() && m_bMissionEventsEnabled && GetLobbyPhase() == SCR_EGameModeState.GAME
-			&& m_MissionRuleEngine && m_MissionRuleEngine.IsRunning() && m_MissionCasualties && m_MissionCasualties.RecordDeath(victim, this, instigatorContextData.GetVictimPlayerID());
+		bool recorded = HasMissionRuleAuthority() && GetLobbyPhase() == SCR_EGameModeState.GAME
+			&& m_MissionCasualties && m_MissionCasualties.RecordDeath(victim, this, instigatorContextData.GetVictimPlayerID());
+		bool casualtyChanged = recorded && m_bMissionEventsEnabled && m_MissionRuleEngine && m_MissionRuleEngine.IsRunning();
 		GC_Slot slot = m_Roster.GetSlotByEntity(victim);
 		if (!slot)
 		{

@@ -1,0 +1,47 @@
+FrameWidgetClass {
+ Name "PostmatchClock"
+ "Ignore Cursor" 1
+ {
+  TextWidgetClass {
+   Name "MatchDuration" Text ""
+   Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 144 OffsetBottom 0 }
+   "Font Size" 24 "Min Font Size" 18
+   FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+   "Vertical Alignment" Center "Horizontal Alignment" Right "Ignore Cursor" 1
+  }
+  HorizontalLayoutWidgetClass {
+   Name "PlayerCount"
+   "Is Visible" 0
+   Slot FrameWidgetSlot {
+    Anchor 1 0 1 1
+    OffsetLeft -115
+    OffsetTop 0
+    OffsetRight 0
+    OffsetBottom 0
+   }
+   {
+    TextWidgetClass {
+     Name "PlayerCountText"
+     Slot LayoutSlot {
+      VerticalAlign 1
+      SizeMode Fill
+      Padding 0 0 6 0
+     }
+     Text ""
+     "Font Size" 22
+     "Horizontal Alignment" Right
+     "Vertical Alignment" Center
+    }
+    ImageWidgetClass {
+     Name "PlayerIcon"
+     Slot LayoutSlot {
+      VerticalAlign 1
+     }
+     Texture "{2EFEA2AF1F38E7F0}UI/Textures/Icons/icons_wrapperUI-64.imageset"
+     Image "global"
+     Size 48 48
+    }
+   }
+  }
+ }
+}

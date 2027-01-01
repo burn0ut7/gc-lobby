@@ -1,91 +1,46 @@
-//! One player's kills of teammates and civilians.
+//! One row per pair of human players. Repeated hits share a row.
 class GC_IncidentEntry
 {
+	string m_sActor;
 	string m_sName;
 	string m_sFaction;
+	string m_sVictim;
 	int m_iTeamKills;
 	int m_iCivilians;
-	int m_iAITeammates;
-	int m_iAICivilians;
-	ref array<string> m_aVictims = {};
-	ref array<int> m_aVictimCounts = {};
+	int m_iUntreated;
+	float m_fDamage;
 
 	//------------------------------------------------------------------------------------------------
-	void AddVictim(string name)
+	bool Before(GC_IncidentEntry other)
 	{
-		int index = m_aVictims.Find(name);
-		if (index < 0)
-		{
-			m_aVictims.Insert(name);
-			m_aVictimCounts.Insert(1);
-			return;
-		}
-		m_aVictimCounts[index] = m_aVictimCounts[index] + 1;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Names players and only counts AI, for example "Smith x2, Jones, 3 AI teammates".
-	string VictimText(int limit)
-	{
-		array<string> parts = {};
-		int unnamed;
-		foreach (int i, string name : m_aVictims)
-		{
-			if (i >= limit)
-			{
-				unnamed++;
-				continue;
-			}
-			if (m_aVictimCounts[i] > 1)
-				name += " x" + m_aVictimCounts[i].ToString();
-			parts.Insert(name);
-		}
-		if (unnamed == 1)
-			parts.Insert("1 more player");
-		else if (unnamed > 1)
-			parts.Insert(string.Format("%1 more players", unnamed));
-		if (m_iAITeammates == 1)
-			parts.Insert("1 AI teammate");
-		else if (m_iAITeammates > 1)
-			parts.Insert(string.Format("%1 AI teammates", m_iAITeammates));
-		if (m_iAICivilians == 1)
-			parts.Insert("1 AI civilian");
-		else if (m_iAICivilians > 1)
-			parts.Insert(string.Format("%1 AI civilians", m_iAICivilians));
-
-		string text;
-		foreach (int j, string part : parts)
-		{
-			if (j > 0)
-				text += ", ";
-			text += part;
-		}
-		return text;
+		int kills = m_iTeamKills + m_iCivilians;
+		int theirKills = other.m_iTeamKills + other.m_iCivilians;
+		if (kills != theirKills)
+			return kills > theirKills;
+		if (m_iUntreated != other.m_iUntreated)
+			return m_iUntreated > other.m_iUntreated;
+		return m_fDamage > other.m_fDamage;
 	}
 }
 
-[ComponentEditorProps(category: "GC Lobby/Mission", description: "Optional debrief page. Lists the players who killed teammates or civilians.")]
+[ComponentEditorProps(category: "GC Lobby/Mission", description: "Debrief player-to-player team kills, friendly damage, untreated bleed-outs and civilian deaths.")]
 class GC_IncidentReportComponentClass : SCR_BaseGameModeComponentClass
 {
 }
 
-//! Opt-in: the debrief has no incident page unless a mission adds this to its GC_LobbyGameMode.
-//! The server tallies Lobby's recorded deaths during Match; clients read the result through the debrief reports.
+//! Match-only evidence. The sealed debrief uses the ordinary report queue, never the website or live roster.
 class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 {
-	[Attribute("Incident report", UIWidgets.EditBox, "Name of the debrief page.")]
+	[Attribute("", UIWidgets.EditBox, "Custom page title. Leave empty for Shame.")]
 	protected string m_sTitle;
 
-	[Attribute("CIV", UIWidgets.EditBox, "Faction whose members count as civilians.")]
+	[Attribute("CIV", UIWidgets.EditBox, "Faction whose human players count as civilians. Leave empty to omit civilian deaths.")]
 	protected FactionKey m_sCivilianFaction;
 
 	protected ref map<string, ref GC_IncidentEntry> m_mEntries = new map<string, ref GC_IncidentEntry>();
 	protected ref array<GC_IncidentEntry> m_aRanked;
+	protected ref map<string, ref GC_UntreatedCasualty> m_mPatients = new map<string, ref GC_UntreatedCasualty>();
 	protected GC_SessionLogComponent m_Logs;
-
-	protected static const int MAX_VICTIMS = 12;
-	protected static const int NAME_LENGTH = 40;
-	protected static const int PAGE_PAYLOAD = 3200;
 
 	//------------------------------------------------------------------------------------------------
 	static GC_IncidentReportComponent GetInstance()
@@ -99,6 +54,8 @@ class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 	//------------------------------------------------------------------------------------------------
 	string GetTitle()
 	{
+		if (m_sTitle.IsEmpty())
+			return "#GC-Report_Shame";
 		return m_sTitle;
 	}
 
@@ -108,80 +65,134 @@ class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 		super.OnWorldPostProcess(world);
 		if (SCR_Global.IsEditMode() || !Replication.IsServer() || GetInstance() != this)
 			return;
-		// Null when the server has turned statistics off.
 		m_Logs = GC_SessionLogComponent.GetInstance();
 		if (m_Logs)
 			m_Logs.m_OnDeathRecorded.Insert(OnDeathRecorded);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Lobby has already settled who gets the credit, including bleeding out and disconnected attackers.
-	protected void OnDeathRecorded(GC_SessionEvent death)
+	protected bool PlayerPair(GC_SessionEvent incident)
 	{
-		if (!death || m_pGameMode.GetState() != SCR_EGameModeState.GAME)
-			return;
-		if (death.m_sActorKind != "player" || death.m_sActor.IsEmpty() || death.m_sActor == death.m_sTarget)
-			return;
-		string killerFaction = death.m_sActorFaction;
-		// The killer's body can be gone, for example when a grenade outlives its thrower.
-		if (killerFaction.IsEmpty() && death.m_LastDamage && death.m_LastDamage.m_sActor == death.m_sActor)
-			killerFaction = death.m_LastDamage.m_sActorFaction;
-		if (killerFaction.IsEmpty() || death.m_sTargetFaction.IsEmpty())
-			return;
-		bool civilian = death.m_sTargetFaction == m_sCivilianFaction;
-		// Civilian players fighting each other are not listed; mission rules can allow it.
-		if (killerFaction == m_sCivilianFaction || (!civilian && killerFaction != death.m_sTargetFaction))
-			return;
-
-		GC_IncidentEntry entry = m_mEntries.Get(death.m_sActor);
-		if (!entry)
-		{
-			entry = new GC_IncidentEntry();
-			m_mEntries.Set(death.m_sActor, entry);
-		}
-		entry.m_sFaction = killerFaction;
-		if (!death.m_sActorName.IsEmpty())
-			entry.m_sName = GC_DebriefText.Short(death.m_sActorName, NAME_LENGTH);
-
-		bool named = death.m_sTargetKind == "player" && !death.m_sTargetName.IsEmpty();
-		string victim = GC_DebriefText.Short(death.m_sTargetName, NAME_LENGTH);
-		if (civilian)
-		{
-			entry.m_iCivilians++;
-			if (named)
-				entry.AddVictim(victim + " (civilian)");
-			else
-				entry.m_iAICivilians++;
-			return;
-		}
-		entry.m_iTeamKills++;
-		if (named)
-			entry.AddVictim(victim);
-		else
-			entry.m_iAITeammates++;
+		return incident.m_sActorKind == "player" && incident.m_sTargetKind == "player"
+			&& !incident.m_sActor.IsEmpty() && !incident.m_sTarget.IsEmpty() && incident.m_sActor != incident.m_sTarget;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Five fields per player: name, faction, team kills, civilians killed and victims.
+	protected GC_IncidentEntry Entry(string actor, string name, string faction, GC_SessionEvent incident)
+	{
+		string key = actor + "\n" + faction + "\n" + incident.m_sTarget;
+		GC_IncidentEntry entry = m_mEntries.Get(key);
+		if (!entry)
+		{
+			entry = new GC_IncidentEntry();
+			entry.m_sActor = actor;
+			entry.m_sFaction = faction;
+			entry.m_sVictim = GC_DebriefText.Short(incident.m_sTargetName, 40);
+			m_mEntries.Set(key, entry);
+		}
+		if (!name.IsEmpty())
+			entry.m_sName = GC_DebriefText.Short(name, 40);
+		return entry;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Down(IEntity victim)
+	{
+		int id = GetGame().GetPlayerManager().GetPlayerIdFromControlledEntity(victim);
+		SCR_ChimeraCharacter patient = SCR_ChimeraCharacter.Cast(victim);
+		if (!m_Logs || !patient || id <= 0 || patient.FindComponent(GC_LobbySpectatorBodyComponent))
+			return;
+		m_mPatients.Set(victim.GetID().ToString(), new GC_UntreatedCasualty(patient, id));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Cancel(IEntity victim)
+	{
+		if (victim && !m_mPatients.IsEmpty())
+			m_mPatients.Remove(victim.GetID().ToString());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void Sample(float now)
+	{
+		for (int i = m_mPatients.Count() - 1; i >= 0; i--)
+		{
+			if (!m_mPatients.GetElement(i).Sample(now))
+				m_mPatients.Remove(m_mPatients.GetKey(i));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! RecordImpact already excludes self damage from friendly credit, bleeding ticks and forced deaths.
+	void Impact(GC_SessionEvent hit, bool friendly)
+	{
+		GC_UntreatedCasualty patient = m_mPatients.Get(hit.m_sTargetEntity);
+		if (patient && patient.m_iDownFrame != GetGame().GetWorld().GetFrameNumber())
+			m_mPatients.Remove(hit.m_sTargetEntity);
+		if (!friendly || !PlayerPair(hit) || hit.m_sActorFaction.IsEmpty() || hit.m_sTargetFaction.IsEmpty())
+			return;
+		GC_IncidentEntry row = Entry(hit.m_sActor, hit.m_sActorName, hit.m_sActorFaction, hit);
+		row.m_fDamage += hit.m_fDamage;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void LeftUntreated(GC_StatsPlayer player, string faction, GC_SessionEvent death)
+	{
+		GC_IncidentEntry row = Entry(player.m_sIdentity, player.m_sName, faction, death);
+		row.m_iUntreated++;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Lobby has settled kill credit. Only the actual medical cause can resolve an aid opportunity.
+	protected void OnDeathRecorded(GC_SessionEvent death)
+	{
+		if (!death || !Replication.IsServer() || GetInstance() != this || m_pGameMode.GetState() != SCR_EGameModeState.GAME)
+			return;
+		GC_UntreatedCasualty patient = m_mPatients.Get(death.m_sTargetEntity);
+		if (patient)
+		{
+			GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
+			if (stats && stats.InMatch())
+				patient.Resolve(this, death, stats);
+			m_mPatients.Remove(death.m_sTargetEntity);
+		}
+		if (!PlayerPair(death))
+			return;
+		string faction = death.m_sActorFaction;
+		if (faction.IsEmpty() && death.m_LastDamage && death.m_LastDamage.m_sActor == death.m_sActor)
+			faction = death.m_LastDamage.m_sActorFaction;
+		if (faction.IsEmpty() || death.m_sTargetFaction.IsEmpty())
+			return;
+		bool civilian = death.m_sTargetFaction == m_sCivilianFaction && faction != m_sCivilianFaction;
+		if (!civilian && faction != death.m_sTargetFaction && !(death.m_iRelation & SCR_ECharacterDeathStatusRelations.KILLED_BY_FRIENDLY_PLAYER))
+			return;
+		GC_IncidentEntry row = Entry(death.m_sActor, death.m_sActorName, faction, death);
+		if (civilian)
+			row.m_iCivilians++;
+		else
+			row.m_iTeamKills++;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only display names and sealed player ordinals leave the server.
 	void ReadIncidents(int cursor, notnull array<string> rows, out int next, out string status)
 	{
 		next = -1;
 		status = string.Empty;
-		if (!m_Logs)
+		GC_MissionStatsComponent stats = GC_MissionStatsComponent.GetInstance();
+		if (!m_Logs || !stats || !stats.IsFinalized())
 		{
-			status = "Unavailable";
+			status = "#GC-Report_NoStats";
 			return;
 		}
-		// Match is over, so the order can no longer change.
 		if (!m_aRanked)
 			m_aRanked = Rank();
-		int payload;
+		int payload = 128;
 		for (int i = cursor; i < m_aRanked.Count(); i++)
 		{
 			GC_IncidentEntry entry = m_aRanked[i];
-			string victims = entry.VictimText(MAX_VICTIMS);
-			int size = entry.m_sName.Length() + entry.m_sFaction.Length() + victims.Length() + 60;
-			if (i > cursor && payload + size > PAGE_PAYLOAD)
+			int size = entry.m_sName.Length() + entry.m_sFaction.Length() + entry.m_sVictim.Length() + 128;
+			if (i > cursor && payload + size > GC_MissionStatsComponent.GC_REPORT_PAYLOAD_LIMIT)
 			{
 				next = i;
 				return;
@@ -189,29 +200,49 @@ class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 			payload += size;
 			rows.Insert(entry.m_sName);
 			rows.Insert(entry.m_sFaction);
+			rows.Insert(entry.m_sVictim);
 			rows.Insert(entry.m_iTeamKills.ToString());
+			string amount = (Math.Round(entry.m_fDamage * 10) * 0.1).ToString();
+			if (entry.m_fDamage > 0 && entry.m_fDamage < 0.1)
+				amount = "<0.1";
+			rows.Insert(amount);
+			rows.Insert(entry.m_iUntreated.ToString());
 			rows.Insert(entry.m_iCivilians.ToString());
-			rows.Insert(victims);
+			rows.Insert(stats.IncidentPlayerOrdinal(entry.m_sActor));
 		}
+		if (!stats.IsHistoryComplete())
+			status = "#GC-Report_Partial";
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Most kills first.
 	protected array<GC_IncidentEntry> Rank()
 	{
 		array<GC_IncidentEntry> ranked = {};
-		foreach (string identity, GC_IncidentEntry entry : m_mEntries)
+		foreach (string key, GC_IncidentEntry entry : m_mEntries)
 		{
-			int total = entry.m_iTeamKills + entry.m_iCivilians;
-			int index;
-			while (index < ranked.Count() && ranked[index].m_iTeamKills + ranked[index].m_iCivilians >= total)
-				index++;
-			if (index == ranked.Count())
+			int low;
+			int high = ranked.Count();
+			while (low < high)
+			{
+				int mid = (low + high) / 2;
+				if (entry.Before(ranked[mid]))
+					high = mid;
+				else
+					low = mid + 1;
+			}
+			if (low == ranked.Count())
 				ranked.Insert(entry);
 			else
-				ranked.InsertAt(entry, index);
+				ranked.InsertAt(entry, low);
 		}
 		return ranked;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnGameModeEnd(SCR_GameModeEndData data)
+	{
+		m_mPatients.Clear();
+		super.OnGameModeEnd(data);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 //! One ammunition aggregation path for persisted players and transient AI totals.
 class GC_StatsAmmunition
 {
-	protected static string Prefab(IEntity entity)
+	static string Prefab(IEntity entity)
 	{
 		if (entity)
 		{
@@ -14,7 +14,7 @@ class GC_StatsAmmunition
 
 	//------------------------------------------------------------------------------------------------
 	//! Resolve once for ammunition, damage attribution, the session log and optional playback.
-	static bool Record(GC_MissionStatsComponent owner, GC_StatsAssignment assignment, BaseWeaponComponent weapon, IEntity projectile, bool persistent, GC_SessionEvent shot = null)
+	static bool Record(GC_MissionStatsComponent owner, GC_StatsAssignment assignment, BaseWeaponComponent weapon, IEntity projectile, bool persistent, bool matchProjectile, GC_SessionEvent shot = null)
 	{
 		string projectilePrefab = Prefab(projectile);
 		string magazinePrefab;
@@ -32,7 +32,10 @@ class GC_StatsAmmunition
 			shot.m_sMagazine = magazinePrefab;
 			shot.m_sWeapon = weaponPrefab;
 		}
-		owner.ObserveProjectile(weaponPrefab, projectile, persistent && shot && shot.m_sType == "shot");
+		GC_StatsAssignment report;
+		if (matchProjectile)
+			report = assignment;
+		owner.ObserveProjectile(weaponPrefab, projectile, persistent && shot && shot.m_sType == "shot", report, projectilePrefab);
 		if (!assignment)
 			return false;
 		foreach (GC_StatsAmmo existing : assignment.m_aAmmo)

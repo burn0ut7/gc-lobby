@@ -2,426 +2,185 @@ FrameWidgetClass {
  Name "DebriefRoot"
  {
  FrameWidgetClass : "{E37A21004D950004}UI/layouts/Lobby_PostmatchBackground.layout" { Name "PostmatchBackground" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- FrameWidgetClass : "{A27941092D1EA761}UI/layouts/Lobby_MenuBar.layout" { Name "MenuBar" Slot FrameWidgetSlot { Anchor 0 0 1 0.065 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
- FrameWidgetClass {
-  Name "ReportContent"
-  Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
-  {
-FrameWidgetClass {
- Name "MissionReview"
- Slot FrameWidgetSlot { Anchor .22 .135 .84 .76 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- "Is Visible" 0
- {
-  TextWidgetClass { Name "ReviewTitle" Slot FrameWidgetSlot { Anchor 0 0 1 .12 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Font Size" 34 Wrap 1 "Ignore Cursor" 1 }
-  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
- Name "ReviewUp"
- Slot FrameWidgetSlot { Anchor 0 .15 .19 .24 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } }
- {
-  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
-   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
-    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "thumbs-up" }
-   } }
-  } }
- }
-}
-  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
- Name "ReviewDown"
- Slot FrameWidgetSlot { Anchor .20 .15 .39 .24 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } }
- {
-  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
-   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
-    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "thumbs-down" }
-   } }
-  } }
- }
-}
+  PanelWidgetClass { Name "MastheadShade" Slot FrameWidgetSlot { Anchor 0 0 1 .082 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .01 .01 .01 .52 style full "Ignore Cursor" 1 }
+  PanelWidgetClass { Name "MastheadRule" Slot FrameWidgetSlot { Anchor 0 .082 1 .082 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -2 } Color 1 1 1 .16 style full "Ignore Cursor" 1 }
+  TextWidgetClass { Name "ReportKicker" Slot FrameWidgetSlot { Anchor .014 .004 .55 .032 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .8 .8 .8 1 "Font Size" 19 "Min Font Size" 16 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1 Text "#GC-Report_AfterAction" }
+  TextWidgetClass { Name "ReportMission" Slot FrameWidgetSlot { Anchor .014 .025 .55 .079 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 1 1 1 1 "Font Size" 39 "Min Font Size" 20 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+  FrameWidgetClass : "{E37A21004D940004}UI/layouts/Lobby_PostmatchClock.layout" { Name "PostmatchClock" Slot FrameWidgetSlot { Anchor .795 0 .99 .082 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+  ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "MissionVote" Slot FrameWidgetSlot { Anchor .585 .014 .79 .068 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+  TextWidgetClass { Name "VoteStatus" Slot FrameWidgetSlot { Anchor .56 .008 .79 .075 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .8 .8 .8 1 "Font Size" 20 "Min Font Size" 16 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1 "Horizontal Alignment" Right Wrap 1 }
   FrameWidgetClass {
-   Name "ReviewTextPanel"
-   Slot FrameWidgetSlot { Anchor 0 .29 .86 .59 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+   Name "ReportContent"
+   Slot FrameWidgetSlot { Anchor 0 .082 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
    {
-    TextWidgetClass { Name "ReviewLabel" Slot FrameWidgetSlot { Anchor 0 0 1 .25 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .78 .8 .82 1 "Font Size" 21 Wrap 1 "Ignore Cursor" 1 }
-    PanelWidgetClass { Name "ReviewInputBackground" Slot FrameWidgetSlot { Anchor 0 .26 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .02 .02 .02 .45 style full "Ignore Cursor" 1 }
-    MultilineEditBoxWidgetClass : "{E341A258BC700002}UI/layouts/Admin/Lobby_AdminMultilineEditBox.layout" {
-     Name "ReviewComment"
-     Slot FrameWidgetSlot { Anchor 0 .26 1 1 OffsetLeft 12 OffsetTop 8 OffsetRight 12 OffsetBottom 8 }
-     Wrap 1
-     "Font Size" 21
-     components { SCR_EventHandlerComponent "{6BF452EB00002E01}" {} }
-    }
-   }
-  }
-  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
- Name "ReviewConfirm"
- Slot FrameWidgetSlot { Anchor 0 .64 .33 .73 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
- {
-  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
-   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
-    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "check" }
-   } }
-  } }
- }
-}
-  ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
- Name "ReviewRefresh"
- Slot FrameWidgetSlot { Anchor 0 .64 .33 .73 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
- {
-  SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
-   OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
-    ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "restart" }
-   } }
-  } }
- }
-}
-  TextWidgetClass { Name "ReviewStatus" Slot FrameWidgetSlot { Anchor .35 .64 1 .80 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .78 .8 .82 1 "Font Size" 21 Wrap 1 "Ignore Cursor" 1 }
- }
-}
-VerticalLayoutWidgetClass { Name "DebriefSelections" Slot FrameWidgetSlot { Anchor .025 .10 .18 .80 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-TextWidgetClass {
- Name "DebriefPlayer"
- Slot FrameWidgetSlot { Anchor .22 .067 .60 .10 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- Text "This mission Â· My stats (private)"
- "Font Size" 26
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "MissionResultTitle"
- Slot FrameWidgetSlot { Anchor .22 .075 .97 .13 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- "Font Size" 36
- Wrap 0
- "Ignore Cursor" 0
- Tooltip GC_AdminCellTooltip { m_sPresetsConfig "{D271A640B8000100}Configs/UI/AdminTableTooltips.conf" m_sPresetTag "Cell" }
-}
-ScrollLayoutWidgetClass {
- Name "StatsScroll"
- components { GC_PhaseScrollComponent { m_sFocusRegion "ReportContent" m_bTryFindNewFocus 0 } }
- Slot FrameWidgetSlot { Anchor .22 .285 .71 .93 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- "Scrollbar Always Visible" 0
- {
-  SizeLayoutWidgetClass {
-   Name "StatsSize"
-   Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 0 }
-   AllowHeightOverride 1
-   HeightOverride 720
-   {
-    FrameWidgetClass {
-     Name "StatsRows"
-     Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 3 }
+    ScrollLayoutWidgetClass {
+     Name "ReportNavigation"
+     Slot FrameWidgetSlot { Anchor .005 .009 .157 .98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+     "Scrollbar Always Visible" 0
      {
-TextWidgetClass {
- Name "StatLabel0"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -40 }
- Text "Play time"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue0"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -40 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel1"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 48 OffsetRight 0 OffsetBottom -88 }
- Text "Shots fired"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue1"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 48 OffsetRight 0 OffsetBottom -88 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel2"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 96 OffsetRight 0 OffsetBottom -136 }
- Text "Grenades thrown"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue2"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 96 OffsetRight 0 OffsetBottom -136 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel3"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 144 OffsetRight 0 OffsetBottom -184 }
- Text "Bandages given"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue3"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 144 OffsetRight 0 OffsetBottom -184 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel4"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 192 OffsetRight 0 OffsetBottom -232 }
- Text "Player kills"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue4"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 192 OffsetRight 0 OffsetBottom -232 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel5"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 240 OffsetRight 0 OffsetBottom -280 }
- Text "AI kills"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue5"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 240 OffsetRight 0 OffsetBottom -280 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel6"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 288 OffsetRight 0 OffsetBottom -328 }
- Text "Team kills (players)"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue6"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 288 OffsetRight 0 OffsetBottom -328 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel7"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 336 OffsetRight 0 OffsetBottom -376 }
- Text "Deaths (all)"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue7"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 336 OffsetRight 0 OffsetBottom -376 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel8"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 384 OffsetRight 0 OffsetBottom -424 }
- Text "Deaths by players"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue8"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 384 OffsetRight 0 OffsetBottom -424 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel9"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 432 OffsetRight 0 OffsetBottom -472 }
- Text "Deaths by AI"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue9"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 432 OffsetRight 0 OffsetBottom -472 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel10"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 480 OffsetRight 0 OffsetBottom -520 }
- Text "Other deaths"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue10"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 480 OffsetRight 0 OffsetBottom -520 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel11"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 528 OffsetRight 0 OffsetBottom -568 }
- Text "Travel on foot"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue11"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 528 OffsetRight 0 OffsetBottom -568 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel12"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 576 OffsetRight 0 OffsetBottom -616 }
- Text "Driving / piloting"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue12"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 576 OffsetRight 0 OffsetBottom -616 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel13"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 624 OffsetRight 0 OffsetBottom -664 }
- Text "Radio time (estimated)"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue13"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 624 OffsetRight 0 OffsetBottom -664 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatLabel14"
- Slot FrameWidgetSlot { Anchor 0 0 0.57 0 OffsetLeft 0 OffsetTop 672 OffsetRight 0 OffsetBottom -712 }
- Text "Command"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
-TextWidgetClass {
- Name "StatValue14"
- Slot FrameWidgetSlot { Anchor 0.6 0 0.96 0 OffsetLeft 0 OffsetTop 672 OffsetRight 0 OffsetBottom -712 }
- Text "-"
- "Font Size" 24
- Wrap 1
- "Ignore Cursor" 1
-}
+      VerticalLayoutWidgetClass {
+       Name "DebriefNavigation" Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 0 }
+       {
+        VerticalLayoutWidgetClass { Name "OverviewSelection" Slot LayoutSlot { HorizontalAlign 3 } }
+        VerticalLayoutWidgetClass { Name "FactionSelections" Slot LayoutSlot { HorizontalAlign 3 } }
+        VerticalLayoutWidgetClass { Name "DebriefSelections" Slot LayoutSlot { HorizontalAlign 3 } }
+       }
+      }
+     }
+    }
+    FrameWidgetClass {
+     Name "ReportPage"
+     Slot FrameWidgetSlot { Anchor .178 .012 .97 .983 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+     {
+      FrameWidgetClass {
+       Name "MissionReview"
+       Slot FrameWidgetSlot { Anchor 0 .015 .91 .895 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       "Is Visible" 0
+       {
+        ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+       Name "ReviewUp"
+       Slot FrameWidgetSlot { Anchor 0 .012 .14 .102 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } }
+       {
+        SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+         OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+          ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "thumbs-up" }
+         } }
+        } }
+       }
+      }
+        ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+       Name "ReviewDown"
+       Slot FrameWidgetSlot { Anchor .15 .012 .29 .102 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } }
+       {
+        SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+         OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+          ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "thumbs-down" }
+         } }
+        } }
+       }
+      }
+        FrameWidgetClass {
+         Name "ReviewTextPanel"
+         Slot FrameWidgetSlot { Anchor 0 .14 .80 .45 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+         {
+          TextWidgetClass { Name "ReviewLabel" Slot FrameWidgetSlot { Anchor 0 0 1 .25 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .78 .8 .82 1 "Font Size" 21 Wrap 1 "Ignore Cursor" 1 }
+          PanelWidgetClass { Name "ReviewInputBackground" Slot FrameWidgetSlot { Anchor 0 .26 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .02 .02 .02 .45 style full "Ignore Cursor" 1 }
+          MultilineEditBoxWidgetClass : "{E341A258BC700002}UI/layouts/Admin/Lobby_AdminMultilineEditBox.layout" {
+           Name "ReviewComment"
+           Slot FrameWidgetSlot { Anchor 0 .26 1 1 OffsetLeft 12 OffsetTop 8 OffsetRight 12 OffsetBottom 8 }
+           Wrap 1
+           "Font Size" 21
+           components { SCR_EventHandlerComponent "{6BF452EB00002E01}" {} }
+          }
+         }
+        }
+        ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+       Name "ReviewConfirm"
+       Slot FrameWidgetSlot { Anchor 0 .64 .33 .73 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+       {
+        SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+         OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+          ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "check" }
+         } }
+        } }
+       }
+      }
+        ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+       Name "ReviewRefresh"
+       Slot FrameWidgetSlot { Anchor 0 .64 .33 .73 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+       {
+        SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+         OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+          ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "restart" }
+         } }
+        } }
+       }
+      }
+        ButtonWidgetClass : "{A592C710D3314B80}UI/layouts/Admin/Lobby_AdminIconButton.layout" {
+         Name "ReviewConnect"
+         Slot FrameWidgetSlot { Anchor 0 .112 .27 .196 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+         "Is Visible" 0
+         components {
+          SCR_ButtonTextComponent "{7C41F8A018B24C00}" {
+           m_bCanBeToggled 0
+           m_BackgroundDefault 1 1 1 .145
+           m_BackgroundHovered 1 1 1 .25
+           m_bShowBorderOnHover 1
+          }
+         }
+         {
+          SizeLayoutWidgetClass "{7C41F8A018B24C01}" { Prefab "{7C41F8A018B24C01}" {
+           OverlayWidgetClass "{7C41F8A018B24C02}" { Prefab "{7C41F8A018B24C02}" {
+            PanelWidgetClass "{7C41F8A018B24C03}" { Prefab "{7C41F8A018B24C03}" Color 1 1 1 .145 }
+            ImageWidgetClass "{A592C710D3314B81}" { Prefab "{A592C710D3314B81}" Image "global" Size 36 36 }
+            TextWidgetClass "{7C41F8A018B24C05}" { Prefab "{7C41F8A018B24C05}" Slot OverlayWidgetSlot { HorizontalAlign 3 VerticalAlign 3 Padding 55 0 14 0 } "Min Font Size" 18 }
+           } }
+          } }
+         }
+        }
+        TextWidgetClass { Name "ReviewStatus" Slot FrameWidgetSlot { Anchor 0 .012 1 .096 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .92 .94 .95 1 "Font Size" 24 "Vertical Alignment" Center Wrap 1 "Ignore Cursor" 1 }
+       }
+      }
+      TextWidgetClass { Name "MissionResultTitle" Slot FrameWidgetSlot { Anchor 0 0 1 .08 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 1 1 1 1 "Font Size" 53 "Min Font Size" 20 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+      FrameWidgetClass {
+       Name "ReportTotals"
+       Slot FrameWidgetSlot { Anchor 0 .18 1 .33 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       {
+        PanelWidgetClass { Name "TotalsTop" Slot FrameWidgetSlot { Anchor 0 0 1 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -2 } Color 1 1 1 .16 style full "Ignore Cursor" 1 }
+        PanelWidgetClass { Name "TotalsBottom" Slot FrameWidgetSlot { Anchor 0 1 1 1 OffsetLeft 0 OffsetTop -2 OffsetRight 0 OffsetBottom 0 } Color 1 1 1 .16 style full "Ignore Cursor" 1 }
+        TextWidgetClass { Name "HeroValue0" Slot FrameWidgetSlot { Anchor 0.004 .065 0.310 .63 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 1 1 1 1 "Font Size" 42 "Min Font Size" 20 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+        TextWidgetClass { Name "HeroLabel0" Slot FrameWidgetSlot { Anchor 0.004 .59 0.310 .90 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .8 .8 .8 1 "Font Size" 19 "Min Font Size" 16 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+        PanelWidgetClass { Name "TotalDivider1" Slot FrameWidgetSlot { Anchor 0.333 .18 0.333 .82 OffsetLeft 0 OffsetTop 0 OffsetRight -2 OffsetBottom 0 } Color 1 1 1 .16 style full "Ignore Cursor" 1 }
+        TextWidgetClass { Name "HeroValue1" Slot FrameWidgetSlot { Anchor 0.365 .065 0.640 .63 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 1 1 1 1 "Font Size" 42 "Min Font Size" 20 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+        TextWidgetClass { Name "HeroLabel1" Slot FrameWidgetSlot { Anchor 0.365 .59 0.640 .90 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .8 .8 .8 1 "Font Size" 19 "Min Font Size" 16 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+        PanelWidgetClass { Name "TotalDivider2" Slot FrameWidgetSlot { Anchor 0.666 .18 0.666 .82 OffsetLeft 0 OffsetTop 0 OffsetRight -2 OffsetBottom 0 } Color 1 1 1 .16 style full "Ignore Cursor" 1 }
+        TextWidgetClass { Name "HeroValue2" Slot FrameWidgetSlot { Anchor 0.690 .065 0.980 .63 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 1 1 1 1 "Font Size" 42 "Min Font Size" 20 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+        TextWidgetClass { Name "HeroLabel2" Slot FrameWidgetSlot { Anchor 0.690 .59 0.980 .90 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .8 .8 .8 1 "Font Size" 19 "Min Font Size" 16 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+       }
+      }
+      ImageWidgetClass { Name "ReportFactionFlag" Slot FrameWidgetSlot { Anchor 0 .041 0 .041 OffsetLeft 0 OffsetTop -18 OffsetRight -56 OffsetBottom -18 } "Ignore Cursor" 1 "Is Visible" 0 }
+      TextWidgetClass { Name "ReportFactionContext" Slot FrameWidgetSlot { Anchor .004 .072 1 .12 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .79 .82 .84 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1 "Is Visible" 0 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } }
+      TextWidgetClass { Name "ReportSectionTitle" Slot FrameWidgetSlot { Anchor 0 0 .60 .10 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 1 1 1 1 "Font Size" 40 "Min Font Size" 20 FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
+      ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "DebriefBack" Slot FrameWidgetSlot { Anchor .69 .025 .80 .080 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+      ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "PlayerActivity" Slot FrameWidgetSlot { Anchor .812 .025 1 .080 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+      ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "ActivityNewer" Slot FrameWidgetSlot { Anchor .765 .025 .875 .080 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+      ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "ActivityOlder" Slot FrameWidgetSlot { Anchor .89 .025 1 .080 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+      SizeLayoutWidgetClass : "{D271A640B8000300}UI/layouts/Admin/Lobby_AdminSearchFilter.layout" { Name "ReportFilter" HeightOverride 48 Slot FrameWidgetSlot { Anchor .702 .025 1 .080 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+      SizeLayoutWidgetClass : "{D271A640B8000300}UI/layouts/Admin/Lobby_AdminSearchFilter.layout" { Name "MissionFilter" HeightOverride 48 Slot FrameWidgetSlot { Anchor 0 .025 .30 .080 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+      FrameWidgetClass {
+       Name "PlayerTools"
+       Slot FrameWidgetSlot { Anchor 0 .025 .64 .08 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       {
+        PanelWidgetClass { Name "SearchBackground" Slot FrameWidgetSlot { Anchor 0 0 .445 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .025 .025 .025 .50 style full "Ignore Cursor" 1 }
+        TextWidgetClass { Name "SearchPrompt" Slot FrameWidgetSlot { Anchor 0 0 .445 1 OffsetLeft 16 OffsetTop 0 OffsetRight 12 OffsetBottom 0 } "Font Size" 22 "Vertical Alignment" Center "Ignore Cursor" 1 Color .8 .8 .8 1 Text "#GC-Report_Search" }
+        EditBoxWidgetClass : "{E341A258BC700001}UI/layouts/Admin/Lobby_AdminEditBox.layout" {
+         Name "PlayerSearch"
+         Slot FrameWidgetSlot { Anchor 0 0 .445 1 OffsetLeft 16 OffsetTop 2 OffsetRight 8 OffsetBottom 2 }
+         "Font Size" 23
+         components { SCR_EventHandlerComponent {} }
+        }
+        SizeLayoutWidgetClass : "{D271A640B8000300}UI/layouts/Admin/Lobby_AdminSearchFilter.layout" { Name "ReportSort" HeightOverride 48 Slot FrameWidgetSlot { Anchor .46 0 .91 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+        ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" { Name "ReportDirection" Slot FrameWidgetSlot { Anchor .925 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+        ImageWidgetClass { Name "ReportSortArrow" Slot FrameWidgetSlot { Anchor .94 .24 .985 .76 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Ignore Cursor" 1 Texture "{3262679C50EF4F01}UI/Textures/Icons/icons_wrapperUI.imageset" Image "sortArrowDown" Color 1 1 1 1 }
+       }
+      }
+      VerticalLayoutWidgetClass { Name "ReportTableHeader" Slot FrameWidgetSlot { Anchor 0 .115 1 .165 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
+      ScrollLayoutWidgetClass {
+       Name "ReportTable"
+       Slot FrameWidgetSlot { Anchor 0 .34 1 .95 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       components { GC_PhaseScrollComponent { m_sFocusRegion "ReportContent" m_bTryFindNewFocus 0 } }
+       "Scrollbar Always Visible" 0
+       { VerticalLayoutWidgetClass { Name "ReportRows" Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 0 } } }
+      }
+      TextWidgetClass { Name "DebriefStatus" Slot FrameWidgetSlot { Anchor .004 .952 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .8 .8 .8 1 "Font Size" 22 "Min Font Size" 16 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } "Vertical Alignment" Center "Ignore Cursor" 1  }
      }
     }
    }
   }
- }
-}
-TextWidgetClass {
- Name "AmmoHeading"
- Slot FrameWidgetSlot { Anchor .75 .285 .97 .335 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- Text "Ammunition used"
- "Font Size" 28
- Wrap 1
- "Ignore Cursor" 1
-}
-ScrollLayoutWidgetClass {
- Name "AmmoScroll"
- components { GC_PhaseScrollComponent { m_sFocusRegion "ReportContent" m_bTryFindNewFocus 0 } }
- Slot FrameWidgetSlot { Anchor .75 .355 .97 .93 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- "Scrollbar Always Visible" 0
- {
-  SizeLayoutWidgetClass {
-   Name "AmmoSize"
-   Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 0 }
-   AllowHeightOverride 1
-   HeightOverride 80
-   {
-    TextWidgetClass {
-     Name "DebriefAmmo"
-     Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 3 }
-     "Font Size" 23
-     Wrap 1
-     "Ignore Cursor" 1
-    }
-   }
-  }
- }
-}
-TextWidgetClass {
- Name "DebriefStatus"
- Slot FrameWidgetSlot { Anchor .22 .945 .84 .98 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- Text "Finalizing mission statisticsâ€¦"
- "Font Size" 22
- Wrap 1
- "Ignore Cursor" 1
-}
-  ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" { Name "DebriefBack" }
-TextWidgetClass { Name "HeroValue0" Slot FrameWidgetSlot { Anchor 0.220 0.100 0.450 0.180 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "—" "Font Size" 70 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } "Ignore Cursor" 1 }
-TextWidgetClass { Name "HeroLabel0" Slot FrameWidgetSlot { Anchor 0.220 0.183 0.450 0.218 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "Projectiles" "Font Size" 24 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } "Ignore Cursor" 1 }
-TextWidgetClass { Name "HeroValue1" Slot FrameWidgetSlot { Anchor 0.480 0.100 0.710 0.180 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "—" "Font Size" 70 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } "Ignore Cursor" 1 }
-TextWidgetClass { Name "HeroLabel1" Slot FrameWidgetSlot { Anchor 0.480 0.183 0.710 0.218 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "Killed in action" "Font Size" 24 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } "Ignore Cursor" 1 }
-TextWidgetClass { Name "HeroValue2" Slot FrameWidgetSlot { Anchor 0.740 0.100 0.970 0.180 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "—" "Font Size" 70 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } "Ignore Cursor" 1 }
-TextWidgetClass { Name "HeroLabel2" Slot FrameWidgetSlot { Anchor 0.740 0.183 0.970 0.218 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "Participants" "Font Size" 24 FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" } "Ignore Cursor" 1 }
-SizeLayoutWidgetClass : "{D271A640B8000300}UI/layouts/Admin/Lobby_AdminSearchFilter.layout" { Name "ReportSort" Slot FrameWidgetSlot { Anchor 0.74 0.075 0.91 0.12 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } HeightOverride 48 }
-ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" { Name "ReportDirection" Slot FrameWidgetSlot { Anchor 0.92 0.075 0.97 0.12 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-SizeLayoutWidgetClass : "{D271A640B8000300}UI/layouts/Admin/Lobby_AdminSearchFilter.layout" { Name "ReportFilter" HeightOverride 48 Slot FrameWidgetSlot { Anchor 0.74 0.075 0.97 0.12 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-VerticalLayoutWidgetClass { Name "ReportTableHeader" Slot FrameWidgetSlot { Anchor 0.22 0.285 0.97 0.33 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-ScrollLayoutWidgetClass {
- Name "ReportTable"
- Slot FrameWidgetSlot { Anchor 0.22 0.34 0.97 0.895 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
- components { GC_PhaseScrollComponent { m_sFocusRegion "ReportTable" } }
- "Scrollbar Always Visible" 0
- { VerticalLayoutWidgetClass { Name "ReportRows" Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 0 } } }
-}
-ImageWidgetClass { Name "ReportSortArrow" Slot FrameWidgetSlot { Anchor .932 .086 .958 .114 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } "Ignore Cursor" 1 Texture "{3262679C50EF4F01}UI/Textures/Icons/icons_wrapperUI.imageset" Image "sortArrowDown" Color 1 1 1 1 }
-ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" { Name "PlayerActivity" Slot FrameWidgetSlot { Anchor .025 .84 .18 .885 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" { Name "ActivityNewer" Slot FrameWidgetSlot { Anchor .025 .84 .095 .885 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" { Name "ActivityOlder" Slot FrameWidgetSlot { Anchor .105 .84 .18 .885 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-
-  }
- }
  FrameWidgetClass "{6A58000000000020}" : "{6A58000000000001}UI/layouts/Common/Lobby_Slide_Out.layout" {
   Name "DebriefVoiceSlideOut"
   Slot FrameWidgetSlot "{6A58000000000021}" {

@@ -47,31 +47,43 @@ class GC_MissionResult
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string Reason(int reason)
+	static GC_EOutcome Outcome(int reason)
 	{
 		switch (reason)
 		{
 			case EGameOverTypes.EDITOR_FACTION_VICTORY:
 			case EGameOverTypes.FACTION_VICTORY_SCORE:
 			case EGameOverTypes.FACTION_VICTORY_TIME:
-				return "Victory";
+				return GC_EOutcome.VICTORY;
 			case EGameOverTypes.EDITOR_FACTION_DEFEAT:
 			case EGameOverTypes.FACTION_DEFEAT_SCORE:
 			case EGameOverTypes.FACTION_DEFEAT_TIME:
-				return "Defeat";
-			case EGameOverTypes.LOOSE:
-				return "Mission failed";
+				return GC_EOutcome.DEFEAT;
 			case EGameOverTypes.ENDREASON_DRAW:
 			case EGameOverTypes.FACTION_DRAW:
 			case EGameOverTypes.EDITOR_FACTION_DRAW:
 			case EGameOverTypes.COMBATPATROL_DRAW:
 			case EGameOverTypes.DEATHMATCH_DRAW:
-				return "Draw";
-			case EGameOverTypes.EDITOR_NEUTRAL:
-				return "Mission complete";
-			case EGameOverTypes.SERVER_RESTART:
-				return "Server restart";
+				return GC_EOutcome.DRAW;
 		}
+		return GC_EOutcome.UNDECIDED;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string Reason(int reason)
+	{
+		switch (Outcome(reason))
+		{
+			case GC_EOutcome.VICTORY: return "Victory";
+			case GC_EOutcome.DEFEAT: return "Defeat";
+			case GC_EOutcome.DRAW: return "Draw";
+		}
+		if (reason == EGameOverTypes.LOOSE)
+			return "Mission failed";
+		if (reason == EGameOverTypes.EDITOR_NEUTRAL)
+			return "Mission complete";
+		if (reason == EGameOverTypes.SERVER_RESTART)
+			return "Server restart";
 		return "Mission ended";
 	}
 

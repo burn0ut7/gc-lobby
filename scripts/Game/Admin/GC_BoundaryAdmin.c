@@ -63,7 +63,11 @@ class GC_BoundaryAdmin
 		if (finishImmediately)
 			seconds = 0;
 		GC_LobbyManager.GetManager().PublishEndingCountdown(m_sAnnouncement, seconds, m_iEndingRevision);
-		if (!finishImmediately)
+		// Finish the current event's action queue before sealing objectives. A zero
+		// deadline still needs the same authority and cancellation checks as a timer.
+		if (finishImmediately)
+			GetGame().GetCallqueue().CallLater(UpdateAnnouncement, 0);
+		else
 			UpdateAnnouncement();
 		return true;
 	}

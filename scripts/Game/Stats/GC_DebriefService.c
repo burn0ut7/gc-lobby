@@ -8,9 +8,19 @@ modded class GC_MissionStatsComponent
 	static const int GC_REPORT_TICK_BUDGET = 8000;
 
 	//------------------------------------------------------------------------------------------------
+	//! The queue also carries mission results when statistics collection is disabled.
+	static GC_MissionStatsComponent GetReportSource()
+	{
+		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
+		if (!mode || mode.GetState() != SCR_EGameModeState.POSTGAME)
+			return null;
+		return GC_MissionStatsComponent.Cast(mode.FindComponent(GC_MissionStatsComponent));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void QueueReport(GC_LobbyPlayerController controller)
 	{
-		if (!Replication.IsServer() || GetInstance() != this || !controller)
+		if (!Replication.IsServer() || GetReportSource() != this || !controller)
 			return;
 		if (m_aGC_ReportQueue.Find(controller) < 0)
 			m_aGC_ReportQueue.Insert(controller);
@@ -24,14 +34,13 @@ modded class GC_MissionStatsComponent
 	//------------------------------------------------------------------------------------------------
 	protected void PumpReports()
 	{
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (!Replication.IsServer() || GetInstance() != this || !mode || mode.GetState() != SCR_EGameModeState.POSTGAME)
+		if (!Replication.IsServer() || GetReportSource() != this)
 		{
 			m_bGC_ReportPump = false;
 			m_aGC_ReportQueue.Clear();
 			return;
 		}
-		if (IsFinalized())
+		if (IsFinalized() || (!m_bCollecting && !m_bAwaitingFinal && !m_bLiveCombatOnly))
 		{
 			int remaining = GC_REPORT_TICK_BUDGET;
 			for (int i; i < GC_REPORTS_PER_TICK && remaining >= GC_REPORT_PAYLOAD_LIMIT && !m_aGC_ReportQueue.IsEmpty(); i++)
@@ -52,45 +61,52 @@ modded class GC_MissionStatsComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	string IncidentPlayerOrdinal(string identity)
+	{
+		GC_StatsPlayer player = m_mPlayers.Get(identity);
+		if (!player || !m_mPersonalReports.Contains(identity))
+			return "";
+		int ordinal = m_Batch.m_aPlayers.Find(player);
+		if (ordinal < 0)
+			return "";
+		return ordinal.ToString();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! No caller-provided account identity is accepted. Ordinals are fixed by the sealed batch.
 	void ReadReport(int requester, string kind, string subject, int cursor, int filter, out array<string> rows, out int next, out string status)
 	{
 		rows = {};
 		next = -1;
-		status = "Unavailable";
-		GC_LobbyGameMode mode = GC_LobbyGameMode.GetGameMode();
-		if (!Replication.IsServer() || GetInstance() != this || !IsFinalized() || !mode || mode.GetState() != SCR_EGameModeState.POSTGAME)
+		status = "#GC-Report_Unavailable";
+		if (!Replication.IsServer() || GetReportSource() != this)
 			return;
 		if (!GetGame().GetPlayerManager().GetPlayerController(requester) || cursor < 0)
 			return;
 		status = string.Empty;
 		if (kind == "ending")
 		{
-			rows.Insert(GC_MissionResult.Title(m_EndData));
-			rows.Insert(m_sEndMessage);
-			string factions;
-			if (m_EndData)
+			GC_LobbyManager manager = GC_LobbyManager.GetManager();
+			if (manager && manager.GC_GetAfterActionReport() && subject.IsEmpty() && !filter)
 			{
-				array<int> ids = {};
-				m_EndData.GetFactionWinnerIds(ids);
-				foreach (int id : ids)
-				{
-					Faction faction = GetGame().GetFactionManager().GetFactionByIndex(id);
-					if (faction)
-						factions += GC_DebriefText.Short(WidgetManager.Translate(faction.GetFactionName())) + "\n";
-				}
+				manager.GC_GetAfterActionReport().Read(cursor, rows, next, m_aDebriefNotes);
+				if (IsFinalized() && (!IsHistoryComplete() || m_AIStats.IsPartial()))
+					status = "#GC-Report_Partial";
 			}
-			rows.Insert(factions);
-			rows.Insert("Result factions");
-			if (m_EndData && GC_MissionResult.Reason(m_EndData.GetEndReason()) == "Victory")
-				rows[3] = "Winning factions";
+			else
+				status = "#GC-Report_Unavailable";
+			return;
+		}
+		if (GetInstance() != this || !IsFinalized())
+		{
+			status = "#GC-Report_NoStats";
 			return;
 		}
 		if (kind == "players")
 		{
 			if (cursor > m_Batch.m_aPlayers.Count())
 			{
-				status = "Page unavailable";
+				status = "#GC-Report_PageMissing";
 				return;
 			}
 			int until = Math.Min(cursor + 16, m_Batch.m_aPlayers.Count());
@@ -99,9 +115,11 @@ modded class GC_MissionStatsComponent
 			{
 				GC_StatsPlayer player = m_Batch.m_aPlayers[i];
 				GC_StatsDebrief cached = m_mPersonalReports.Get(player.m_sIdentity);
+				if (!cached)
+					continue;
 				string name = cached.GetPlayerName();
 				string factions = cached.GetFactions();
-				int rowSize = name.Length() + factions.Length() + cached.GetSummary().Length() + 40;
+				int rowSize = name.Length() + factions.Length() + cached.GetCard().Length() + 40;
 				if (payloadSize + rowSize > GC_REPORT_PAYLOAD_LIMIT)
 				{
 					until = i;
@@ -111,7 +129,7 @@ modded class GC_MissionStatsComponent
 				rows.Insert(i.ToString());
 				rows.Insert(name);
 				rows.Insert(factions);
-				rows.Insert(cached.GetSummary());
+				rows.Insert(cached.GetCard());
 			}
 			if (until < m_Batch.m_aPlayers.Count())
 				next = until;
@@ -119,16 +137,16 @@ modded class GC_MissionStatsComponent
 		}
 		if (kind == "missionCombat")
 		{
-			if (!subject.IsEmpty() || filter != 0)
+			if (!subject.IsEmpty())
 			{
-				status = "Unavailable";
+				status = "#GC-Report_Unavailable";
 				return;
 			}
 			GC_SessionLogComponent missionEvents = GC_SessionLogComponent.GetInstance();
 			if (missionEvents)
-				missionEvents.ReadDebriefCombat("", cursor, 0, rows, next, status, true);
+				missionEvents.ReadDebriefCombat("", cursor, filter, rows, next, status, true);
 			else
-				status = "Combat log unavailable";
+				status = "#GC-Report_LogMissing";
 			return;
 		}
 		if (kind == "incidents")
@@ -137,7 +155,7 @@ modded class GC_MissionStatsComponent
 			if (incidents && subject.IsEmpty() && filter == 0)
 				incidents.ReadIncidents(cursor, rows, next, status);
 			else
-				status = "Unavailable";
+				status = "#GC-Report_Unavailable";
 			return;
 		}
 		string identity = SCR_PlayerIdentityUtils.GetPlayerIdentityId(requester);
@@ -148,7 +166,7 @@ modded class GC_MissionStatsComponent
 				int ordinal = GC_DebriefText.Ordinal(subject);
 				if (ordinal < 0 || ordinal >= m_Batch.m_aPlayers.Count() || ordinal.ToString() != subject)
 				{
-					status = "Player unavailable";
+					status = "#GC-Report_PlayerMissing";
 					return;
 				}
 				identity = m_Batch.m_aPlayers[ordinal].m_sIdentity;
@@ -159,7 +177,7 @@ modded class GC_MissionStatsComponent
 				if (events)
 					events.ReadDebriefCombat(identity, cursor, filter, rows, next, status);
 				else
-					status = "Combat log unavailable";
+					status = "#GC-Report_LogMissing";
 				return;
 			}
 		}
@@ -172,13 +190,21 @@ modded class GC_MissionStatsComponent
 			report = m_mPersonalReports.Get(identity);
 		if (!report)
 		{
-			status = "No statistics";
+			status = "#GC-Report_NoStats";
 			return;
 		}
-		rows.Insert(report.GetSummary());
-		rows.Insert(report.GetAmmunition());
+		if (kind == "player")
+		{
+			rows.Insert(report.GetDetails());
+			rows.Insert(report.GetHighlight().Encode());
+		}
+		else
+		{
+			rows.Insert(report.GetSummary());
+			rows.Insert(report.GetAmmunition());
+		}
 		if (!IsHistoryComplete() || ((kind == "all" || kind == "faction") && m_AIStats.IsPartial()))
-			status = "Partial report";
+			status = "#GC-Report_Partial";
 	}
 
 	//------------------------------------------------------------------------------------------------

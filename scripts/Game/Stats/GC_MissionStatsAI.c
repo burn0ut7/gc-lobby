@@ -17,7 +17,7 @@ class GC_MissionStatsAI
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected GC_StatsAssignment AIStats(IEntity character)
+	GC_StatsAssignment AIStats(IEntity character)
 	{
 		Faction faction = AIFaction(character);
 		if (!faction)
@@ -53,13 +53,14 @@ class GC_MissionStatsAI
 		if (!stats)
 			return;
 		stats.m_iShots++;
-		if (!GC_StatsAmmunition.Record(owner, stats, weapon, projectile, false))
+		bool inMatch = owner.InMatch();
+		if (!GC_StatsAmmunition.Record(owner, stats, weapon, projectile, false, inMatch))
 			m_bGC_AIPartial = true;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Called once after the existing death deduplication and player-credit resolution.
-	void RecordDeath(IEntity victim, IEntity killer, string victimKind, string killerKind, GC_SessionEvent creditedHit = null)
+	void RecordDeath(IEntity victim, IEntity killer, string victimKind, string killerKind, GC_SessionEvent creditedHit = null, bool enemyAIKill = false)
 	{
 		GC_StatsAssignment stats;
 		bool distinct = creditedHit || (killer && killer != victim);
@@ -78,6 +79,14 @@ class GC_MissionStatsAI
 		if (!stats)
 			return;
 		stats.RecordKill(victimKind == "ai", false);
+		// AI totals are transient. Only confirmed hostile Match kills enter the faction recap.
+		if (enemyAIKill)
+		{
+			if (victimKind == "ai")
+				stats.m_Service.m_iEnemyAIKills++;
+			else
+				stats.m_Service.m_iEnemyPlayerKills++;
+		}
 		if (creditedHit)
 		{
 			if (creditedHit.m_bFriendly)

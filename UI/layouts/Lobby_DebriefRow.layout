@@ -1,20 +1,33 @@
 ButtonWidgetClass : "{D271A640B8000000}UI/layouts/Admin/Lobby_AdminTableRow.layout" {
  Name "DebriefRow"
- components { GC_AdminTableRowComponent "{D271A640B8000001}" { m_BackgroundDefault 1 1 1 0 } }
+ components { GC_AdminTableRowComponent "{D271A640B8000001}" { m_BackgroundDefault 1 1 1 0 m_BackgroundSelected .90 .69 .20 .27 m_BackgroundSelectedHovered .90 .69 .20 .37 } }
  {
   SizeLayoutWidgetClass "{D271A640B8000002}" {
    Prefab "{D271A640B8000002}"
-   HeightOverride 48
+   HeightOverride 42
    {
     FrameWidgetClass "{D271A640B8000003}" {
      Prefab "{D271A640B8000003}"
      {
-      FrameWidgetClass "{D271A640B8000010}" { Prefab "{D271A640B8000010}" { TextWidgetClass "{D271A640B8000011}" { Prefab "{D271A640B8000011}" "Font Size" 22 "Min Font Size" 20 } } }
-      FrameWidgetClass "{D271A640B8000012}" { Prefab "{D271A640B8000012}" { TextWidgetClass "{D271A640B8000013}" { Prefab "{D271A640B8000013}" "Font Size" 22 "Min Font Size" 20 } } }
-      FrameWidgetClass "{D271A640B8000014}" { Prefab "{D271A640B8000014}" { TextWidgetClass "{D271A640B8000015}" { Prefab "{D271A640B8000015}" "Font Size" 22 "Min Font Size" 20 } } }
-      FrameWidgetClass "{D271A640B8000016}" { Prefab "{D271A640B8000016}" { TextWidgetClass "{D271A640B8000017}" { Prefab "{D271A640B8000017}" "Font Size" 22 "Min Font Size" 20 } } }
-      FrameWidgetClass "{D271A640B8000018}" { Prefab "{D271A640B8000018}" { TextWidgetClass "{D271A640B8000019}" { Prefab "{D271A640B8000019}" "Font Size" 22 "Min Font Size" 20 } } }
-      FrameWidgetClass "{D271A640B800001A}" { Prefab "{D271A640B800001A}" { TextWidgetClass "{D271A640B800001B}" { Prefab "{D271A640B800001B}" "Font Size" 22 "Min Font Size" 20 } } }
+      PanelWidgetClass {
+       Name "ReportRule"
+       Slot FrameWidgetSlot { Anchor 0 1 1 1 OffsetLeft 0 OffsetTop -2 OffsetRight 0 OffsetBottom 0 }
+       Color 1 1 1 .085
+       style full
+       "Ignore Cursor" 1
+      }
+      ImageWidgetClass {
+       Name "NavIcon"
+       Slot FrameWidgetSlot { Anchor 0 .5 0 .5 OffsetLeft 9 OffsetTop -19 OffsetRight -47 OffsetBottom -19 }
+       "Is Visible" 0
+       "Ignore Cursor" 1
+      }
+      FrameWidgetClass "{D271A640B8000010}" { Prefab "{D271A640B8000010}" { TextWidgetClass "{D271A640B8000011}" { Prefab "{D271A640B8000011}" "Font Size" 22 "Min Font Size" 17 } } }
+      FrameWidgetClass "{D271A640B8000012}" { Prefab "{D271A640B8000012}" { TextWidgetClass "{D271A640B8000013}" { Prefab "{D271A640B8000013}" "Font Size" 22 "Min Font Size" 17 } } }
+      FrameWidgetClass "{D271A640B8000014}" { Prefab "{D271A640B8000014}" { TextWidgetClass "{D271A640B8000015}" { Prefab "{D271A640B8000015}" "Font Size" 22 "Min Font Size" 17 } } }
+      FrameWidgetClass "{D271A640B8000016}" { Prefab "{D271A640B8000016}" { TextWidgetClass "{D271A640B8000017}" { Prefab "{D271A640B8000017}" "Font Size" 22 "Min Font Size" 17 } } }
+      FrameWidgetClass "{D271A640B8000018}" { Prefab "{D271A640B8000018}" { TextWidgetClass "{D271A640B8000019}" { Prefab "{D271A640B8000019}" "Font Size" 22 "Min Font Size" 17 } } }
+      FrameWidgetClass "{D271A640B800001A}" { Prefab "{D271A640B800001A}" { TextWidgetClass "{D271A640B800001B}" { Prefab "{D271A640B800001B}" "Font Size" 22 "Min Font Size" 17 } } }
      }
     }
    }

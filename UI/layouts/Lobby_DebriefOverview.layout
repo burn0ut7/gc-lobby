@@ -1,0 +1,19 @@
+SizeLayoutWidgetClass {
+ Name "OverviewSides"
+ Slot LayoutSlot { HorizontalAlign 3 }
+ AllowHeightOverride 1
+ HeightOverride 403
+ {
+  FrameWidgetClass {
+   Name "Sides" Slot AlignableSlot { HorizontalAlign 3 VerticalAlign 3 }
+   {
+    ButtonWidgetClass : "{E37A21004D940002}UI/layouts/Lobby_DebriefSide.layout" {
+     Name "Side0" Slot FrameWidgetSlot { Anchor 0 0 .484 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -370 }
+    }
+    ButtonWidgetClass : "{E37A21004D940002}UI/layouts/Lobby_DebriefSide.layout" {
+     Name "Side1" Slot FrameWidgetSlot { Anchor .516 0 1 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -370 }
+    }
+   }
+  }
+ }
+}

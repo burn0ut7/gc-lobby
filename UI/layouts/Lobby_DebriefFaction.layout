@@ -1,0 +1,14 @@
+HorizontalLayoutWidgetClass {
+ Name "FactionBreakdown"
+ Slot LayoutSlot { HorizontalAlign 3 }
+ {
+  VerticalLayoutWidgetClass {
+   Name "FactionMission"
+   Slot LayoutSlot { SizeMode Fill FillWeight 1.08 HorizontalAlign 3 VerticalAlign 0 Padding 6 0 58 0 }
+  }
+  VerticalLayoutWidgetClass {
+   Name "FactionFigures"
+   Slot LayoutSlot { SizeMode Fill FillWeight 1 HorizontalAlign 3 VerticalAlign 0 Padding 58 0 12 0 }
+  }
+ }
+}

@@ -20,12 +20,6 @@ class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 		m_Controller = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 		m_MenuChat = new GC_LobbyMenuChat();
 		m_MenuChat.Start(this);
-		GC_HeaderComponent header = GC_HeaderComponent.Cast(GetRootWidget().FindAnyWidget("MenuBar").FindHandler(GC_HeaderComponent));
-		if (header)
-		{
-			header.SetActiveState(4);
-			header.UseVotingClock();
-		}
 		m_Continue = SCR_ButtonTextComponent.GetButtonText("VotingContinue", GetRootWidget());
 		m_Continue.SetText("#GC-Vote_Continue");
 		m_Continue.SetToggleable(false);
@@ -55,8 +49,25 @@ class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 			m_aRendered.Insert("");
 		}
 		if (m_Controller)
+		{
 			m_Controller.m_GC_OnVoteChanged.Insert(Refresh);
+			m_Controller.m_GC_OnReportPage.Insert(OnResult);
+			m_Controller.GC_RequestReport("ending");
+		}
 		Refresh();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The same sealed mission result stays visible during the timed ballot and on return.
+	protected void OnResult(string key, GC_DebriefPage page)
+	{
+		if (key != "ending||0|0" || page.m_aRows.IsEmpty())
+			return;
+		GC_DebriefMission mission = new GC_DebriefMission();
+		mission.Append(page);
+		mission.ShowClock(GetRootWidget());
+		string result = WidgetManager.Translate(mission.Headline(m_Controller));
+		TextWidget.Cast(GetRootWidget().FindAnyWidget("VotingResult")).SetText(result);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -182,11 +193,18 @@ class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 		if (m_Controller.m_iGC_VoteWinner == index)
 			votes = WidgetManager.Translate("#GC-Vote_Winner");
 		TextWidget.Cast(button.GetRootWidget().FindAnyWidget("Votes")).SetText(votes);
+		if (m_Controller.m_bGC_VoteClosed && m_Controller.m_iGC_VoteWinner == index)
+			button.GetRootWidget().SetOpacity(1);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void RefreshCards(int seconds)
 	{
+		TextWidget title = TextWidget.Cast(GetRootWidget().FindAnyWidget("VotingTitle"));
+		if (m_Controller.m_bGC_VoteClosed)
+			title.SetText("#GC-Report_VoteResult");
+		else
+			title.SetText("#GC-Vote_Choose");
 		string status = m_Controller.m_sGC_VoteStatus;
 		if (!m_Controller.m_aGC_VoteCards.IsEmpty() && !m_Controller.m_bGC_VoteClosed)
 			status = string.Empty;
@@ -400,7 +418,10 @@ class GC_Lobby_VotingMenu : GC_LobbyPhaseMenu
 	{
 		GetGame().GetCallqueue().Remove(ResizeDescriptions);
 		if (m_Controller)
+		{
 			m_Controller.m_GC_OnVoteChanged.Remove(Refresh);
+			m_Controller.m_GC_OnReportPage.Remove(OnResult);
+		}
 		if (m_MenuChat)
 			m_MenuChat.Stop();
 		foreach (SCR_ButtonBaseComponent card : m_aCards)

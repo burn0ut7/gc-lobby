@@ -27,11 +27,12 @@ class GC_CasualtiesCondition : GC_ConditionBase
 	}
 }
 
-//! Aggregates of starting lives, not current ownership or current faction membership.
+//! Participation is cumulative. Casualty conditions use only starting lives and confirmed losses.
 class GC_CasualtyTotals
 {
 	string m_sFaction;
 	bool m_bPlayers;
+	int m_iParticipants;
 	int m_iStarting;
 	int m_iDeaths;
 	int m_iTotalDeaths;
@@ -62,6 +63,12 @@ class GC_CasualtySnapshot
 		created.m_bPlayers = player;
 		m_aTotals.Insert(created);
 		return created;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RecordParticipant(string faction, bool player)
+	{
+		GetTotals(faction, player).m_iParticipants++;
 	}
 
 	//------------------------------------------------------------------------------------------------

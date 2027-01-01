@@ -82,11 +82,12 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 		super.EOnFrame(owner, timeSlice);
 		if (GetGameMode() != this || RplSession.Mode() == RplMode.Dedicated)
 			return;
-		// Loading and spawn can finish after Preview opens and restore the SFX mix.
-		if (GetState() == SCR_EGameModeState.PREGAME && AudioSystem.GetMasterVolume(AudioSystem.SFX) > 0)
+		// A late spawn or loading screen can restore the SFX mix after preview or debrief opens.
+		SCR_EGameModeState phase = GetState();
+		if ((phase == SCR_EGameModeState.PREGAME || phase == SCR_EGameModeState.POSTGAME) && AudioSystem.GetMasterVolume(AudioSystem.SFX) > 0)
 			UpdateLocalPhaseAudio();
 
-		if (GetState() == SCR_EGameModeState.GAME)
+		if (phase == SCR_EGameModeState.GAME)
 		{
 			GC_LobbyPlayerController lobbyController = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 			if (lobbyController)
@@ -253,7 +254,7 @@ class GC_LobbyGameMode : SCR_BaseGameMode
 
 		SCR_EGameModeState phase = GetState();
 		bool mute = phase == SCR_EGameModeState.PREGAME || phase == SCR_EGameModeState.SLOTTING
-			|| phase == SCR_EGameModeState.BRIEFING;
+			|| phase == SCR_EGameModeState.BRIEFING || phase == SCR_EGameModeState.POSTGAME;
 		if (!mute)
 		{
 			RestoreLocalSfxVolume();

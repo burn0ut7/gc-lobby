@@ -43,8 +43,28 @@ in-game prompts if you have changed your bindings.
   without moving you to another room. Opening chat interrupts transmission.
 - **Spectating** — The edge prompts open the player list and options. Back
   closes the open drawer or map and returns control to the camera.
-- **Voting** — Select a mission to vote. Its **Details** button opens the
-  description without casting a vote. **Debrief** opens the after-action report.
+- **Debrief** — Select a faction for objective results, starting losses and
+  projectiles. **Players** opens the roster and each player's stats and
+  activity. **Your stats** opens your own report directly. **Shame** lists
+  team kills, friendly damage and unattended bleed-outs between players.
+- **Voting** — Open **Mission vote** in the report header. Its countdown runs
+  while you read. Select a mission to vote or **Details** to read about it.
+  **Debrief** returns to the report.
+
+## Objectives and the after-action report
+
+Missions can include a faction-specific **Objectives** page in the briefing.
+During the match, use Reforger's task list (hold **J** on default keyboard
+bindings) to follow progress. Some tasks appear only when an event reveals them.
+
+The report opens when the match ends. The clock at the top right shows time
+from game start to debrief, beside the starting player count. Select a side
+to see its objectives and projectile types beside combat and field support
+figures. The report and ballot mute background effects while keeping voice
+chat available. **Mission review** is separate from the next-mission vote.
+
+See [authoring objectives and results](scripts/Game/MissionFramework/README.md#objectives-and-results)
+and [what the report counts](external/source/docs/debrief.md).
 
 ## Voice Slider Babel
 
@@ -121,7 +141,9 @@ briefing and map. Occupied roles and independent admin reservations remain.
 Choose **Mission review** on the debrief screen, select a thumb and confirm.
 The website, Discord and game share one permanent vote per linked account
 and mission. A single optional public comment (up to 300 characters) can be
-added immediately or later. Link Discord and Steam on the website first.
+added immediately or later. If either account is missing, choose **Open in browser**
+to link Steam and Discord in [Connected accounts](https://new.globalconflicts.net/account.html#connections).
+Return to the report and choose **Check again**.
 
 Player statistics use Reforger's server-reported platform when available.
 Steam identifies PC players. Xbox and PlayStation are recorded separately.

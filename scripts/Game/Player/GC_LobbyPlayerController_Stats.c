@@ -16,6 +16,7 @@ modded class GC_LobbyPlayerController
 	//------------------------------------------------------------------------------------------------
 	void GC_ClearDebriefCache()
 	{
+		GC_LobbyPlayerController.Cast(this).GC_CloseDebriefView();
 		m_mGC_ReportPages.Clear();
 		m_aGC_ReportPageOrder.Clear();
 		m_aGC_ReportRequests.Clear();

@@ -1,0 +1,133 @@
+ButtonWidgetClass {
+ Name "ReportSide"
+ Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+ Color 1 1 1 0
+ components {
+  SCR_ButtonBaseComponent {
+   m_bCanBeToggled 0
+   m_BackgroundDefault 1 1 1 0
+   m_BackgroundHovered 1 1 1 0.05
+   m_BackgroundClicked .86 .69 .43 .18
+   m_bShowBorderOnFocus 1
+  }
+ }
+ {
+  FrameWidgetClass {
+   Name "SideContent" Slot ButtonWidgetSlot { HorizontalAlign 3 VerticalAlign 3 }
+   "Ignore Cursor" 1
+   {
+    PanelWidgetClass { Name "Background" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 1 1 1 0 style full "Ignore Cursor" 1 }
+    PanelWidgetClass { Name "Border" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color .92 .81 .60 .63 style pixel_outline "Ignore Cursor" 1 }
+    ImageWidgetClass { Name "Flag" Slot FrameWidgetSlot { Anchor 0 0 0 0 OffsetLeft 14 OffsetTop 13 OffsetRight -68 OffsetBottom -47 } "Ignore Cursor" 1 }
+    TextWidgetClass {
+     Name "Faction" Slot FrameWidgetSlot { Anchor 0 0 1 0 OffsetLeft 85 OffsetTop 6 OffsetRight 12 OffsetBottom -54 }
+     Color .94 .94 .94 1 "Font Size" 30 "Min Font Size" 20 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+    }
+    TextWidgetClass {
+     Name "Verdict" Slot FrameWidgetSlot { Anchor 0 0 1 0 OffsetLeft 14 OffsetTop 56 OffsetRight 12 OffsetBottom -128 }
+     Color 1 1 1 1 "Font Size" 55 "Min Font Size" 20 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+    }
+    PanelWidgetClass { Name "ResultRule" Slot FrameWidgetSlot { Anchor 0 0 1 0 OffsetLeft 14 OffsetTop 143 OffsetRight 18 OffsetBottom -145 } Color 1 1 1 .17 style full "Ignore Cursor" 1 }
+    TextWidgetClass {
+     Name "Value0" Slot FrameWidgetSlot { Anchor 0 0 0.25 0 OffsetLeft 14 OffsetTop 150 OffsetRight 4 OffsetBottom -204 }
+     Color 1 1 1 1 "Font Size" 40 "Min Font Size" 19 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+    }
+    TextWidgetClass {
+     Name "Label0" Slot FrameWidgetSlot { Anchor 0 0 0.25 0 OffsetLeft 14 OffsetTop 201 OffsetRight 4 OffsetBottom -234 }
+     Color .82 .85 .87 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+    }
+    TextWidgetClass {
+     Name "Value1" Slot FrameWidgetSlot { Anchor 0.25 0 0.5 0 OffsetLeft 14 OffsetTop 150 OffsetRight 4 OffsetBottom -204 }
+     Color 1 1 1 1 "Font Size" 40 "Min Font Size" 19 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+    }
+    TextWidgetClass {
+     Name "Label1" Slot FrameWidgetSlot { Anchor 0.25 0 0.5 0 OffsetLeft 14 OffsetTop 201 OffsetRight 4 OffsetBottom -234 }
+     Color .82 .85 .87 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+    }
+    TextWidgetClass {
+     Name "Value2" Slot FrameWidgetSlot { Anchor 0.5 0 0.75 0 OffsetLeft 14 OffsetTop 150 OffsetRight 4 OffsetBottom -204 }
+     Color 1 1 1 1 "Font Size" 40 "Min Font Size" 19 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+    }
+    TextWidgetClass {
+     Name "Label2" Slot FrameWidgetSlot { Anchor 0.5 0 0.75 0 OffsetLeft 14 OffsetTop 201 OffsetRight 4 OffsetBottom -234 }
+     Color .82 .85 .87 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+    }
+    TextWidgetClass {
+     Name "Value3" Slot FrameWidgetSlot { Anchor 0.75 0 1 0 OffsetLeft 14 OffsetTop 150 OffsetRight 4 OffsetBottom -204 }
+     Color 1 1 1 1 "Font Size" 40 "Min Font Size" 19 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+    }
+    TextWidgetClass {
+     Name "Label3" Slot FrameWidgetSlot { Anchor 0.75 0 1 0 OffsetLeft 14 OffsetTop 201 OffsetRight 4 OffsetBottom -234 }
+     Color .82 .85 .87 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1
+     FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+    }
+    FrameWidgetClass {
+     Name "MatchStats" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 249 OffsetRight 0 OffsetBottom 0 }
+     "Ignore Cursor" 1
+     {
+      TextWidgetClass {
+       Name "ProjectileLabel" Slot FrameWidgetSlot { Anchor 0 0 0.41 0 OffsetLeft 14 OffsetTop 0 OffsetRight 0 OffsetBottom -36 }
+       Color 1 1 1 1 "Font Size" 24 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1 Text "#GC-Report_Projectiles"
+       FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+      }
+      TextWidgetClass {
+       Name "Projectiles" Slot FrameWidgetSlot { Anchor 0.41 0 0.58 0 OffsetLeft 0 OffsetTop 0 OffsetRight 4 OffsetBottom -36 }
+       Color 1 1 1 1 "Font Size" 24 "Min Font Size" 17 "Vertical Alignment" Center "Horizontal Alignment" Right "Ignore Cursor" 1
+       FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+      }
+      FrameWidgetClass {
+       Name "Contributions" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+       "Ignore Cursor" 1
+       {
+        TextWidgetClass {
+         Name "AssistsLabel" Slot FrameWidgetSlot { Anchor 0.63 0 0.9 0 OffsetLeft 8 OffsetTop 0 OffsetRight 0 OffsetBottom -36 }
+         Color .82 .85 .87 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1 Text "#GC-Report_Assists"
+         FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+        }
+        TextWidgetClass {
+         Name "Assists" Slot FrameWidgetSlot { Anchor 0.9 0 1 0 OffsetLeft 0 OffsetTop 0 OffsetRight 13 OffsetBottom -36 }
+         Color 1 1 1 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Horizontal Alignment" Right "Ignore Cursor" 1
+         FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+        }
+        TextWidgetClass {
+         Name "GrenadesLabel" Slot FrameWidgetSlot { Anchor 0.63 0 0.9 0 OffsetLeft 8 OffsetTop 36 OffsetRight 0 OffsetBottom -72 }
+         Color .82 .85 .87 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1 Text "#GC-Report_Grenades"
+         FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+        }
+        TextWidgetClass {
+         Name "Grenades" Slot FrameWidgetSlot { Anchor 0.9 0 1 0 OffsetLeft 0 OffsetTop 36 OffsetRight 13 OffsetBottom -72 }
+         Color 1 1 1 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Horizontal Alignment" Right "Ignore Cursor" 1
+         FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+        }
+        TextWidgetClass {
+         Name "TreatmentsLabel" Slot FrameWidgetSlot { Anchor 0.63 0 0.9 0 OffsetLeft 8 OffsetTop 72 OffsetRight 0 OffsetBottom -108 }
+         Color .82 .85 .87 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Ignore Cursor" 1 Text "#GC-Report_Treatments"
+         FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+        }
+        TextWidgetClass {
+         Name "Treatments" Slot FrameWidgetSlot { Anchor 0.9 0 1 0 OffsetLeft 0 OffsetTop 72 OffsetRight 13 OffsetBottom -108 }
+         Color 1 1 1 1 "Font Size" 22 "Min Font Size" 17 "Vertical Alignment" Center "Horizontal Alignment" Right "Ignore Cursor" 1
+         FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+        }
+       }
+      }
+      VerticalLayoutWidgetClass {
+       Name "ProjectileRows"
+       Slot FrameWidgetSlot { Anchor 0 0 .58 1 OffsetLeft 14 OffsetTop 37 OffsetRight 4 OffsetBottom 8 }
+       "Ignore Cursor" 1
+      }
+     }
+    }
+   }
+  }
+ }
+}

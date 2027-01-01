@@ -2,10 +2,33 @@ FrameWidgetClass {
  Name "VotingRoot"
  {
  FrameWidgetClass : "{E37A21004D950004}UI/layouts/Lobby_PostmatchBackground.layout" { Name "PostmatchBackground" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-  FrameWidgetClass : "{A27941092D1EA761}UI/layouts/Lobby_MenuBar.layout" { Name "MenuBar" Slot FrameWidgetSlot { Anchor 0 0 1 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -70 } }
+  PanelWidgetClass { Name "VotingHeader" Slot FrameWidgetSlot { Anchor 0 0 1 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -90 } Color .01 .01 .01 .52 style full "Ignore Cursor" 1 }
+  PanelWidgetClass { Name "VotingRule" Slot FrameWidgetSlot { Anchor 0 0 1 0 OffsetLeft 0 OffsetTop 88 OffsetRight 0 OffsetBottom -90 } Color 1 1 1 .16 style full "Ignore Cursor" 1 }
+  TextWidgetClass {
+   Name "VotingTitle"
+   Slot FrameWidgetSlot { Anchor 0 0 .32 0 OffsetLeft 30 OffsetTop 0 OffsetRight 12 OffsetBottom -90 }
+   "Font Size" 36 "Min Font Size" 20
+   FontProperties FontProperties { Font "{EABA4FE9D014CCEF}UI/Fonts/RobotoCondensed/RobotoCondensed_Bold.fnt" }
+   "Vertical Alignment" Center "Ignore Cursor" 1
+  }
+  TextWidgetClass {
+   Name "VotingResult" Text ""
+   Slot FrameWidgetSlot { Anchor .32 0 .58 0 OffsetLeft 12 OffsetTop 0 OffsetRight 12 OffsetBottom -90 }
+   "Font Size" 26 "Min Font Size" 18 Color .90 .91 .92 1
+   FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+   "Vertical Alignment" Center "Horizontal Alignment" Center "Ignore Cursor" 1
+  }
+  TextWidgetClass {
+   Name "PhaseElapsed"
+   Slot FrameWidgetSlot { Anchor .59 0 .79 0 OffsetLeft 0 OffsetTop 0 OffsetRight 30 OffsetBottom -90 }
+   "Font Size" 26 "Min Font Size" 18
+   FontProperties FontProperties { Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt" }
+   "Vertical Alignment" Center "Horizontal Alignment" Right "Ignore Cursor" 1
+  }
+  FrameWidgetClass : "{E37A21004D940004}UI/layouts/Lobby_PostmatchClock.layout" { Name "PostmatchClock" Slot FrameWidgetSlot { Anchor .795 0 .99 0 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom -90 } }
   ScaleWidgetClass {
    Name "VotingArea"
-   Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 30 OffsetTop 100 OffsetRight 30 OffsetBottom 30 }
+   Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 30 OffsetTop 114 OffsetRight 30 OffsetBottom 30 }
    {
     SizeLayoutWidgetClass {
      Slot AlignableSlot { HorizontalAlign 1 VerticalAlign 1 }

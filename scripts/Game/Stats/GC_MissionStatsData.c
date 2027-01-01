@@ -150,6 +150,19 @@ class GC_StatsAssignment : GC_StatsCounters
 	float m_fFrom;
 	float m_fUntil;
 	ref array<ref GC_StatsAmmo> m_aAmmo = {};
+	//! A match-only total by projectile, independent of the weapon/magazine history limit.
+	//! These counts never enter the persistent assignment schema.
+	int m_iProjectiles;
+	ref map<string, int> m_mProjectiles;
+
+	void CountProjectile(string type)
+	{
+		if (!m_mProjectiles)
+			m_mProjectiles = new map<string, int>();
+		m_mProjectiles.Set(type, m_mProjectiles.Get(type) + 1);
+		m_iProjectiles++;
+	}
+
 	//! Starting cumulative counters are bookkeeping, not serialized.
 	ref GC_StatsCounters m_Start;
 
