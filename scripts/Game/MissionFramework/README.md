@@ -176,13 +176,14 @@ killed. The page shows an unavailable state when match statistics are off.
 including delayed deaths attributed to your hit. Killing a player in the
 configured civilian faction from another faction counts only under
 **Civilians killed**, even if the factions are friendly.
-**Left untreated** requires an unconscious, bleeding player and a conscious
-squadmate on foot with a bandage, in sight within 8 m for at least five
-seconds. That squadmate must move beyond 12 m and remain away for at least
-ten seconds before the casualty bleeds out or selects Respawn while still
-unconscious and bleeding. A return, care, recovery,
-evacuation, a new hit or a different cause of death can disqualify the
-case. The check records observed events and cannot establish intent.
+**Left untreated** records squadmates within 8 m when a player goes
+unconscious. They must be conscious, on foot, not bleeding and carrying a
+bandage. At least 15 seconds later, the casualty must bleed out or select
+Respawn while still unconscious and bleeding. Only the original helpers
+who are still eligible in the same squad and more than 12 m away at death
+can be listed. Recovery, recorded care or a new hit cancels the case.
+The server checks positions only at those two events. It cannot tell
+whether someone saw the casualty, how long they stayed or why they left.
 
 ## Finding the execution path
 

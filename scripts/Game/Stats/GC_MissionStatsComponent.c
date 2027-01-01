@@ -744,8 +744,6 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (!m_bCollecting || !Replication.IsServer() || GetInstance() != this)
 			return;
 		float now = GetDuration();
-		if (m_Incidents)
-			m_Incidents.Sample(now);
 		for (int i = m_Moving.Count() - 1; i >= 0; i--)
 		{
 			GC_StatsCharacterTracker tracker = m_Moving[i];
@@ -851,7 +849,7 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 		if (!IsCollecting() || !tracker || !victim)
 			return;
 		if (m_Incidents && InMatch())
-			m_Incidents.CheckBeforeRespawn(victim, GetDuration());
+			m_Incidents.CheckBeforeRespawn(victim);
 		tracker.MarkRespawn(victim);
 	}
 
@@ -1344,6 +1342,8 @@ class GC_MissionStatsComponent : SCR_BaseGameModeComponent
 			GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
 			if (logs)
 				logs.ForgetDamage(entity);
+			if (m_Incidents)
+				m_Incidents.Cancel(entity);
 			m_RecordedDeaths.RemoveItem(entity.GetID());
 			m_mEngagements.Remove(entity.GetID());
 			GC_StatsCharacterTracker tracker = m_mLives.Get(entity.GetID());

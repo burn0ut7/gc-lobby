@@ -101,7 +101,11 @@ class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 		SCR_ChimeraCharacter patient = SCR_ChimeraCharacter.Cast(victim);
 		if (!m_Logs || !patient || id <= 0 || patient.FindComponent(GC_LobbySpectatorBodyComponent))
 			return;
-		m_mPatients.Set(victim.GetID().ToString(), new GC_UntreatedCasualty(patient, id));
+		GC_UntreatedCasualty casualty = new GC_UntreatedCasualty();
+		if (casualty.Capture(patient, id))
+			m_mPatients.Set(victim.GetID().ToString(), casualty);
+		else
+			Cancel(victim);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -113,21 +117,11 @@ class GC_IncidentReportComponent : SCR_BaseGameModeComponent
 
 	//------------------------------------------------------------------------------------------------
 	//! ForceDeath can clear the bleeding state. Verify the existing watch before it runs.
-	void CheckBeforeRespawn(IEntity victim, float now)
+	void CheckBeforeRespawn(IEntity victim)
 	{
 		GC_UntreatedCasualty patient = m_mPatients.Get(victim.GetID().ToString());
-		if (patient && !patient.Sample(now))
+		if (patient && !patient.CanRespawnUntreated())
 			Cancel(victim);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	void Sample(float now)
-	{
-		for (int i = m_mPatients.Count() - 1; i >= 0; i--)
-		{
-			if (!m_mPatients.GetElement(i).Sample(now))
-				m_mPatients.Remove(m_mPatients.GetKey(i));
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
