@@ -61,6 +61,42 @@ FrameWidgetClass {
         } }
        }
       }
+        ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" {
+         Name "ReviewAnonymous"
+         Slot FrameWidgetSlot { Anchor .32 .012 .61 .102 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+         "Is Visible" 0
+         components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 1 } }
+        }
+        ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" {
+         Name "ReviewManage"
+         Slot FrameWidgetSlot { Anchor .64 .012 .93 .102 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+         "Is Visible" 0
+         components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+        }
+        ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" {
+         Name "ReviewDelete"
+         Slot FrameWidgetSlot { Anchor .34 .49 .6 .574 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+         "Is Visible" 0
+         components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+        }
+        ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" {
+         Name "ReviewCancel"
+         Slot FrameWidgetSlot { Anchor .62 .49 .8 .574 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+         "Is Visible" 0
+         components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+        }
+        ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" {
+         Name "ReviewPrevious"
+         Slot FrameWidgetSlot { Anchor 0 .012 .14 .102 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+         "Is Visible" 0
+         components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+        }
+        ButtonWidgetClass : "{E37A21004D950005}UI/layouts/Lobby_PostmatchButton.layout" {
+         Name "ReviewNext"
+         Slot FrameWidgetSlot { Anchor .15 .012 .29 .102 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }
+         "Is Visible" 0
+         components { SCR_ButtonTextComponent "{7C41F8A018B24C00}" { m_bCanBeToggled 0 } }
+        }
         FrameWidgetClass {
          Name "ReviewTextPanel"
          Slot FrameWidgetSlot { Anchor 0 .14 .80 .45 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 }

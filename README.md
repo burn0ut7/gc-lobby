@@ -139,9 +139,14 @@ briefing and map. Occupied roles and independent admin reservations remain.
 ## Mission feedback and platforms
 
 Choose **Mission review** on the debrief screen, select a thumb and confirm.
-The website, Discord and game share one permanent vote per linked account
-and mission. A single optional public comment (up to 300 characters) can be
-added immediately or later. If either account is missing, choose **Open in browser**
+The website, Discord and game share one review per linked account and mission.
+Choose **Post anonymously** in the game or on the website to hide your name
+from readers and moderators. Comments are public and limited to 300 characters.
+**Edit review** changes the thumb, comment or attribution. **Delete review**
+permanently removes the vote and comment without opening another review slot.
+Logged-in game admins with website admin access can use **Moderate reviews**
+to remove a review without seeing the author's account or editing the text.
+If either account is missing, choose **Open in browser**
 to link Steam and Discord in [Connected accounts](https://new.globalconflicts.net/account.html#connections).
 Return to the report and choose **Check again**.
 

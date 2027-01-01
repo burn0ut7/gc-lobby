@@ -145,6 +145,31 @@ StringTable {
   CustomStringTableItem "{6BF452EB00002F05}" { Id "GC-Event_Clear" Target_en_us "Unloading event..." }
   CustomStringTableItem "{6BF452EB00002F06}" { Id "GC-Event_Reserve" Target_en_us "Reserve slot..." }
   CustomStringTableItem "{6BF452EB00002F07}" { Id "GC-Event_Manage" Target_en_us "Manage reservation..." }
+  CustomStringTableItem "{6BF452EB00004150}" { Id "GC-Review_Anonymous" Target_en_us "Post anonymously" }
+  CustomStringTableItem "{6BF452EB00004151}" { Id "GC-Review_Private" Target_en_us "Optional comment · Public as Anonymous" }
+  CustomStringTableItem "{6BF452EB00004152}" { Id "GC-Review_Edit" Target_en_us "Edit review" }
+  CustomStringTableItem "{6BF452EB00004153}" { Id "GC-Review_Save" Target_en_us "Save changes" }
+  CustomStringTableItem "{6BF452EB00004154}" { Id "GC-Review_Delete" Target_en_us "Delete review" }
+  CustomStringTableItem "{6BF452EB00004155}" { Id "GC-Review_ConfirmDelete" Target_en_us "Confirm deletion" }
+  CustomStringTableItem "{6BF452EB00004156}" { Id "GC-Review_Permanent" Target_en_us "Permanent deletion · No second review" }
+  CustomStringTableItem "{6BF452EB00004157}" { Id "GC-Review_Cancel" Target_en_us "Cancel" }
+  CustomStringTableItem "{6BF452EB00004158}" { Id "GC-Review_Deleted" Target_en_us "Review removed" }
+  CustomStringTableItem "{6BF452EB00004159}" { Id "GC-Review_Conflict" Target_en_us "Review changed · Check again" }
+  CustomStringTableItem "{6BF452EB0000415A}" { Id "GC-Review_Manage" Target_en_us "Moderate reviews" }
+  CustomStringTableItem "{6BF452EB0000415B}" { Id "GC-Review_Mine" Target_en_us "My review" }
+  CustomStringTableItem "{6BF452EB0000415C}" { Id "GC-Review_Previous" Target_en_us "Previous" }
+  CustomStringTableItem "{6BF452EB0000415D}" { Id "GC-Review_Next" Target_en_us "Next" }
+  CustomStringTableItem "{6BF452EB0000415E}" { Id "GC-Review_Remove" Target_en_us "Remove review" }
+  CustomStringTableItem "{6BF452EB0000415F}" { Id "GC-Review_Moderating" Target_en_us "Public comment" }
+  CustomStringTableItem "{6BF452EB00004160}" { Id "GC-Review_Denied" Target_en_us "Website administrator access required" }
+  CustomStringTableItem "{6BF452EB00004161}" { Id "GC-Review_None" Target_en_us "No more comments" }
+  CustomStringTableItem "{6BF452EB00004162}" { Id "GC-Review_Named" Target_en_us "Publish with my name" }
+  CustomStringTableItem "{6BF452EB00004163}" { Id "GC-Review_Reveal" Target_en_us "Your GC name will be visible" }
+  CustomStringTableItem "{6BF452EB00004164}" { Id "GC-Review_AnonSaved" Target_en_us "Reviewed anonymously" }
+  CustomStringTableItem "{6BF452EB00004165}" { Id "GC-Review_Saved" Target_en_us "Review saved" }
+  CustomStringTableItem "{6BF452EB00004166}" { Id "GC-Review_ConfirmRemove" Target_en_us "Remove vote and comment permanently?" }
+  CustomStringTableItem "{6BF452EB00004167}" { Id "GC-Review_RetrySave" Target_en_us "Review pending · Try again shortly" }
+  CustomStringTableItem "{6BF452EB00004168}" { Id "GC-Review_AnonymousComment" Target_en_us "Comment · Public as Anonymous" }
   CustomStringTableItem "{6BF452EB00002E10}" { Id "GC-Review_Title" Target_en_us "Mission review" }
   CustomStringTableItem "{6BF452EB00002E11}" { Id "GC-Review_Post" Target_en_us "Confirm review" }
   CustomStringTableItem "{6BF452EB00002E12}" { Id "GC-Review_Comment" Target_en_us "Publish comment" }
