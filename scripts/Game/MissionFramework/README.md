@@ -128,9 +128,9 @@ mission when the scenario calls for different stakes.
 | Setting | Default | Effect |
 | --- | --- | --- |
 | Draw Margin | 10 points | A gap of 10 percentage points or less is a draw for automatic comparisons. |
-| Major Margin | 50 points | A decisive lead can earn Major victory and Major defeat. Must exceed Draw Margin. |
-| Major Max Loss | 25% | A winner that lost more than this share of its starting force gets no Major modifier. |
-| Pyrrhic Loss | 70% | At or above this loss rate the winner gets Pyrrhic victory. Its paired opponent gets Pyrrhic defeat. A side drawing at this cost gets Costly draw. Set to zero to disable these cost modifiers. |
+| Major Margin | 50 points | A decisive lead can earn Decisive victory and Decisive defeat. Must exceed Draw Margin. |
+| Major Max Loss | 25% | A winner that lost more than this share of its starting force cannot earn a decisive victory. |
+| Pyrrhic Loss | 70% | At or above this loss rate the winner gets Pyrrhic victory. Its paired opponent gets Pyrrhic defeat. All draws display as Draw, regardless of losses. Set to zero to disable these cost modifiers. |
 | Loss Basis | Combined | Count starting players and AI together. Alternatives are players only, AI only, or players when present and AI otherwise. |
 | Estimate From Losses | On | Allow the last-resort comparison for a neutral ending without scored goals. |
 
@@ -145,7 +145,7 @@ These examples use the defaults with 60 attackers and 20 defenders.
 | --- | --- | --- | --- |
 | 12 of 60 (20%) | 4 of 20 (20%) | Draw | Draw |
 | 18 of 60 (30%) | 12 of 20 (60%) | Victory | Defeat |
-| 6 of 60 (10%) | 14 of 20 (70%) | Major victory | Major defeat |
+| 6 of 60 (10%) | 14 of 20 (70%) | Decisive victory | Decisive defeat |
 | 42 of 60 (70%) | 18 of 20 (90%) | Pyrrhic victory | Pyrrhic defeat |
 
 **Pyrrhic defeat** means the losing side made victory costly for its opponent.

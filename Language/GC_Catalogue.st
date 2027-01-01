@@ -64,7 +64,7 @@ StringTable {
   CustomStringTableItem "{6BF452EB0000400F}" { Id "GC-Report_Cause" Target_en_us "Cause" }
   CustomStringTableItem "{6BF452EB00004010}" { Id "GC-Report_Civilians" Target_en_us "Civilians killed" }
   CustomStringTableItem "{6BF452EB00004014}" { Id "GC-Report_Completed" Target_en_us "Completed" }
-  CustomStringTableItem "{6BF452EB00004015}" { Id "GC-Report_CostlyDraw" Target_en_us "Costly draw" }
+  CustomStringTableItem "{6BF452EB00004015}" { Id "GC-Report_CostlyDraw" Target_en_us "Draw" }
   CustomStringTableItem "{6BF452EB00004017}" { Id "GC-Report_Damage" Target_en_us "Damage" }
   CustomStringTableItem "{6BF452EB00004018}" { Id "GC-Report_DamageDealt" Target_en_us "Damage dealt" }
   CustomStringTableItem "{6BF452EB00004019}" { Id "GC-Report_DamageReceived" Target_en_us "Damage received" }
@@ -82,8 +82,8 @@ StringTable {
   CustomStringTableItem "{6BF452EB0000402C}" { Id "GC-Report_Loading" Target_en_us "Loading…" }
   CustomStringTableItem "{6BF452EB0000402D}" { Id "GC-Report_LogMissing" Target_en_us "Activity log unavailable" }
   CustomStringTableItem "{6BF452EB00004030}" { Id "GC-Report_LossEstimate" Target_en_us "Based on starting force losses" }
-  CustomStringTableItem "{6BF452EB00004031}" { Id "GC-Report_MajorDefeat" Target_en_us "Major defeat" }
-  CustomStringTableItem "{6BF452EB00004032}" { Id "GC-Report_MajorVictory" Target_en_us "Major victory" }
+  CustomStringTableItem "{6BF452EB00004031}" { Id "GC-Report_MajorDefeat" Target_en_us "Decisive defeat" }
+  CustomStringTableItem "{6BF452EB00004032}" { Id "GC-Report_MajorVictory" Target_en_us "Decisive victory" }
   CustomStringTableItem "{6BF452EB00004035}" { Id "GC-Report_MissionRuling" Target_en_us "Mission decision" }
   CustomStringTableItem "{6BF452EB00004036}" { Id "GC-Report_Name" Target_en_us "Name" }
   CustomStringTableItem "{6BF452EB00004037}" { Id "GC-Report_Newer" Target_en_us "Newer" }
