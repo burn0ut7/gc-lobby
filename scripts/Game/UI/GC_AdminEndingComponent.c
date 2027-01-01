@@ -10,6 +10,7 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 	protected bool m_bActive;
 	protected bool m_bEnding;
 	protected bool m_bReceived;
+	protected bool m_bManual;
 
 	//------------------------------------------------------------------------------------------------
 	override void HandlerAttached(Widget w)
@@ -20,7 +21,9 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 		m_Faction = GC_AdminSearchFilter.Cast(w.FindAnyWidget("EndFaction").FindHandler(GC_AdminSearchFilter));
 		EditBoxWidget.Cast(m_Result.GetRootWidget().FindAnyWidget("FilterInput")).SetPlaceholderText("Choose result");
 		EditBoxWidget.Cast(m_Faction.GetRootWidget().FindAnyWidget("FilterInput")).SetPlaceholderText("Choose faction");
-		m_Result.SetChoices({"Choose result", "Mission complete", "Faction victory", "Faction defeat", "Faction draw", "Mission failed"}, {"", "0", "1", "2", "3", "4"}, {"", "", "", "", "", ""});
+		m_Result.m_OnFilterChanged.Insert(RefreshChoice);
+		Bind("EndManual", "Manual result");
+		SetManual(false);
 		Bind("EndStart", "Start countdown");
 		Bind("EndCancel", "Cancel ending");
 		Bind("EndNow", "Finish countdown now");
@@ -41,7 +44,56 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 	//------------------------------------------------------------------------------------------------
 	protected bool HasAccess()
 	{
-		return m_Controller && GC_LobbyGameMode.GetGameMode() && SCR_Global.IsAdmin(m_Controller.GetPlayerId());
+		return GC_LobbyGameMode.GetGameMode() && GC_AdminSession.HasAccess(m_Controller);
+	}
+
+	protected void SetManual(bool manual)
+	{
+		m_bManual = manual;
+		SCR_ButtonTextComponent.GetButtonText("EndManual", m_wRoot).SetToggled(manual, false, false);
+		m_Result.CloseList();
+		m_Faction.CloseList();
+		m_Result.SetContextChoice("", "");
+		if (manual)
+		{
+			array<string> labels = {"Choose result"}, values = {""}, terms = {""};
+			for (int code = GC_EManualResult.DECISIVE_VICTORY; code <= GC_EManualResult.PYRRHIC_DEFEAT; code++)
+			{
+				GC_ManualResult option = new GC_ManualResult(code, "");
+				labels.Insert(option.Title());
+				values.Insert(code.ToString());
+				terms.Insert("");
+			}
+			m_Result.SetChoices(labels, values, terms);
+		}
+		else
+			m_Result.SetChoices({"Choose result", "Mission complete", "Faction victory", "Faction defeat", "Faction draw", "Mission failed"}, {"", "0", "1", "2", "3", "4"}, {"", "", "", "", "", ""});
+		RefreshChoice();
+	}
+
+	protected void RefreshChoice()
+	{
+		int code;
+		if (m_Result.HasChoice())
+		{
+			string selected = m_Result.GetFilterValue();
+			if (!selected.IsEmpty())
+				code = selected.ToInt();
+		}
+		bool chosen = m_Result.HasChoice() && GC_ManualResult.IsManual(code);
+		bool draw = chosen && code == GC_EManualResult.DRAW;
+		m_Faction.GetRootWidget().SetVisible(!draw);
+		m_wRoot.FindAnyWidget("EndFactionLabel").SetVisible(!draw);
+		string hint;
+		if (draw)
+			hint = "All factions draw. No winner.";
+		else if (chosen && code < GC_EManualResult.DRAW)
+			hint = "All other factions receive the matching defeat.";
+		else if (chosen)
+			hint = "All other factions receive the matching victory.";
+		else if (m_bManual)
+			hint = "Choose the exact result. Automatic grading will be skipped.";
+		TextWidget.Cast(m_wRoot.FindAnyWidget("EndHint")).SetText(hint);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -107,18 +159,21 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 			Status(outcome);
 		JsonLoadContext json = new JsonLoadContext(false);
 		float remaining;
+		string announcement;
 		m_bReceived = !snapshot.IsEmpty() && json.LoadFromString(snapshot);
 		if (m_bReceived)
 		{
 			json.ReadValue("endingRevision", m_iRevision);
 			json.ReadValue("ending", m_bEnding);
 			json.ReadValue("remaining", remaining);
+			json.ReadValue("announcement", announcement);
 		}
 		string timer = "No mission ending scheduled";
 		if (m_bEnding)
-			timer = "Mission ends in " + Math.Ceil(remaining).ToString() + " seconds";
+			timer = announcement + "  ·  " + Math.Ceil(remaining).ToString() + " seconds";
 		TextWidget.Cast(m_wRoot.FindAnyWidget("EndCountdown")).SetText(timer);
 		bool enabled = HasAccess() && m_bReceived && GC_LobbyGameMode.GetGameMode().GetState() == SCR_EGameModeState.GAME;
+		SCR_ButtonTextComponent.GetButtonText("EndManual", m_wRoot).SetEnabled(enabled);
 		SCR_ButtonTextComponent start = SCR_ButtonTextComponent.GetButtonText("EndStart", m_wRoot);
 		if (m_bEnding)
 			start.SetText("Replace countdown");
@@ -134,8 +189,14 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 	{
 		if (!HasAccess() || !m_bReceived || m_iPending >= 0)
 			return;
-		m_iPoll = -1;
 		string name = button.GetRootWidget().GetName();
+		if (name == "EndManual")
+		{
+			SetManual(!m_bManual);
+			m_Result.OpenList();
+			return;
+		}
+		m_iPoll = -1;
 		if (name == "EndCancel" || name == "EndNow")
 		{
 			m_iPending = m_Controller.ReserveAdminPlayerToolRequest();
@@ -153,7 +214,11 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 			return;
 		}
 		string faction = m_Faction.GetFilterValue();
-		if (result.ToInt() > 0 && result.ToInt() < 4 && (!m_Faction.HasChoice() || faction.IsEmpty()))
+		int code = result.ToInt();
+		bool needsFaction = (code > 0 && code < 4) || (GC_ManualResult.IsManual(code) && code != GC_EManualResult.DRAW);
+		if (!needsFaction)
+			faction = "";
+		if (needsFaction && (!m_Faction.HasChoice() || faction.IsEmpty()))
 		{
 			Status("Choose the faction for this result.");
 			return;
@@ -168,13 +233,15 @@ class GC_AdminEndingComponent : SCR_ScriptedWidgetComponent
 		string message = MultilineEditBoxWidget.Cast(m_wRoot.FindAnyWidget("EndMessage")).GetText();
 		m_iPending = m_Controller.ReserveAdminPlayerToolRequest();
 		Status("Waiting for server...");
-		m_Controller.GC_RequestMissionEnding(m_iRevision, result.ToInt(), faction, message, duration, m_iPending);
+		m_Controller.GC_RequestMissionEnding(m_iRevision, code, faction, message, duration, m_iPending);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void HandlerDeattached(Widget w)
 	{
 		GetGame().GetCallqueue().Remove(Poll);
+		if (m_Result)
+			m_Result.m_OnFilterChanged.Remove(RefreshChoice);
 		if (m_Controller)
 			m_Controller.m_GC_OnBoundaryResult.Remove(OnResult);
 		super.HandlerDeattached(w);

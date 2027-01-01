@@ -1,6 +1,31 @@
 //! Presentation derived from native end data; faction and commander ownership stays native.
 class GC_MissionResult
 {
+	//! Stable English result names for the admin picker, countdown and mission history.
+	static string Label(GC_EOutcome result, GC_EOutcomeModifier grade)
+	{
+		if (result == GC_EOutcome.DRAW)
+			return "Draw";
+		if (result != GC_EOutcome.VICTORY && result != GC_EOutcome.DEFEAT)
+			return "";
+		bool win = result == GC_EOutcome.VICTORY;
+		if (grade == GC_EOutcomeModifier.MAJOR)
+		{
+			if (win)
+				return "Decisive victory";
+			return "Decisive defeat";
+		}
+		if (grade == GC_EOutcomeModifier.PYRRHIC)
+		{
+			if (win)
+				return "Pyrrhic victory";
+			return "Pyrrhic defeat";
+		}
+		if (win)
+			return "Victory";
+		return "Defeat";
+	}
+
 	//! Shared native result construction for authored actions and authenticated admin controls.
 	static SCR_GameModeEndData Build(int result, array<string> winners)
 	{

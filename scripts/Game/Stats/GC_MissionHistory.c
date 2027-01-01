@@ -13,6 +13,7 @@ class GC_MissionHistory
 	protected string m_sHostKind;
 	protected string m_sStatus = "pregame";
 	protected string m_sOutcome = "unknown";
+	protected ref GC_FactionVerdicts m_Verdicts;
 	protected int m_iEndReason = -1;
 	protected string m_sEndMessage;
 	protected string m_sEndTitle;
@@ -247,7 +248,11 @@ class GC_MissionHistory
 			m_sEndTitle = GC_MissionResult.Title(data);
 			GC_LobbyManager manager = GC_LobbyManager.GetManager();
 			if (manager)
+			{
 				m_sEndMessage = manager.GetEndMessage();
+				if (manager.GetManualResult())
+					m_sEndTitle = manager.GetManualResult().Title();
+			}
 			array<int> factionIds = {};
 			data.GetFactionWinnerIds(factionIds);
 			foreach (int factionId : factionIds)
@@ -280,6 +285,16 @@ class GC_MissionHistory
 				m_sStatus = "interrupted";
 		}
 		CloseCommand();
+		// The engine end callback can precede the POSTGAME objective snapshot.
+		// Publish after synchronous listeners finish so even the first completed revision has its grades.
+		GetGame().GetCallqueue().CallLater(PublishResult, 0);
+	}
+
+	protected void PublishResult()
+	{
+		GC_SessionLogComponent logs = GC_SessionLogComponent.GetInstance();
+		if (m_bClosed || !Replication.IsServer() || !logs || logs.GetSessionId() != m_sMissionId)
+			return;
 		// Finish any in-flight periodic revision before the result.
 		if (m_Pending && !Flush())
 		{
@@ -307,6 +322,7 @@ class GC_MissionHistory
 			return;
 		Tick();
 		m_bClosed = true;
+		GetGame().GetCallqueue().Remove(PublishResult);
 		GetGame().GetCallqueue().Remove(PublishScheduled);
 		if (!m_bFinished)
 		{
@@ -342,12 +358,24 @@ class GC_MissionHistory
 		context.WriteValue("observedSeconds", m_fObserved);
 		context.WriteValue("connectedPlayers", m_iConnectedPlayers);
 		context.WriteValue("status", m_sStatus);
-		context.WriteValue("outcome", m_sOutcome);
+		// The phase and end callbacks may arrive in either order. Retain the sealed grades for retries and close.
+		if (m_bFinished && !m_Verdicts)
+		{
+			GC_LobbyManager manager = GC_LobbyManager.GetManager();
+			if (manager && manager.GC_GetAfterActionReport())
+				m_Verdicts = manager.GC_GetAfterActionReport().m_Verdicts;
+		}
+		if (m_Verdicts && !m_Verdicts.m_mLabels.IsEmpty() && m_sOutcome != "failed")
+			m_Verdicts.Write(context);
+		else
+		{
+			context.WriteValue("outcome", m_sOutcome);
+			context.WriteValue("winningFactions", m_aWinningFactions);
+		}
 		context.WriteValue("endReason", m_iEndReason);
 		context.WriteValue("endTitle", m_sEndTitle);
 		context.WriteValue("endMessage", m_sEndMessage);
 		context.WriteValue("resultFactions", m_aResultFactions);
-		context.WriteValue("winningFactions", m_aWinningFactions);
 		context.WriteValue("closed", m_bClosed);
 		context.WriteValue("complete", m_bComplete);
 		if (m_iDetailLimitSeconds > 0)

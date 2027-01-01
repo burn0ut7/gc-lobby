@@ -59,6 +59,7 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	protected bool m_bMissionEventsEnabled;
 
 	protected string m_sEndMessage;
+	protected ref GC_ManualResult m_ManualResult;
 
 	protected const ResourceName SPECTATOR_PREFAB = "{8A578DE95771CC1D}Prefabs/Characters/Core/Character_Spectator.et";
 	protected const float SPECTATOR_CLEARANCE_SQ = 0.2 * 0.2;
@@ -801,8 +802,13 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	GC_ManualResult GetManualResult()
+	{
+		return m_ManualResult;
+	}
+
 	//! Called by the countdown owner at expiry or an authenticated force-end request.
-	bool CompletePostGame(SCR_GameModeEndData endData, string message = "")
+	bool CompletePostGame(SCR_GameModeEndData endData, string message = "", GC_ManualResult manual = null)
 	{
 		if (m_bShutdown)
 		{
@@ -846,10 +852,12 @@ class GC_LobbyManager : SCR_BaseGameModeComponent
 
 		PrintFormat("GC | Phase | invoking native EndGameMode: lobby=%1 base=%2", GetPhaseName(GetLobbyPhase()), GetBaseStateName(gameMode.GetState()));
 		m_sEndMessage = message;
+		m_ManualResult = manual;
 		gameMode.EndGameMode(resolvedEndData);
 		if (gameMode.GetState() != SCR_EGameModeState.POSTGAME)
 		{
 			m_sEndMessage = "";
+			m_ManualResult = null;
 			PrintFormat("GC | Phase | native EndGameMode failed: base=%1", GetBaseStateName(gameMode.GetState()), level: LogLevel.ERROR);
 			return false;
 		}

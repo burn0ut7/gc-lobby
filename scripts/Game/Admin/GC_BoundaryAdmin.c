@@ -25,6 +25,7 @@ class GC_BoundaryAdmin
 	protected float m_fAnnouncementDeadline;
 	protected bool m_bAnnouncing;
 	protected ref SCR_GameModeEndData m_PendingEndData;
+	protected ref GC_ManualResult m_PendingManual;
 	protected string m_sPendingEndMessage;
 	protected int m_iEndingRevision;
 
@@ -45,17 +46,20 @@ class GC_BoundaryAdmin
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool StartMissionEnding(SCR_GameModeEndData data, string message, bool finishImmediately = false, int seconds = 120, string countdownTitle = "")
+	bool StartMissionEnding(SCR_GameModeEndData data, string message, bool finishImmediately = false, int seconds = 120, string countdownTitle = "", GC_ManualResult manual = null)
 	{
 		if (!Replication.IsServer() || !m_Mode || GC_LobbyGameMode.GetGameMode() != m_Mode
 			|| m_Mode.GetState() != SCR_EGameModeState.GAME || m_PendingEndData || !GC_LobbyManager.GetManager())
 			return false;
 		m_PendingEndData = data;
+		m_PendingManual = manual;
 		if (!m_PendingEndData)
 			m_PendingEndData = SCR_GameModeEndData.CreateSimple();
 		m_sPendingEndMessage = message;
 		m_iEndingRevision++;
 		m_sAnnouncement = countdownTitle;
+		if (manual)
+			m_sAnnouncement = manual.Title();
 		if (m_sAnnouncement.IsEmpty())
 			m_sAnnouncement = GC_MissionResult.Title(m_PendingEndData);
 		m_aAnnouncementFactions.Clear();
@@ -84,9 +88,20 @@ class GC_BoundaryAdmin
 			return false;
 		// Retain the pending result through synchronous phase callbacks and collection finalization.
 		ref SCR_GameModeEndData data = m_PendingEndData;
+		ref GC_ManualResult manual = m_PendingManual;
+		if (manual)
+		{
+			// Resolve the current roster again after countdown changes and late joins.
+			data = manual.Build(manager);
+			if (!data)
+			{
+				ClearAnnouncement();
+				return false;
+			}
+		}
 		string message = m_sPendingEndMessage;
 		ClearAnnouncement();
-		bool ended = manager.CompletePostGame(data, message);
+		bool ended = manager.CompletePostGame(data, message, manual);
 		UpdateAnnouncement();
 		return ended;
 	}
@@ -106,6 +121,7 @@ class GC_BoundaryAdmin
 		m_sAnnouncement = string.Empty;
 		m_aAnnouncementFactions.Clear();
 		m_PendingEndData = null;
+		m_PendingManual = null;
 		m_sPendingEndMessage = string.Empty;
 	}
 
@@ -133,7 +149,7 @@ class GC_BoundaryAdmin
 	protected bool HasAccess(int playerId)
 	{
 		return Replication.IsServer() && m_Mode && GC_LobbyGameMode.GetGameMode() == m_Mode
-			&& playerId > 0 && GetGame().GetPlayerManager().IsPlayerConnected(playerId) && SCR_Global.IsAdmin(playerId);
+			&& playerId > 0 && GC_AdminSession.HasAccess(GetGame().GetPlayerManager().GetPlayerController(playerId));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -212,18 +228,27 @@ class GC_BoundaryAdmin
 			outcome = "Use 1-3600 seconds and a plain-text message up to 512 characters.";
 		else
 		{
-			array<string> winners = {};
-			// Admin controls still require an explicit faction for faction results.
-			if (result > 0 && result < 4)
-				winners.Insert(faction);
-			ref SCR_GameModeEndData data = GC_MissionResult.Build(result, winners);
+			ref GC_ManualResult manual;
+			ref SCR_GameModeEndData data;
+			if (GC_ManualResult.IsManual(result))
+			{
+				manual = new GC_ManualResult(result, faction);
+				data = manual.Build(GC_LobbyManager.GetManager());
+			}
+			else
+			{
+				array<string> winners = {};
+				if (result > 0 && result < 4)
+					winners.Insert(faction);
+				data = GC_MissionResult.Build(result, winners);
+			}
 			if (!data)
 				outcome = "Choose a valid result and a current faction.";
 			else
 			{
 				ClearAnnouncement();
-				if (StartMissionEnding(data, message, false, seconds))
-					outcome = "Mission ending scheduled: " + GC_MissionResult.Title(data);
+				if (StartMissionEnding(data, message, false, seconds, "", manual))
+					outcome = "Mission ending scheduled: " + m_sAnnouncement;
 				else
 					outcome = "Mission ending is unavailable.";
 			}

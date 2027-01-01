@@ -1,10 +1,12 @@
 FrameWidgetClass { Name "EndingPanel" Slot FrameWidgetSlot { Anchor 0 0 1 1 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } components { GC_AdminEndingComponent {} } {
-TextWidgetClass { Name "EndCountdown" Slot FrameWidgetSlot { Anchor 0 0 1 .08 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "No mission ending scheduled" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
+TextWidgetClass { Name "EndCountdown" Slot FrameWidgetSlot { Anchor 0 0 .68 .11 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "No mission ending scheduled" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
+ButtonWidgetClass : "{7C41F8A018B24C10}UI/layouts/Admin/Lobby_AdminToolButton.layout" { Name "EndManual" Slot FrameWidgetSlot { Anchor .70 .01 1 .09 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 TextWidgetClass { Name "EndResultLabel" Slot FrameWidgetSlot { Anchor 0 .13 .48 .18 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "RESULT" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
 TextWidgetClass { Name "EndFactionLabel" Slot FrameWidgetSlot { Anchor  .52 .13 1 .18 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "FACTION" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
 SizeLayoutWidgetClass : "{D271A640B8000300}UI/layouts/Admin/Lobby_AdminSearchFilter.layout" { Name "EndResult" Slot FrameWidgetSlot { Anchor 0 .19 .48 .27 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
 SizeLayoutWidgetClass : "{D271A640B8000300}UI/layouts/Admin/Lobby_AdminSearchFilter.layout" { Name "EndFaction" Slot FrameWidgetSlot { Anchor .52 .19 1 .27 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } }
-TextWidgetClass { Name "EndMessageLabel" Slot FrameWidgetSlot { Anchor 0 .32 1 .37 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "DEBRIEF MESSAGE" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
+TextWidgetClass { Name "EndHint" Slot FrameWidgetSlot { Anchor 0 .275 1 .33 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "" "Font Size" 18 Wrap 1 "Ignore Cursor" 1 }
+TextWidgetClass { Name "EndMessageLabel" Slot FrameWidgetSlot { Anchor 0 .34 1 .39 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "DEBRIEF MESSAGE" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }
 PanelWidgetClass { Name "EndMessageBackground" Slot FrameWidgetSlot { Anchor 0 .39 1 .61 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Color 0.02 0.02 0.02 0.55 style full "Ignore Cursor" 1 }
 MultilineEditBoxWidgetClass : "{E341A258BC700002}UI/layouts/Admin/Lobby_AdminMultilineEditBox.layout" { Name "EndMessage" Slot FrameWidgetSlot { Anchor 0 .39 1 .61 OffsetLeft 12 OffsetTop 6 OffsetRight 12 OffsetBottom 6 } }
 TextWidgetClass { Name "EndSecondsLabel" Slot FrameWidgetSlot { Anchor 0 .66 .4 .71 OffsetLeft 0 OffsetTop 0 OffsetRight 0 OffsetBottom 0 } Text "COUNTDOWN (SECONDS)" "Font Size" 22 Wrap 1 "Ignore Cursor" 1 }

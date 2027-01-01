@@ -1,6 +1,57 @@
+//! History and the debrief use the same final grades. Keep native end details separately.
+class GC_FactionVerdicts
+{
+	ref map<string, string> m_mLabels = new map<string, string>();
+	ref array<string> m_aWinners = {};
+	string m_sOutcome;
+	string m_sLabel;
+
+	void Add(GC_FactionResult side)
+	{
+		string label = GC_MissionResult.Label(side.m_eOutcome, side.m_eModifier);
+		if (label.IsEmpty())
+			return;
+		m_mLabels.Set(side.m_sFaction, label);
+		if (side.m_eOutcome == GC_EOutcome.VICTORY)
+		{
+			if (m_aWinners.IsEmpty())
+				m_sLabel = label;
+			else if (m_sLabel != label)
+				m_sLabel = "Victory";
+			m_aWinners.Insert(side.m_sFaction);
+			m_sOutcome = "victory";
+		}
+		else if (m_aWinners.IsEmpty() && side.m_eOutcome == GC_EOutcome.DRAW)
+		{
+			m_sOutcome = "draw";
+			m_sLabel = label;
+		}
+		else if (m_aWinners.IsEmpty() && m_sOutcome != "draw")
+		{
+			m_sOutcome = "defeat";
+			if (m_sLabel.IsEmpty() || m_sLabel == label)
+				m_sLabel = label;
+			else
+				m_sLabel = "Defeat";
+		}
+	}
+
+	void Write(JsonSaveContext context)
+	{
+		context.WriteValue("outcome", m_sOutcome);
+		context.WriteValue("outcomeLabel", m_sLabel);
+		context.WriteValue("winningFactions", m_aWinners);
+		context.StartObject("factionResults");
+		foreach (string key, string label : m_mLabels)
+			context.WriteValue(key, label);
+		context.EndObject();
+	}
+}
+
 //! Final rows share the paced debrief queue. No account IDs, task references or live entity scans.
 class GC_AfterActionReport
 {
+	ref GC_FactionVerdicts m_Verdicts = new GC_FactionVerdicts();
 	protected ref array<string> m_aRows = {};
 	protected ref map<string, ref GC_FactionResult> m_mSides = new map<string, ref GC_FactionResult>();
 
@@ -105,6 +156,7 @@ class GC_AfterActionReport
 	void Seal(GC_LobbyManager manager, array<ref GC_MissionObjective> objectives, GC_ResultRules rules, GC_CasualtySnapshot casualties, int seconds)
 	{
 		SCR_GameModeEndData data = GC_LobbyGameMode.GetGameMode().GetEndGameData();
+		GC_ManualResult manual = manager.GetManualResult();
 		int reason = EGameOverTypes.ENDREASON_UNDEFINED;
 		array<int> ids = {};
 		array<string> named = {};
@@ -155,13 +207,24 @@ class GC_AfterActionReport
 
 		foreach (string lookup, GC_FactionResult participant : m_mSides)
 		{
-			if (participant.m_bInvolved)
+			if (!manual && participant.m_bInvolved)
 				participant.m_Enemy = OnlyEnemy(participant);
 		}
 
 		bool neutral = reason == EGameOverTypes.EDITOR_NEUTRAL || reason == EGameOverTypes.ENDREASON_UNDEFINED;
 		foreach (string sideKey, GC_FactionResult current : m_mSides)
 		{
+			if (manual)
+			{
+				// Match the native winner list. World-only bystanders are not contestants.
+				if (manager.GetRegisteredFaction(sideKey))
+				{
+					current.m_eOutcome = manual.ForFaction(sideKey);
+					current.m_eModifier = manual.m_eModifier;
+					current.m_sBasis = GC_ManualResult.BASIS;
+				}
+				continue;
+			}
 			GC_FactionResult enemy = current.m_Enemy;
 			if (enemy && enemy.m_Enemy != current)
 				enemy = null;
@@ -170,14 +233,19 @@ class GC_AfterActionReport
 
 		if (!casualties)
 			players = -1;
-		array<string> header = {"M", GC_DebriefText.Short(GC_MissionResult.Title(data), 180), seconds.ToString(), players.ToString()};
+		string title = GC_MissionResult.Title(data);
+		if (manual)
+			title = manual.Title();
+		array<string> header = {"M", GC_DebriefText.Short(title, 180), seconds.ToString(), players.ToString()};
 		m_aRows.Insert(string.Join("\n", header, false));
 		foreach (string team, GC_FactionResult result : m_mSides)
 		{
 			GC_FactionResult opponent = result.m_Enemy;
 			if (opponent && opponent.m_Enemy != result)
 				opponent = null;
-			rules.Qualify(result, opponent);
+			if (!manual)
+				rules.Qualify(result, opponent);
+			m_Verdicts.Add(result);
 			if (result.m_iPlayers > 0)
 				m_aRows.Insert(FactionRow(result));
 		}

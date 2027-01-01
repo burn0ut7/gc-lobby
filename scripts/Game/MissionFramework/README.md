@@ -98,7 +98,8 @@ duplicate IDs are ignored. Tasks from other systems are left alone.
 The server freezes results at the transition from Game to Debrief. The report
 does not end the game or overwrite the mission's native ending.
 
-1. An explicit win, loss or draw takes precedence. A named victor defeats its
+1. A manual admin result sets the exact grade for every registered faction
+   as described below. For authored endings, a named victor defeats its
    hostile participants. A named loser implies a winner only in a clear duel.
 2. On a neutral ending, each faction must complete **all** its revealed,
    uncancelled required goals to win. When both opposing sides have required
@@ -162,6 +163,26 @@ force’s survival cannot decide an otherwise neutral mission.
 ## Ending options
 
 **End Mission Action > Countdown Seconds** sets the time between an ending and the debrief. The default is 120. Admins can still adjust, cancel or force the ending.
+
+During a match, open **Admin > End match > Manual result**. Select the
+result for one registered faction, then start or replace the countdown.
+The server applies the matching grade to every other registered faction.
+
+| Selection | All other factions |
+| --- | --- |
+| Decisive victory | Decisive defeat |
+| Victory | Defeat |
+| Pyrrhic victory | Pyrrhic defeat |
+| Draw (no faction needed) | Draw |
+| Decisive defeat | Decisive victory |
+| Defeat | Victory |
+| Pyrrhic defeat | Pyrrhic victory |
+
+Manual results bypass objective and loss grading. Cancelling the countdown
+discards the ruling. Toggle **Manual result** off to use the usual mission
+endings. With collection enabled, mission history includes the final
+`winningFactions`, `outcomeLabel` and a `factionResults` object keyed by
+faction, so the website can display the same results as the debrief.
 
 ### Shame
 

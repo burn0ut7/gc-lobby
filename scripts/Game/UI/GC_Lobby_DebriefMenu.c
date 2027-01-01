@@ -906,7 +906,7 @@ class GC_Lobby_DebriefMenu : GC_LobbyPhaseMenu
 		array<string> facts = {};
 		if (!side.m_sBasis.IsEmpty())
 			facts.Insert(WidgetManager.Translate(side.m_sBasis));
-		if (side.m_eModifier == GC_EOutcomeModifier.PYRRHIC)
+		if (side.m_eModifier == GC_EOutcomeModifier.PYRRHIC && side.m_sBasis != GC_ManualResult.BASIS)
 		{
 			if (side.m_eOutcome == GC_EOutcome.DEFEAT)
 				facts.Insert(WidgetManager.Translate("#GC-Report_CostlyLoss"));
