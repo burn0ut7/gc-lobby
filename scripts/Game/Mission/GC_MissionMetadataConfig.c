@@ -1,11 +1,37 @@
 #ifdef WORKBENCH
-//! Updates only generated evidence in the mission's registered native header.
+//! Shared by Create Mission Data and the lobby during World Editor Play.
 class GC_MissionMetadataConfig
 {
 	static const string HEADER_FOLDER = "Missions";
 	static const string LEGACY_HEADER_FOLDER = "Configs/Missions";
 
 	protected ref array<ResourceName> m_aHeaders = {};
+
+	//------------------------------------------------------------------------------------------------
+	//! Direct Play starts a world without necessarily starting its scenario.
+	static SCR_MissionHeader ReadEditorHeader()
+	{
+		string world = GetGame().GetWorldFile();
+		string absolute;
+		if (!world.StartsWith("$") || !Workbench.GetAbsolutePath(world, absolute))
+			return null;
+
+		ResourceManager manager = Workbench.GetModule(ResourceManager);
+		if (!manager)
+			return null;
+
+		MetaFile meta = manager.GetMetaFile(absolute);
+		if (!meta)
+			return null;
+
+		GC_MissionMetadataConfig metadata = new GC_MissionMetadataConfig();
+		ResourceName name;
+		string error;
+		if (!metadata.FindHeader(world, meta.GetResourceID(), name, error))
+			return null;
+
+		return SCR_MissionHeader.Cast(MissionHeader.ReadMissionHeader(name));
+	}
 
 	//------------------------------------------------------------------------------------------------
 	Resource FindHeader(string worldPath, ResourceName world, out ResourceName name, out string error, bool allowMissing = false)

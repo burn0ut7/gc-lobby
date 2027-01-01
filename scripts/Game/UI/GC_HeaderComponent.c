@@ -95,7 +95,16 @@ class GC_HeaderComponent : SCR_ScriptedWidgetComponent
             return;
 
         m_bInitialized = true;
-		UpdateMissionHeader(SCR_MissionHeader.Cast(GetGame().GetMissionHeader()));
+		SCR_MissionHeader mission = SCR_MissionHeader.Cast(GetGame().GetMissionHeader());
+#ifdef WORKBENCH
+		if (!mission || mission.m_sName.IsEmpty())
+		{
+			SCR_MissionHeader saved = GC_MissionMetadataConfig.ReadEditorHeader();
+			if (saved)
+				mission = saved;
+		}
+#endif
+		UpdateMissionHeader(mission);
 
         RegisterButton("Mission Preview Button");
         RegisterButton("Lobby Button");
