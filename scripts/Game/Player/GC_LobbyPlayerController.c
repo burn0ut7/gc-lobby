@@ -62,13 +62,9 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	//! Remains true while gameplay expects the local spectator presentation.
 	//! Temporary possession suspends the presentation without losing this intent.
 	protected bool m_bSpectatorPresentationRequested;
-	protected bool m_bSpectatorInterfaceVisible = true;
-	//! Client-local spectator night-mode preference. Uses the stock Game Master EV behavior.
-	protected bool m_bSpectatorNightModeEnabled = false;
-	//! Client-local spectator presentation preference. Defaults to disabled.
-	protected bool m_bSpectatorProjectileTracersEnabled = false;
-	//! Client-local killed-from presentation preference. Defaults to disabled.
-	protected bool m_bSpectatorKilledFromEnabled = false;
+	protected ref GC_SpectatorPreferences m_SpectatorPreferences;
+	//! Actual camera state can differ from the preference if the light cannot be created.
+	protected bool m_bSpectatorNightModeEnabled;
 	protected ref GC_KilledFromSnapshot m_KilledFromSnapshot;
 	protected string m_sPendingKilledFromSnapshot;
 	protected static const int KILLED_FROM_PART_BYTES = 4096;
@@ -2852,12 +2848,20 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (m_bEditorOpen || (m_EditorManager && m_EditorManager.IsOpened()))
 			return;
 
+		if (GetGame().GetPlayerController() != this)
+			return;
+		if (!m_SpectatorPreferences)
+		{
+			m_SpectatorPreferences = new GC_SpectatorPreferences();
+			m_SpectatorPreferences.Load();
+		}
+
 		CameraManager cameraManager = GetGame().GetCameraManager();
 		if (m_SpectatorCamera)
 		{
 			if (cameraManager)
 				cameraManager.SetCamera(m_SpectatorCamera);
-			SetBaseHUDVisible(m_bSpectatorInterfaceVisible);
+			SetBaseHUDVisible(m_SpectatorPreferences.m_bInterface);
 			CreateSpectatorMenu();
 			CreateSpectatorMarkerOverlay();
 			return;
@@ -2938,12 +2942,11 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			return;
 		}
 
-		if (m_bSpectatorNightModeEnabled && !m_SpectatorCamera.SetSpectatorNightModeEnabled(true))
-			m_bSpectatorNightModeEnabled = false;
+		m_bSpectatorNightModeEnabled = m_SpectatorPreferences.m_bNightMode && m_SpectatorCamera.SetSpectatorNightModeEnabled(true);
 
 		bool newView = forward.LengthSq() <= 0.5 || up.LengthSq() <= 0.5;
 		m_bLastCharacterViewValid = false;
-		SetBaseHUDVisible(m_bSpectatorInterfaceVisible);
+		SetBaseHUDVisible(m_SpectatorPreferences.m_bInterface);
 		CreateSpectatorMenu();
 		CreateSpectatorMarkerOverlay();
 		RegisterSpectatorCameraActions();
@@ -3062,19 +3065,19 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		if (!m_SpectatorMarkerOverlay)
 			m_SpectatorMarkerOverlay = new GC_SpectatorMarkerOverlay();
 
-		if (!m_SpectatorMarkerOverlay.Start(m_fProjectileTraceDuration, m_bSpectatorProjectileTracersEnabled, m_KilledFromSnapshot, m_bSpectatorKilledFromEnabled))
+		if (!m_SpectatorMarkerOverlay.Start(m_fProjectileTraceDuration, m_SpectatorPreferences.m_bTracers, m_KilledFromSnapshot, m_SpectatorPreferences.m_bKilledFrom))
 		{
 			PrintFormat("GC | Spectator | marker overlay creation failed: player=%1", GetPlayerId(), level: LogLevel.WARNING);
 			m_SpectatorMarkerOverlay = null;
 		}
 		else
 		{
-			m_SpectatorMarkerOverlay.SetInterfaceVisible(m_bSpectatorInterfaceVisible);
+			m_SpectatorMarkerOverlay.SetInterfaceVisible(m_SpectatorPreferences.m_bInterface);
 			ConnectSpectatorOverlay();
 			if (m_KilledFromSnapshot)
-				PrintFormat("GC | Killed From | event=overlay-create result=ready player=%1 enabled=%2 snapshot={%3}", GetPlayerId(), m_bSpectatorKilledFromEnabled, m_KilledFromSnapshot.GetDebugReport());
+				PrintFormat("GC | Killed From | event=overlay-create result=ready player=%1 enabled=%2 snapshot={%3}", GetPlayerId(), m_SpectatorPreferences.m_bKilledFrom, m_KilledFromSnapshot.GetDebugReport());
 			else
-				PrintFormat("GC | Killed From | event=overlay-create result=ready player=%1 enabled=%2 snapshot=none", GetPlayerId(), m_bSpectatorKilledFromEnabled);
+				PrintFormat("GC | Killed From | event=overlay-create result=ready player=%1 enabled=%2 snapshot=none", GetPlayerId(), m_SpectatorPreferences.m_bKilledFrom);
 		}
 	}
 
@@ -3100,10 +3103,10 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			GC_Lobby_SpectatorMenu spectatorMenu = GC_Lobby_SpectatorMenu.Cast(m_SpectatorMenu);
 			if (spectatorMenu)
 			{
-				spectatorMenu.SetInterfaceVisible(m_bSpectatorInterfaceVisible);
+				spectatorMenu.SetInterfaceVisible(m_SpectatorPreferences.m_bInterface);
 				spectatorMenu.SetNightModeEnabled(m_bSpectatorNightModeEnabled);
-				spectatorMenu.SetProjectileTracersEnabled(m_bSpectatorProjectileTracersEnabled);
-				spectatorMenu.SetKilledFromEnabled(m_bSpectatorKilledFromEnabled);
+				spectatorMenu.SetProjectileTracersEnabled(m_SpectatorPreferences.m_bTracers);
+				spectatorMenu.SetKilledFromEnabled(m_SpectatorPreferences.m_bKilledFrom);
 				ConnectSpectatorOverlay();
 			}
 		}
@@ -3122,19 +3125,27 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		}
 	}
 
+	GC_SpectatorPreferences GetSpectatorPreferences()
+	{
+		return m_SpectatorPreferences;
+	}
+
 	bool IsSpectatorInterfaceVisible()
 	{
-		return m_bSpectatorInterfaceVisible;
+		return !m_SpectatorPreferences || m_SpectatorPreferences.m_bInterface;
 	}
 
 	void ToggleSpectatorInterface()
 	{
-		SetSpectatorInterfaceVisible(!m_bSpectatorInterfaceVisible);
+		SetSpectatorInterfaceVisible(!IsSpectatorInterfaceVisible());
 	}
 
 	void SetSpectatorInterfaceVisible(bool visible)
 	{
-		m_bSpectatorInterfaceVisible = visible;
+		if (!m_SpectatorPreferences)
+			return;
+		m_SpectatorPreferences.m_bInterface = visible;
+		m_SpectatorPreferences.Save();
 		SetBaseHUDVisible(visible);
 		GC_Lobby_SpectatorMenu spectatorMenu = GC_Lobby_SpectatorMenu.Cast(m_SpectatorMenu);
 		if (spectatorMenu)
@@ -3150,7 +3161,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 	void SetSpectatorMenuFocused(bool focused)
 	{
 		if (m_SpectatorMarkerOverlay)
-			m_SpectatorMarkerOverlay.SetInterfaceVisible(focused && m_bSpectatorInterfaceVisible);
+			m_SpectatorMarkerOverlay.SetInterfaceVisible(focused && m_SpectatorPreferences.m_bInterface);
 	}
 
 	bool IsSpectatorNightModeEnabled()
@@ -3165,6 +3176,8 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 	void SetSpectatorNightModeEnabled(bool enabled)
 	{
+		if (!m_SpectatorPreferences)
+			return;
 		bool changed = m_bSpectatorNightModeEnabled != enabled;
 		if (m_SpectatorCamera && !m_SpectatorCamera.SetSpectatorNightModeEnabled(enabled))
 			enabled = false;
@@ -3172,7 +3185,11 @@ class GC_LobbyPlayerController : SCR_PlayerController
 		changed = changed && m_bSpectatorNightModeEnabled != enabled;
 		m_bSpectatorNightModeEnabled = enabled;
 		if (changed)
+		{
+			m_SpectatorPreferences.m_bNightMode = enabled;
+			m_SpectatorPreferences.Save();
 			SCR_UISoundEntity.SoundEvent("SOUND_E_TOGGLE_FLASHLIGHT");
+		}
 
 		GC_Lobby_SpectatorMenu spectatorMenu = GC_Lobby_SpectatorMenu.Cast(m_SpectatorMenu);
 		if (spectatorMenu)
@@ -3181,17 +3198,20 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 	bool AreSpectatorProjectileTracersEnabled()
 	{
-		return m_bSpectatorProjectileTracersEnabled;
+		return m_SpectatorPreferences && m_SpectatorPreferences.m_bTracers;
 	}
 
 	void ToggleSpectatorProjectileTracers()
 	{
-		SetSpectatorProjectileTracersEnabled(!m_bSpectatorProjectileTracersEnabled);
+		SetSpectatorProjectileTracersEnabled(!AreSpectatorProjectileTracersEnabled());
 	}
 
 	void SetSpectatorProjectileTracersEnabled(bool enabled)
 	{
-		m_bSpectatorProjectileTracersEnabled = enabled;
+		if (!m_SpectatorPreferences)
+			return;
+		m_SpectatorPreferences.m_bTracers = enabled;
+		m_SpectatorPreferences.Save();
 		GC_Lobby_SpectatorMenu spectatorMenu = GC_Lobby_SpectatorMenu.Cast(m_SpectatorMenu);
 		if (spectatorMenu)
 			spectatorMenu.SetProjectileTracersEnabled(enabled);
@@ -3201,17 +3221,20 @@ class GC_LobbyPlayerController : SCR_PlayerController
 
 	bool IsSpectatorKilledFromEnabled()
 	{
-		return m_bSpectatorKilledFromEnabled;
+		return m_SpectatorPreferences && m_SpectatorPreferences.m_bKilledFrom;
 	}
 
 	void ToggleSpectatorKilledFrom()
 	{
-		SetSpectatorKilledFromEnabled(!m_bSpectatorKilledFromEnabled);
+		SetSpectatorKilledFromEnabled(!IsSpectatorKilledFromEnabled());
 	}
 
 	void SetSpectatorKilledFromEnabled(bool enabled)
 	{
-		m_bSpectatorKilledFromEnabled = enabled;
+		if (!m_SpectatorPreferences)
+			return;
+		m_SpectatorPreferences.m_bKilledFrom = enabled;
+		m_SpectatorPreferences.Save();
 		PrintFormat("GC | Killed From | event=toggle player=%1 enabled=%2 snapshot=%3 menuReady=%4 overlayReady=%5", GetPlayerId(), enabled, m_KilledFromSnapshot != null, m_SpectatorMenu != null, m_SpectatorMarkerOverlay != null);
 		GC_Lobby_SpectatorMenu spectatorMenu = GC_Lobby_SpectatorMenu.Cast(m_SpectatorMenu);
 		if (spectatorMenu)
@@ -3250,7 +3273,7 @@ class GC_LobbyPlayerController : SCR_PlayerController
 			spectatorMenu.SetMarkerOverlay(null);
 			spectatorMenu.SetMapProjectileTracer(null);
 		}
-		PrintFormat("GC | Killed From | event=overlay-destroy player=%1 enabled=%2 snapshotRetained=%3", GetPlayerId(), m_bSpectatorKilledFromEnabled, m_KilledFromSnapshot != null);
+		PrintFormat("GC | Killed From | event=overlay-destroy player=%1 enabled=%2 snapshotRetained=%3", GetPlayerId(), m_SpectatorPreferences.m_bKilledFrom, m_KilledFromSnapshot != null);
 		m_SpectatorMarkerOverlay.Destroy();
 		m_SpectatorMarkerOverlay = null;
 	}

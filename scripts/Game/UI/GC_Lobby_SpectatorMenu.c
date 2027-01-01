@@ -24,14 +24,14 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 	protected int m_iRespawnTickets;
 	protected float m_fRespawnRefresh;
 	protected bool m_bTeamView;
-	protected bool m_bOutlinesEnabled;
+	protected GC_SpectatorPreferences m_Preferences;
+	protected bool m_bEventLogReady;
 	protected ref array<GC_SpectatorOptionButtonComponent> m_aOptions = {};
 	protected Widget m_wOptionTooltipLayer;
 	protected Widget m_wOptionTooltip;
 	protected TextWidget m_wOptionTooltipText;
 	protected Widget m_wHoveredOptionSource;
 	protected string m_sHoveredOptionDescription;
-	protected bool m_bEventLogEnabled;
 	protected GC_SpectatorEventLogComponent m_EventLog;
 	protected Widget m_wEventPanel;
 	protected GC_SlideOutComponent m_OptionsDrawer;
@@ -88,7 +88,10 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 		m_wRespawn = root.FindAnyWidget("SpectatorRespawnCountdown");
 		m_HealthController = GC_LobbyPlayerController.Cast(GetGame().GetPlayerController());
 		if (m_HealthController)
+		{
+			m_Preferences = m_HealthController.GetSpectatorPreferences();
 			m_HealthController.m_OnGC_SpectatorHealth.Insert(RefreshHealthOptions);
+		}
 		m_bTeamView = GC_LobbyManager.GetManager().SpectatesTeammatesOnly();
 		Widget rows = root.FindAnyWidget("SpectatorOptionsRows");
 		for (Widget row = rows.GetChildren(); row; row = row.GetSibling())
@@ -109,7 +112,8 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 		if (m_InputManager)
 			m_InputManager.AddActionListener("GC_ToggleSpectatorWorldHealth", EActionTrigger.DOWN, OnToggleWorldHealth);
 		RefreshHealthOptions();
-		UpdateBooleanOption("Outlines", m_bOutlinesEnabled);
+		UpdateBooleanOption("Outlines", m_Preferences && m_Preferences.m_bOutlines);
+		UpdateBooleanOption("EventLog", m_Preferences && m_Preferences.m_bEventLog);
 		Widget eventPanel = root.FindAnyWidget("SpectatorEventLog");
 		m_wEventPanel = eventPanel;
 		m_OptionsDrawer = InitializeDrawer(root.FindAnyWidget("SpectatorOptionsSlideOut"));
@@ -418,6 +422,12 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 
 		if (IsFocused())
 		{
+			// The saved event tab needs a laid-out scroll widget before setting its slider.
+			if (!m_bEventLogReady && m_EventLog)
+			{
+				m_bEventLogReady = true;
+				m_EventLog.SetActive(!m_bTeamView && m_Preferences && m_Preferences.m_bEventLog);
+			}
 			if (m_GamepadDrawer && (!m_ChatPanel || !m_ChatPanel.IsOpen()))
 				m_InputManager.ActivateContext("GC_SpectatorPanels");
 			if (m_EventLog)
@@ -425,7 +435,7 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 			UpdateSpectatorHover();
 		}
 		if (m_SpectatorMarkerOverlay)
-			m_SpectatorMarkerOverlay.Update(m_bOutlinesEnabled && !m_bTeamView && !m_bSpectatorMapOpen && IsFocused());
+			m_SpectatorMarkerOverlay.Update(m_Preferences && m_Preferences.m_bOutlines && !m_bTeamView && !m_bSpectatorMapOpen && IsFocused());
 		if (!m_bSpectatorMapOpen || !IsFocused())
 			return;
 
@@ -496,8 +506,8 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 		m_bInterfaceVisible = visible;
 		if (visible)
 			UpdateRespawnCountdown();
-		if (m_EventLog)
-			m_EventLog.SetActive(visible && m_bEventLogEnabled);
+		if (m_EventLog && m_bEventLogReady)
+			m_EventLog.SetActive(visible && !m_bTeamView && m_Preferences && m_Preferences.m_bEventLog);
 		if (!visible)
 		{
 			CloseGamepadDrawer();
@@ -818,11 +828,12 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 	//------------------------------------------------------------------------------------------------
 	protected void OnToggleOutlines()
 	{
-		if (m_bTeamView)
+		if (m_bTeamView || !m_Preferences)
 			return;
 
-		m_bOutlinesEnabled = !m_bOutlinesEnabled;
-		UpdateBooleanOption("Outlines", m_bOutlinesEnabled);
+		m_Preferences.m_bOutlines = !m_Preferences.m_bOutlines;
+		m_Preferences.Save();
+		UpdateBooleanOption("Outlines", m_Preferences.m_bOutlines);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -867,16 +878,17 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 
 	protected void OnToggleEventLog()
 	{
-		if (m_bTeamView)
+		if (m_bTeamView || !m_Preferences)
 			return;
-		m_bEventLogEnabled = !m_bEventLogEnabled;
-		UpdateBooleanOption("EventLog", m_bEventLogEnabled);
+		m_Preferences.m_bEventLog = !m_Preferences.m_bEventLog;
+		m_Preferences.Save();
+		UpdateBooleanOption("EventLog", m_Preferences.m_bEventLog);
 		if (m_EventLog)
-			m_EventLog.SetActive(m_bEventLogEnabled && m_bInterfaceVisible);
+			m_EventLog.SetActive(m_Preferences.m_bEventLog && m_bInterfaceVisible);
 		if (m_GamepadDrawer && IsFocused())
 		{
 			Widget focus = GetRootWidget().FindAnyWidget("SpectatorEventLogOptionButton");
-			if (m_bEventLogEnabled)
+			if (m_Preferences.m_bEventLog)
 				focus = GetRootWidget().FindAnyWidget("EventEveryone");
 			GetGame().GetWorkspace().SetFocusedWidget(focus);
 		}
@@ -985,7 +997,7 @@ class GC_Lobby_SpectatorMenu : EditorMenuUI
 		GC_SpectatorOptionButtonComponent option = GC_SpectatorOptionButtonComponent.Cast(source.FindHandler(GC_SpectatorOptionButtonComponent));
 		if (option)
 			m_sHoveredOptionDescription = option.m_sDescription;
-		else if (!m_bTeamView && m_bEventLogEnabled && m_EventLog && source.GetName().StartsWith("SpectatorEvent_"))
+		else if (!m_bTeamView && m_Preferences && m_Preferences.m_bEventLog && m_EventLog && source.GetName().StartsWith("SpectatorEvent_"))
 			m_sHoveredOptionDescription = m_EventLog.GetEventTooltip(source);
 		if (m_sHoveredOptionDescription.IsEmpty())
 			return;

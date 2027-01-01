@@ -5,7 +5,6 @@ modded class GC_LobbyPlayerController
 	ref ScriptInvoker m_OnGC_SpectatorHealth = new ScriptInvoker();
 	protected int m_iGC_FocusedPlayer;
 	protected int m_iGC_FocusGeneration;
-	protected bool m_bGC_WorldHealth;
 	protected ref map<int, int> m_mGC_Health = new map<int, int>();
 	protected ref array<string> m_aGC_FocusEvents = {};
 	protected string m_sGC_FocusStatus;
@@ -26,7 +25,7 @@ modded class GC_LobbyPlayerController
 	}
 	bool GC_AreWorldHealthBarsEnabled()
 	{
-		return m_bGC_WorldHealth;
+		return m_SpectatorPreferences && m_SpectatorPreferences.m_bWorldHealth;
 	}
 	array<string> GC_GetFocusEvents()
 	{
@@ -95,7 +94,8 @@ modded class GC_LobbyPlayerController
 	{
 		if (!GC_LobbyPlayerController.Cast(this).GC_CanJumpSpectatorCamera())
 			return;
-		m_bGC_WorldHealth = !m_bGC_WorldHealth;
+		m_SpectatorPreferences.m_bWorldHealth = !m_SpectatorPreferences.m_bWorldHealth;
+		m_SpectatorPreferences.Save();
 		m_OnGC_SpectatorHealth.Invoke();
 	}
 
@@ -112,7 +112,6 @@ modded class GC_LobbyPlayerController
 		GC_StopFocusFeed();
 		m_iGC_FocusGeneration++;
 		m_iGC_FocusedPlayer = 0;
-		m_bGC_WorldHealth = false;
 		m_mGC_Health.Clear();
 		m_aGC_FocusEvents.Clear();
 		m_iGC_FocusNext = 0;
