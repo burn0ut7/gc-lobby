@@ -455,8 +455,13 @@ modded class SCR_AIGroup : ChimeraAIGroup
 		IEntitySource entitySource;
 		if (worldEditor)
 			worldEditorAPI = worldEditor.GetApi();
-		if (worldEditorAPI)
-			entitySource = worldEditorAPI.EntityToSource(this);
+
+		// Browser previews live in a separate world. EntityToSource can return
+		// an invalid native source for entities outside the editor's world.
+		if (!worldEditorAPI || worldEditorAPI.GetWorld() != GetWorld())
+			return formationName;
+
+		entitySource = worldEditorAPI.EntityToSource(this);
 		if (entitySource)
 		{
 			for (int componentIndex = 0; componentIndex < entitySource.GetComponentCount(); componentIndex++)
