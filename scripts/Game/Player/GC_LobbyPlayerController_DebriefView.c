@@ -63,23 +63,27 @@ modded class GC_LobbyPlayerController
 		TraceSphere trace = new TraceSphere();
 		trace.Radius = 0.15;
 		trace.Start = focus;
-		trace.End = focus - heading * 4.2 + "0 2.6 0";
 		if (vehicle)
 		{
 			trace.Exclude = vehicle;
 			trace.Start = focus + "0 1.5 0";
-			trace.End = focus - heading * 6 + "0 4 0";
 		}
+		// Frame the player from roughly 60 degrees above the battlefield.
+		vector overhead = focus + "0 38 0";
+		vector setback = heading * 22;
+		trace.End = overhead - setback;
 		trace.Flags = TraceFlags.WORLD | TraceFlags.ENTS;
 		trace.LayerMask = TRACE_LAYER_CAMERA;
 		float fraction = ChimeraCharacter.TraceMoveWithoutCharacters(GetWorld(), trace);
-		if (fraction < 0.15)
-		{
-			// A wall is immediately behind the player. Try the opposite shoulder.
-			trace.End = trace.Start + heading * 3 + "0 2 0";
-			fraction = ChimeraCharacter.TraceMoveWithoutCharacters(GetWorld(), trace);
-		}
 		view[3] = vector.Lerp(trace.Start, trace.End, fraction);
+		if (fraction < 1)
+		{
+			// Prefer the clearer angle near buildings, without looking through a roof.
+			trace.End = overhead + setback;
+			float opposite = ChimeraCharacter.TraceMoveWithoutCharacters(GetWorld(), trace);
+			if (opposite > fraction)
+				view[3] = vector.Lerp(trace.Start, trace.End, opposite);
+		}
 		Math3D.AnglesToMatrix((focus - view[3]).VectorToAngles(), view);
 	}
 
