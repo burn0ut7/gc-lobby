@@ -764,13 +764,16 @@ public version, then replace VERSION and the notes below before publishing.
 
 ```powershell
 python -B external/source/workshop_retry.py
+python -B external/source/workshop_retry.py --pack-only --warp
 python -B external/source/workshop_retry.py --publish --from-version VERSION --notes "Describe the changes"
 ```
 
 Lobby uses committed HEAD and the release checks above. For another existing
 Workshop item, add `--project "D:\Release\MyMod\addon.gproj"` to both commands.
 Provide a clean, ready-to-pack source folder for other mods. Workbench packs
-that folder directly. Use `--warp` for software rendering, or override
+that folder directly. Use `--pack-only` to test without publishing. The script looks for
+`Arma Reforger/addons` beside Arma Reforger Tools. Set `--game-addons` if
+the game lives in a different Steam library. Use `--warp` for software rendering, or override
 `--workbench`, `--addons` and `--logs` for custom installations.
 
 The script packs once in a printed temporary directory and reuses that build.

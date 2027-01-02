@@ -128,12 +128,28 @@ def monitor(child, logs, previous, timeout):
         time.sleep(2)
 
 
+def addon_dirs(args):
+    game = args.game_addons or args.workbench.parents[2] / "Arma Reforger" / "addons"
+    if not (game / "data/ArmaReforger.gproj").is_file():
+        raise ValueError(f"Base game missing in {game}. Set --game-addons to the game's addons folder.")
+    return f"{game.resolve()},{args.addons}"
+
+
+def packing_error(root, status):
+    logs = list((root / "packing").glob("logs/*/console.log"))
+    if not logs:
+        return f"Packing failed (exit {status}). See {root / 'packing'}"
+    log = max(logs, key=lambda path: path.stat().st_mtime)
+    errors = [line for line in log.read_text(errors="replace").splitlines() if "(E)" in line]
+    return "\n".join([f"Packing failed (exit {status}). See {log}", *errors[:6]])
+
+
 def run_wb(args, project, packed, notes, root):
     # Use the linked Workbench profile only for publishing.
     listing = subprocess.check_output(["tasklist.exe", "/FO", "CSV", "/NH"])
     if b"armareforgerworkbench" in listing.lower():
         raise RuntimeError("Close other Workbench instances before publishing")
-    command = [str(args.workbench), "-gproj", str(project), "-addonsDir", str(args.addons),
+    command = [str(args.workbench), "-gproj", str(project), "-addonsDir", addon_dirs(args),
                "-wbModule=ResourceManager"]
     if args.warp:
         command.append("-enableWARP")
@@ -150,8 +166,9 @@ def run_wb(args, project, packed, notes, root):
     try:
         if notes:
             return monitor(child, args.logs, previous, args.timeout * 60)
-        if child.wait(timeout=args.timeout * 60):
-            raise RuntimeError(f"Packing failed. See {root / 'packing'}")
+        status = child.wait(timeout=args.timeout * 60)
+        if status or not (packed / "addon.gproj").is_file():
+            raise RuntimeError(packing_error(root, status))
     finally:
         if child.poll() is None:
             try:
@@ -181,6 +198,9 @@ def publish(args, guid):
         if list(packed.rglob("*.pak")) != [packed / "data.pak"]:
             raise RuntimeError("Unexpected split Lobby package")
         lobby.check(lobby.packed_entries(packed / "data.pak"))
+    if args.pack_only:
+        report(f"Package checked. No upload requested. See {packed}")
+        return
     marker = "Local " + uuid.uuid4().hex[:12]
     notes = root / "changes.txt"
     notes.write_text(args.notes.strip() + "\n\n" + marker, encoding="utf-8")
@@ -204,6 +224,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=lobby.ROOT / "addon.gproj")
     parser.add_argument("--workbench", type=Path, default=WB)
+    parser.add_argument("--game-addons", type=Path, help="Arma Reforger installation addons folder")
     parser.add_argument("--addons", type=Path, default=PROFILE / "addons")
     parser.add_argument("--logs", type=Path, default=PROFILE / "logs")
     parser.add_argument("--timeout", type=int, default=30, help="Idle minutes")
@@ -211,20 +232,24 @@ def main():
     parser.add_argument("--from-version")
     parser.add_argument("--notes")
     parser.add_argument("--warp", action="store_true", help="Allow CPU rendering via DirectX WARP")
-    parser.add_argument("--publish", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pack-only", action="store_true", help="Build and check without uploading")
+    mode.add_argument("--publish", action="store_true")
     args = parser.parse_args()
     args.project = args.project.resolve(strict=True)
     guid = identity(args.project)
     report(f"{args.project} ({guid})")
-    if not args.publish:
+    if not args.publish and not args.pack_only:
         report(f"Current Workshop version {latest(guid)[0]}. No upload requested.")
         return
-    if not args.from_version or not (args.notes or "").strip() or min(args.timeout, args.delay) <= 0:
+    if min(args.timeout, args.delay) <= 0 or (args.publish and (not args.from_version or not (args.notes or "").strip())):
         parser.error("Supply --from-version, --notes and positive timeout/delay")
     args.workbench = args.workbench.resolve(strict=True)
     args.addons = args.addons.resolve(strict=True)
     args.logs = args.logs.resolve(strict=True)
-    check_version(guid, args.from_version, "")
+    report(f"Addon search paths: {addon_dirs(args)}")
+    if args.publish:
+        check_version(guid, args.from_version, "")
     publish(args, guid)
 
 
