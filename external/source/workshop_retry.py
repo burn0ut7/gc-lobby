@@ -191,7 +191,8 @@ def publish(args, guid):
     run_wb(args, project, packed, None, root)
     if identity(packed / "addon.gproj") != guid:
         raise RuntimeError("Packed GUID mismatch")
-    for name in ("manifest.json", "resourceDatabase.rdb", "data.pak"):
+    # ResourceManager -packAddon can succeed without a publishing manifest.
+    for name in ("resourceDatabase.rdb", "data.pak"):
         if not (packed / name).stat().st_size:
             raise RuntimeError(f"Empty {name}")
     if guid == LOBBY:
