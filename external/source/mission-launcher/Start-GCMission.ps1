@@ -613,7 +613,45 @@ function Assert-AddonVersion($addon, [string]$id, [string]$version) {
     if (!(Test-Path -LiteralPath $path)) { throw "Cannot verify required addon version ${id}=$version" }
     $data = Get-Content -LiteralPath $path -Encoding UTF8 -Raw | ConvertFrom-Json
     if ($data.id -ne $id -or $data.revision.version -cne $version) {
-        throw "Installed addon version mismatch for ${id}=$version"
+        throw "Installed addon version mismatch for ${id}=$version. Found $($data.id)=$($data.revision.version) in $path."
+    }
+}
+
+function Read-WorkshopDownloads($state, $profilePath, $nonce, $pins, $launchLog) {
+    # Tail only this process's console. Cached mods need not produce a download line.
+    if (!$state.path) {
+        $folders = Get-ChildItem -LiteralPath (Join-Path $profilePath 'logs') -Directory -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 2
+        foreach ($folder in $folders) {
+            $path = Join-Path $folder.FullName 'console.log'
+            $head = Get-Content -LiteralPath $path -TotalCount 64 -ErrorAction SilentlyContinue
+            if ($head -match "ENGINE\s+: CLI Params: .*?-gcLaunchId $nonce(?: |$)") {
+                $state.path = $path
+                break
+            }
+        }
+        if (!$state.path) { return }
+    }
+    try {
+        $file = [IO.File]::Open($state.path,'Open','Read','ReadWrite, Delete')
+        try {
+            $file.Position = $state.offset
+            $reader = [IO.StreamReader]::new($file)
+            $chunk = $state.partial + $reader.ReadToEnd()
+            $state.offset = $file.Position
+        } finally { $file.Dispose() }
+    } catch [IO.IOException] { return }
+    $end = $chunk.LastIndexOf("`n") + 1
+    $state.partial = $chunk.Substring($end)
+    foreach ($line in $chunk.Substring(0,$end).Split("`n")) {
+        if ($line -notmatch '^\s*\d+:\d+:\d+\.\d+\s+BACKEND\s+: Downloading ([A-F0-9]{16}) version ([0-9.]+)\s*$') { continue }
+        $id = $Matches[1]
+        $download = $Matches[2]
+        if (!$pins[$id]) { continue }
+        $message = "Workshop download $id requested=$($pins[$id]) downloading=$download"
+        [IO.File]::AppendAllText($launchLog, "$message`r`n")
+        Write-Host $message
+        if ($download -cne $pins[$id]) { throw "Workshop version mismatch. $message. See $($state.path)" }
     }
 }
 
@@ -625,7 +663,14 @@ function Confirm-WorkshopPins($entries, $installed, $requiredByDefault) {
             if (Test-RequiredWorkshopRoot $entry $requiredByDefault) { throw "Missing pinned addon $id=$($entry.version)" }
             continue
         }
-        Assert-AddonVersion $installed[$id] $id $entry.version
+        try { Assert-AddonVersion $installed[$id] $id $entry.version }
+        catch {
+            if ($launchLog) { [IO.File]::AppendAllText($launchLog, "$($_.Exception.Message)`r`n") }
+            throw
+        }
+        $message = "Verified Workshop install $id=$($entry.version)"
+        if ($launchLog) { [IO.File]::AppendAllText($launchLog, "$message`r`n") }
+        Write-Host $message
     }
 }
 
@@ -925,11 +970,18 @@ try {
     [IO.File]::WriteAllText($active,"Launch $nonce, scenario $scenario, profile $profilePath")
     $ownsMarker = $true
     $launchLog = Join-Path $profilePath 'gc-launch.log'
+    $downloadState = @{path=$null;offset=0;partial=''}
+    $activePins = @{}
+    foreach ($id in $entries.Keys) {
+        if ($entries[$id].version) { $activePins[$id] = $entries[$id].version }
+    }
     $workingDirectory = Split-Path $exe
     [IO.File]::WriteAllLines($launchLog, [string[]]@(
         "Launch: $nonce at $([DateTime]::UtcNow.ToString('o'))",
         "Scenario: $scenario", "Executable: $exe", "Working directory: $workingDirectory",
         "Arguments: $($quoted -join ' ')", "Engine logs: $(Join-Path $profilePath 'logs')"
+        "Base config: $configFile"
+        foreach ($id in $activePins.Keys) { "Workshop pin: $id=$($activePins[$id])" }
     ))
     Write-Host "Starting Reforger for $scenario. Engine logs: $(Join-Path $profilePath 'logs')"
     try {
@@ -951,6 +1003,7 @@ try {
     $receiptPath = Join-Path $profilePath 'profile\GCLaunchReceipt.json'
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
+        if ($activePins.Count) { Read-WorkshopDownloads $downloadState $profilePath $nonce $activePins $launchLog }
         if ($child.HasExited) {
             $child.WaitForExit()
             $failure = "Reforger PID $($child.Id) exited before mission readiness (code $($child.ExitCode))."
@@ -975,7 +1028,7 @@ try {
                     $lines -match $nativeReadyPattern) { $ready = $true; break }
             }
             if ($ready) {
-                if (!$Local -and $baselinePins.Count) {
+                if ($activePins.Count) {
                     $installed = Get-Projects @() @((Join-Path $cache 'addons'))
                     Confirm-WorkshopPins $entries $installed $template.game.modsRequiredByDefault
                     Add-CompatibilityMods $installed -VerifyInstalled
@@ -1000,7 +1053,7 @@ try {
                 }
                 $selected = Get-Dependencies $installed $roots
                 Confirm-WorkshopPins $entries $selected $template.game.modsRequiredByDefault
-                if ($baselinePins.Count) { Add-CompatibilityMods $selected -VerifyInstalled }
+                if ($activePins.Count) { Add-CompatibilityMods $selected -VerifyInstalled }
                 if ($metadata.githubOwner -or ($metadata.ownerId -and $coverage -eq 'reviewed mission runtime requirements')) {
                     $ownerKey = if ($metadata.githubOwner) { $metadata.githubOwner } else { $metadata.ownerId }
                     $owner = $selected[$ownerKey]

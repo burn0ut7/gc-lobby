@@ -44,6 +44,16 @@ installed versions and compatibility rules before reporting readiness.
 If a newly downloaded dependency needs a compatibility addon, relaunch with
 the populated cache. Optional mods can still be skipped.
 
+For a suspected version mismatch, check `gc-launch.log` in the active server
+profile. It records the base config path, generated config argument, download
+directory, launch ID and selected pins. A line such as
+`Workshop download 62D55563549DA97C requested=1.0.19 downloading=1.0.19`
+reports the backend's download for this launch. A different download version
+stops startup. A cache hit may have no download line. The final
+`Verified Workshop install` check uses the addon's `ServerData.json`.
+The standard website worker runs `C:\ArmAServers\scripts\reforger\Start-GCMission.bat`.
+Replace that copy when updating the launcher. Keep server JSON private.
+
 ## Conditional compatibility addons
 
 GC requires Zagoria BMP-2 FIX whenever Zagoria 89 BMP2 is required,

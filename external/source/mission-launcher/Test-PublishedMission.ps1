@@ -133,6 +133,26 @@ try {
     } catch { if ($_.Exception.Message -notlike 'Installed addon version mismatch*') { throw } }
     $entries = @{}
 
+    $console = Join-Path $logs.FullName 'console.log'
+    $diagnostics = Join-Path $root 'gc-launch.log'
+    $state = @{offset=0;partial=''}
+    $pins = @{$owner='1.0.19'}
+    $prefix = "09:15:50.872 BACKEND      : Downloading $owner version "
+    [IO.File]::WriteAllText($console, "09:15:47.722 ENGINE       : CLI Params: -gcLaunchId stale -config test.json`n${prefix}1.0.20`n")
+    Read-WorkshopDownloads $state $root 'current' $pins $diagnostics
+    if ($state.path) { throw 'Read downloads from a stale server' }
+    [IO.File]::WriteAllText($console, "09:15:47.722 ENGINE       : CLI Params: -gcLaunchId current -config test.json`n${prefix}1.0.1")
+    Read-WorkshopDownloads $state $root 'current' $pins $diagnostics
+    [IO.File]::AppendAllText($console, "9`r`n")
+    Read-WorkshopDownloads $state $root 'current' $pins $diagnostics
+    Read-WorkshopDownloads $state $root 'current' $pins $diagnostics
+    if ([IO.File]::ReadAllLines($diagnostics).Count -ne 1) { throw 'Lost or repeated download evidence' }
+    [IO.File]::AppendAllText($console, "${prefix}1.0.20`n")
+    try {
+        Read-WorkshopDownloads $state $root 'current' $pins $diagnostics
+        throw 'Allowed a conflicting download'
+    } catch { if ($_.Exception.Message -notlike '*requested=1.0.19 downloading=1.0.20*') { throw } }
+
     # Grey Dawn's terrain and its building pack both have empty dependency slots.
     $terrain = Join-Path $root 'terrain.gproj'
     $buildings = Join-Path $root 'buildings.gproj'
