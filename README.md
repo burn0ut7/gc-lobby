@@ -756,6 +756,35 @@ The standalone Workbench DLL installer and tools live in `external/source`:
 
 Test projects, captures and historical development notes are not release inputs.
 `resourceDatabase.rdb` is Workbench-generated local state, not authored content.
+### Local Workshop retries
+
+Use Python 3.10+ from this checkout and a Steam-linked Workbench profile with
+publishing rights. Close local Workbench windows first. Inspect the current
+public version, then replace VERSION and the notes below before publishing.
+
+```powershell
+python -B external/source/workshop_retry.py
+python -B external/source/workshop_retry.py --publish --from-version VERSION --notes "Describe the changes"
+```
+
+Lobby uses committed HEAD and the release checks above. For another existing
+Workshop item, add `--project "D:\Release\MyMod\addon.gproj"` to both commands.
+Provide a clean, ready-to-pack source folder for other mods. Workbench packs
+that folder directly. Use `--warp` for software rendering, or override
+`--workbench`, `--addons` and `--logs` for custom installations.
+
+The script packs once in a printed temporary directory and reuses that build.
+It retries until Ctrl+C, confirmed publication, another release, or a blocking
+error. Defaults are `--timeout 30` idle minutes and `--delay 60` seconds
+between failures. A pending Workshop response can extend the wait. Each run
+adds a public Local identifier to the notes to verify its own release.
+Check Workshop before restarting an interrupted run. Remove its temporary
+directory when finished.
+
+The website runs independently. Check server occupancy and coordinate the
+source revision yourself. This script cannot enforce website approvals or
+prevent simultaneous submissions. A changed public version stops retries.
+
 ### Workshop release checks
 
 Use Python 3.10+ and commit the intended changes first. Stage a fresh release
