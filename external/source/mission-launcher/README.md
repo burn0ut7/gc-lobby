@@ -13,11 +13,36 @@ Start-GCMission.bat RaceDayKunar.conf -Config "C:\Reforger\server.json"
 For a Workshop launch with a GC `Missions/...` ID, the launcher fetches the native header, its resource metadata and the owning project file from one commit of the public `Global-Conflicts-ArmA/gc-reforger-missions` repository on `dev`. It verifies the scenario GUID and prints the commit. This works before any addons are installed. Reforger downloads the selected Workshop content on launch. For GC mission headers resolved from GitHub, readiness uses the running game's launch receipt to verify the scenario, world and exact mounted addon set. This also works when Workshop omits the mission from its scenario index. A newly pushed mission needs a published Workshop build containing its playable content.
 
 For GitHub missions, the launcher checks the cached Workshop archive before
-manual or website server handoff. If the current published version lacks the
-header or points to another world, the running server stays up. An older or
-empty cache can still download a new release. If the version cannot be verified,
+manual or website server handoff. If the cached version matches the requested
+release and lacks the header or points to another world, the running server stays up.
+A different or empty cache allows a download. If the version cannot be verified,
 the launcher warns and lets Reforger try. Install the rebuilt
 `external/Start-GCMission.bat` on the server to use this check.
+
+## Pinning Workshop versions
+
+In the server's `configs\new-modpack.json` or the file passed to `-Config`,
+edit the existing entry in `game.mods`. For example, this requests a specific
+GC Missions Dev release.
+
+```json
+{ "modId": "62D55563549DA97C", "name": "Global Conflicts Missions Dev", "version": "1.0.19" }
+```
+
+Any mod can have its own version string. Omit it or use an empty string to
+follow Workshop updates. Manual and website launches apply pins by GUID to
+selected mods, including mods reselected by a custom pack. Excluded mods stay
+excluded. Adding a new entry also adds that mod to the standard baseline.
+Each dependency follows its own version settings. Keep the base file as the
+source of truth because the launcher replaces `gc-launch.generated.json`.
+
+Check the `Workshop pin` lines with `-PlanOnly`. A plan cannot guarantee an
+older release is downloadable or compatible with the current server and
+mission header. When the exact release is uncached and the Workshop only
+lists current dependencies, the preview is partial. The launcher checks
+installed versions and compatibility rules before reporting readiness.
+If a newly downloaded dependency needs a compatibility addon, relaunch with
+the populated cache. Optional mods can still be skipped.
 
 ## Conditional compatibility addons
 
@@ -84,7 +109,7 @@ always-on systems, including suppression or mortars, in `game.mods`.
 For reviewed GC Missions headers, `-PlanOnly` previews the published Workshop
 dependency lists and flags extra dependencies declared by the shared libraries.
 On a live launch, Reforger checks for updates, downloads and mounts the addons
-from the unpinned server config. Before reporting readiness, the launcher
+from the generated server config. Before reporting readiness, the launcher
 checks the installed shared-library dependencies and the mounted addon IDs.
 GitHub supplies the mission selection and verified runtime requirements.
 The playable build comes from Workshop. Launches stop when a GC Missions
@@ -227,12 +252,12 @@ Use `-AddonDirectory "D:\Reforger\addons"` to choose installed headers explicitl
 The default server directory is `C:\steamCMD\steamapps\common\Arma Reforger Server`. The launcher uses `ArmaReforgerServer.exe` from that directory and `configs\new-modpack.json` beneath it. Use `-ServerDirectory "D:\Reforger Server"` to select another installation with the same layout, or `-Config "D:\configs\event.json"` to override the server JSON. Add `-PlanOnly` to preview the scenario and mod list.
 
 Keep the header's adjacent `.conf.meta` and owning `addon.gproj` in their original layout. Use the header from the published build available to the server. For deployments that use portable metadata, `-ExportMetadata "Operation.launch.json"` can export a header and the launcher also accepts that export as input. A mission with script-selected content can declare extra Workshop GUIDs
-in its catalogue's `m_aRequiredAddonIds`. Legacy `m_aRequiredAddonVersions` entries still require each named addon by GUID. Workshop launches always request the latest published versions. Local diagnostic runs can verify explicitly pinned local packages. Use a self-contained header with verified runtime requirements.
+in its catalogue's `m_aRequiredAddonIds`. Legacy `m_aRequiredAddonVersions` entries still require each named addon by GUID. The server config controls Workshop versions. Local diagnostic runs can verify explicitly pinned local packages. Use a self-contained header with verified runtime requirements.
 
 **Live server output.** Run the batch file in Command Prompt. The dedicated server inherits that window and writes its full console output there, including Workshop downloads and mission loading. The launcher prints the verified readiness result in the same window. For troubleshooting, use the current run's engine `console.log` in the profile's `logs` folder.
 
 **What happens on launch.** The script reads the base config afresh. It keeps
-baseline mod entries, dropping any template versions, and adds the mission owner,
+baseline mod entries and their version pins, then adds the mission owner,
 author-declared requirements and the selected runtime roots by GUID. An optional
 baseline entry becomes required for that launch if the mission names it.
 Unpinned versions follow Workshop resolution. Reforger receives `-config` with

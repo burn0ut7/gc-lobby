@@ -187,12 +187,14 @@ function Assert-WorkshopMissionReady($cache, $metadata) {
     try {
         $issue = Get-WorkshopMissionIssue $cache $metadata.githubOwner $metadata.scenario $metadata
         if (!$issue) { return }
-        $release = Get-WorkshopRelease $metadata.githubOwner
+        $target = if ($entries -and $entries[$metadata.githubOwner].version) {
+            $entries[$metadata.githubOwner].version
+        } else { (Get-WorkshopRelease $metadata.githubOwner).version }
     } catch {
         Write-Warning "Could not verify the cached Workshop mission. Reforger will check it during startup. $($_.Exception.Message)"
         return
     }
-    if ($release.version -and $release.version -ceq $issue.version) {
+    if ($target -and $target -ceq $issue.version) {
         throw "$($issue.message) Stopped before server handoff."
     }
 }
@@ -504,9 +506,14 @@ if ($template.game.admins -is [pscustomobject]) {
     $template.game.admins = $adminIds
 }
 $entries = [ordered]@{}
+$baselinePins = @{}
 foreach ($entry in $template.game.mods) {
     $id = Get-AddonGuid $entry.modId
     if ($entries.Contains($id) -or $id -in $stock) { throw "Duplicate or vanilla baseline entry $id" }
+    if (!$Local -and $null -ne $entry.version -and !($entry.version -is [string] -and $entry.version.Length -eq 0)) {
+        if ($entry.version -isnot [string]) { throw "Expected a version string for $id" }
+        $baselinePins[$id] = (Get-AddonVersionPins @("$id=$($entry.version)"))[$id]
+    }
     $entry.PSObject.Properties.Remove('version')
     $entries[$id] = $entry
 }
@@ -610,6 +617,18 @@ function Assert-AddonVersion($addon, [string]$id, [string]$version) {
     }
 }
 
+function Confirm-WorkshopPins($entries, $installed, $requiredByDefault) {
+    foreach ($id in $entries.Keys) {
+        $entry = $entries[$id]
+        if (!$entry.version) { continue }
+        if (!$installed[$id]) {
+            if (Test-RequiredWorkshopRoot $entry $requiredByDefault) { throw "Missing pinned addon $id=$($entry.version)" }
+            continue
+        }
+        Assert-AddonVersion $installed[$id] $id $entry.version
+    }
+}
+
 function Read-WorkshopPage($id) {
     $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     $page = Invoke-WebRequest "https://reforger.armaplatform.com/workshop/${id}?check=$stamp" -UseBasicParsing -TimeoutSec 30
@@ -622,8 +641,34 @@ function Read-WorkshopPage($id) {
 
 function Get-WorkshopRelease($id) {
     if ($workshopReleases -and $workshopReleases.ContainsKey($id)) { return $workshopReleases[$id] }
-    $asset = (Read-WorkshopPage $id).asset
+    $pin = $entries[$id].version
+    if ($pin -and $cached[$id]) {
+        $file = Join-Path $cached[$id].directory 'ServerData.json'
+        if ([IO.File]::Exists($file)) {
+            $data = [IO.File]::ReadAllText($file) | ConvertFrom-Json
+            if ($data.id -eq $id -and $data.revision.version -ceq $pin) {
+                $deps = @{}
+                foreach ($dep in $cached[$id].dependencies) {
+                    if ($dep -notin $stock) { $deps[$dep] = $dep }
+                }
+                $workshopReleases[$id] = [pscustomobject]@{id=$id;name=$cached[$id].name;version=$pin;deps=$deps}
+                return $workshopReleases[$id]
+            }
+        }
+    }
+    try { $asset = (Read-WorkshopPage $id).asset }
+    catch {
+        if (!$pin) { throw }
+        $asset = $entries[$id]
+    }
     $version = $asset.currentVersionNumber
+    # The Workshop page only exposes dependency IDs for the current release.
+    # Older versions can also fall outside the visible version history.
+    if ($pin -and $pin -cne $version) {
+        Write-Warning "Dependencies for $id version $pin are unknown until Reforger installs it. Preview may be incomplete."
+        $workshopReleases[$id] = [pscustomobject]@{id=$id;name=$asset.name;version=$pin;deps=@{};deferred=$true}
+        return $workshopReleases[$id]
+    }
     $release = @($asset.versions | Where-Object { $_.version -ceq $version -and $_.published })
     if ($asset.id -ne $id -or $release.Count -ne 1 -or $asset.dependencies -isnot [array] -or
         $release[0].dependenciesCount -ne $asset.dependencies.Count) { throw "Incomplete Workshop release metadata for $id." }
@@ -653,6 +698,7 @@ function Get-WorkshopReview($entries, $requiredByDefault) {
     $wanted = @{}
     $unexpected = @{}
     $releases = @{}
+    $coreDeferred = $false
     foreach ($id in @($core + @($entries.Keys) | Sort-Object -Unique)) {
         try { $r = Get-WorkshopRelease $id }
         catch {
@@ -664,6 +710,7 @@ function Get-WorkshopReview($entries, $requiredByDefault) {
         }
         $releases[$id] = $r
         if ($id -in $core) {
+            if ($r.deferred) { $coreDeferred = $true }
             $allowed[$id] = $r.name
             foreach ($dep in $r.deps.Keys) { $allowed[$dep] = $r.deps[$dep] }
         }
@@ -673,7 +720,7 @@ function Get-WorkshopReview($entries, $requiredByDefault) {
         $wanted[$id] = $r.name
         foreach ($dep in $r.deps.Keys) {
             if ($dep -in $stock) { continue }
-            if ($id -in $libraries -and !$allowed.ContainsKey($dep)) {
+            if ($id -in $libraries -and !$coreDeferred -and !$allowed.ContainsKey($dep)) {
                 $unexpected["$id/$dep"] = "$($r.name) requires $($r.deps[$dep]) ($dep)"
             } else { $wanted[$dep] = $r.deps[$dep] }
         }
@@ -683,7 +730,7 @@ function Get-WorkshopReview($entries, $requiredByDefault) {
 
 # Only mandatory roots may activate another required mod. An optional RHS
 # baseline entry must never become mandatory through its compatibility patch.
-function Add-CompatibilityMods($index) {
+function Add-CompatibilityMods($index, [switch]$VerifyInstalled) {
     if (!$compatibility) { return }
     $pending = [Collections.Generic.Stack[string]]::new()
     $seen = @{}
@@ -695,9 +742,9 @@ function Add-CompatibilityMods($index) {
             $id = Get-AddonGuid $pending.Pop()
             if ($id -in $stock -or $seen.ContainsKey($id)) { continue }
             $seen[$id] = $true
-            if ($index.ContainsKey($id)) {
+            if ($index.ContainsKey($id) -and ($VerifyInstalled -or !$entries[$id].version)) {
                 $deps = $index[$id].dependencies
-            } elseif ($Local) {
+            } elseif ($Local -or $VerifyInstalled) {
                 throw "Cannot verify dependency $id. Its addon.gproj is missing."
             } else {
                 $deps = (Get-WorkshopRelease $id).deps.Keys
@@ -710,7 +757,9 @@ function Add-CompatibilityMods($index) {
             if ($entries.Contains($id) -or $seen.ContainsKey($id) -or $id -in $omitted) { continue }
             $missing = @($rule.requires | Where-Object { !$seen.ContainsKey((Get-AddonGuid $_)) })
             if (!$missing.Count) {
+                if ($VerifyInstalled) { throw "Installed dependencies require compatibility addon $id. Relaunch with the updated cache." }
                 $entries[$id] = [pscustomobject]@{modId=$id;name=$rule.name;required=$true}
+                if ($baselinePins[$id]) { Set-Field $entries[$id] version $baselinePins[$id] }
                 $pending.Push($id)
             }
         }
@@ -728,9 +777,16 @@ if ($Local) {
     foreach ($id in $versionPins.Keys) { Assert-AddonVersion $selected[$id] $id $versionPins[$id] }
 } else {
     $cached = @{}
+    # Website selections may rebuild the baseline. Only pin roots still selected.
+    foreach ($id in $entries.Keys) {
+        if ($baselinePins[$id]) { Set-Field $entries[$id] version $baselinePins[$id] }
+    }
     $folder = Join-Path $AddonDownloadDirectory 'addons'
     if (Test-Path -LiteralPath $folder -PathType Container) { $cached = Get-Projects @() @($folder) }
     Add-CompatibilityMods $cached
+    foreach ($id in $entries.Keys) {
+        if ($entries[$id].version) { Write-Host "Workshop pin: $id=$($entries[$id].version)" }
+    }
 }
 Set-Field $template.game mods @($entries.Values)
 $plan = [pscustomobject]@{scenario=$scenario; world=$world; worldFile=$knownWorldFile; coverage=$coverage; mods=@($entries.Values); baseline=$baseline; excluded=$omitted; optional=$optionalMods}
@@ -918,7 +974,14 @@ try {
                 if ($lines -match [regex]::Escape("-gcLaunchId $nonce") -and
                     $lines -match $nativeReadyPattern) { $ready = $true; break }
             }
-            if ($ready) { break }
+            if ($ready) {
+                if (!$Local -and $baselinePins.Count) {
+                    $installed = Get-Projects @() @((Join-Path $cache 'addons'))
+                    Confirm-WorkshopPins $entries $installed $template.game.modsRequiredByDefault
+                    Add-CompatibilityMods $installed -VerifyInstalled
+                }
+                break
+            }
             Start-Sleep -Milliseconds 500
             continue
         }
@@ -936,6 +999,8 @@ try {
                     if ((Test-RequiredWorkshopRoot $entries[$id] $template.game.modsRequiredByDefault) -or $id -in $actual) { $id }
                 }
                 $selected = Get-Dependencies $installed $roots
+                Confirm-WorkshopPins $entries $selected $template.game.modsRequiredByDefault
+                if ($baselinePins.Count) { Add-CompatibilityMods $selected -VerifyInstalled }
                 if ($metadata.githubOwner -or ($metadata.ownerId -and $coverage -eq 'reviewed mission runtime requirements')) {
                     $ownerKey = if ($metadata.githubOwner) { $metadata.githubOwner } else { $metadata.ownerId }
                     $owner = $selected[$ownerKey]

@@ -99,7 +99,7 @@ try {
     $target = '{AAAAAAAAAAAAAAAA}Missions/Test.conf'
     [IO.File]::WriteAllText((Join-Path $logs.FullName 'console.log'), "-gcLaunchId current -config test.json`nUnable to read the mission header '$target'")
     [IO.File]::WriteAllText((Join-Path $addon.FullName 'addon.gproj'), "GameProject { ID ""Test"" GUID ""$owner"" }")
-    [IO.File]::WriteAllText((Join-Path $addon.FullName 'ServerData.json'), '{"revision":{"version":"1.0.15","scenarios":[]}}')
+    [IO.File]::WriteAllText((Join-Path $addon.FullName 'ServerData.json'), '{"id":"62D55563549DA97C","revision":{"version":"1.0.15","scenarios":[]}}')
     # Empty PAC1 archive. The scenario catalogue alone cannot establish absence.
     [IO.File]::WriteAllBytes((Join-Path $addon.FullName 'data.pak'), [Text.Encoding]::ASCII.GetBytes("FORM`0`0`0$([char]4)PAC1"))
     if (Get-HeaderFailureHint $root 'previous' $target $owner $root) { throw 'Used a stale launch log' }
@@ -116,6 +116,22 @@ try {
     $latest = '1.0.16'
     Assert-WorkshopMissionReady $root $launch
     Assert-WorkshopMissionReady (Join-Path $root 'cold') $launch
+    $entries = @{}
+    $entries[$owner] = @{version='1.0.15';required=$true}
+    $packages = Get-Projects @() @((Join-Path $root 'addons'))
+    Confirm-WorkshopPins $entries $packages $true
+    try {
+        Assert-WorkshopMissionReady $root $launch
+        throw 'Allowed a known bad pinned mission'
+    } catch { if ($_.Exception.Message -notlike '*Stopped before server handoff*') { throw } }
+    $entries[$owner].version = '1.0.14'
+    $latest = '1.0.15'
+    Assert-WorkshopMissionReady $root $launch
+    try {
+        Confirm-WorkshopPins $entries $packages $true
+        throw 'Accepted the wrong installed version'
+    } catch { if ($_.Exception.Message -notlike 'Installed addon version mismatch*') { throw } }
+    $entries = @{}
 
     # Grey Dawn's terrain and its building pack both have empty dependency slots.
     $terrain = Join-Path $root 'terrain.gproj'

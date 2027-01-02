@@ -31,10 +31,10 @@ try {
         $body = @{props=@{pageProps=@{asset=$asset}}} | ConvertTo-Json -Depth 8 -Compress
         [pscustomobject]@{Content='<script id="__NEXT_DATA__">'+$body+'</script>'}
     }
-    $options = @{Mission=$mission;Config=$config;PlanOnly=$true;ProfileDirectory=$root}
+    $options = @{Mission=$mission;Config=$config;PlanOnly=$true;ProfileDirectory=$root;AddonDownloadDirectory=$root}
     foreach ($includeBlood in @($true,$false)) {
-        $mods = @(@{modId=$csi;name='CSI';required=$false;version='1.2.3'})
-        if ($includeBlood) { $mods += @{modId=$blood;name='Improved Blood Effect'} }
+        $mods = @(@{modId=$csi;name='CSI';required=$false;version='0.9.3'},@{modId=$owner;version='1.0.19'})
+        if ($includeBlood) { $mods += @{modId=$blood;name='Improved Blood Effect';version=''} }
         @{game=@{mods=$mods}} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $config
         $manual = & $launcher @options
         $managed = & $launcher @options -WorkerDirectory $root
@@ -45,9 +45,18 @@ try {
         if ($includeBlood) { $expected += $blood }
         if (Compare-Object $expected @($managed.mods.modId)) { throw 'Unexpected mod selection.' }
         if (!($managed.mods | Where-Object modId -eq $csi).required) { throw 'Mission requirement lost on overlap.' }
-        if ($managed.mods | Where-Object { $_.PSObject.Properties['version'] }) { throw 'Workshop launch pinned a mod version.' }
+        if (($managed.mods | Where-Object modId -eq $csi).version -cne '0.9.3' -or
+            ($managed.mods | Where-Object modId -eq $owner).version -cne '1.0.19' -or
+            ($managed.mods | Where-Object { $_.modId -eq $blood -and $_.PSObject.Properties['version'] })) {
+            throw 'Workshop version merge failed.'
+        }
     }
     Write-Output 'Manual and managed plans match before and after editing the server baseline.'
+    foreach ($bad in @('latest','1.2.x',123)) {
+        @{game=@{mods=@(@{modId=$owner;version=$bad})}} | ConvertTo-Json -Depth 5 | Set-Content $config
+        try { & $launcher @options; throw 'Accepted invalid pin' }
+        catch { if ($_.Exception.Message -notmatch 'Invalid required addon version|Expected a version string') { throw } }
+    }
     $bmp = '6730D59067916E3D'
     $fix = '68C322898FDCBBEA'
     foreach ($required in @($true,$false)) {
@@ -96,10 +105,15 @@ try {
         if ($_.Exception.Message -notlike 'Remove ACE RHS Compat Dev*') { throw }
     }
     $extra='CCCCCCCCCCCCCCCC'
+    @{game=@{mods=@(@{modId=$owner;version='1.0.19'},@{modId=$csi;version='0.9.3'},@{modId=$extra;version='2.0.0'})}} |
+        ConvertTo-Json -Depth 5 | Set-Content $config
     $choice=@{standard=$false;exclude=@($csi);include=@($extra);optional=@($extra)}
     $job=@{scenario=$metadata.scenario;world=$metadata.world;modSelection=$choice}
     $job | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $root 'assignment.json')
     $custom=& $launcher @options -WorkerDirectory $root
+    if ($custom.mods[0].version -cne '1.0.19' -or $custom.mods[1].version -cne '2.0.0') {
+        throw 'Custom pack lost selected version pins.'
+    }
     if (($custom.mods.modId -join ',') -ne "$owner,$extra" -or $custom.mods[1].required -ne $false) {
         throw 'Mod overrides did not replace baseline, omit the header root and add an optional root.'
     }
@@ -110,6 +124,15 @@ try {
         throw 'Mission owner could be excluded.'
     } catch { if ($_.Exception.Message -notlike 'Cannot skip mission infrastructure*') { throw } }
 
+    # Only the matching cache may trigger a compatibility patch for a historical pin.
+    $package = [IO.Directory]::CreateDirectory((Join-Path $root 'addons/fixture')).FullName
+    [IO.File]::WriteAllText((Join-Path $package 'addon.gproj'), "GameProject { ID ""Test"" GUID ""$csi"" Dependencies { ""$bmp"" } }")
+    [IO.File]::WriteAllText((Join-Path $package 'ServerData.json'), (@{id=$csi;revision=@{version='0.9.2'}} | ConvertTo-Json))
+    foreach ($version in '0.9.2','0.9.3') {
+        @{game=@{mods=@(@{modId=$csi;version=$version})}} | ConvertTo-Json -Depth 5 | Set-Content $config
+        $result = & $launcher @options
+        if (($fix -in $result.mods.modId) -ne ($version -eq '0.9.2')) { throw "Wrong cached dependencies for $version" }
+    }
     # Stand-ins exercise the real launch path without downloading or starting Reforger.
     $server = [IO.Directory]::CreateDirectory((Join-Path $root 'Test Server')).FullName
     $steam = Join-Path $root 'Steam Test.cmd'
@@ -123,6 +146,8 @@ public class TestServer {
 }
 '@
     $options.Remove('PlanOnly')
+    @{game=@{mods=@(@{modId=$owner;version='1.0.19'},@{modId=$csi;version='0.9.3'})}} |
+        ConvertTo-Json -Depth 5 | Set-Content $config
     $options.ServerExe = $exe
     $options.SteamCmd = $steam
     foreach ($code in 8,0) {
@@ -137,6 +162,11 @@ public class TestServer {
             throw "Unexpected SteamCMD arguments: $actual"
         }
         if ((Test-Path -LiteralPath (Join-Path $server 'started')) -ne ($code -eq 0)) { throw 'Server update gate failed.' }
+    }
+    $generated = Get-Content (Join-Path $root 'gc-launch.generated.json') -Raw | ConvertFrom-Json
+    if (($generated.game.mods | Where-Object modId -eq $owner).version -cne '1.0.19' -or
+        ($generated.game.mods | Where-Object modId -eq $csi).version -cne '0.9.3') {
+        throw 'Generated server config lost Workshop pins.'
     }
     Write-Output 'Only a successful SteamCMD update permits server startup.'
 } finally {
