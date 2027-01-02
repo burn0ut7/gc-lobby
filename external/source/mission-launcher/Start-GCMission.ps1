@@ -644,9 +644,9 @@ function Read-WorkshopDownloads($state, $profilePath, $nonce, $pins, $launchLog)
     $end = $chunk.LastIndexOf("`n") + 1
     $state.partial = $chunk.Substring($end)
     foreach ($line in $chunk.Substring(0,$end).Split("`n")) {
-        if ($line -notmatch '^\s*\d+:\d+:\d+\.\d+\s+BACKEND\s+: Downloading ([A-F0-9]{16}) version ([0-9.]+)\s*$') { continue }
-        $id = $Matches[1]
-        $download = $Matches[2]
+        if ($line -notmatch '^\s*\d+:\d+:\d+\.\d+\s+BACKEND\s+: (?:Downloading (?<id>[A-F0-9]{16}) version|Updating (?<id>[A-F0-9]{16}) from [0-9.]+ to) (?<target>[0-9.]+)\s*$') { continue }
+        $id = $Matches.id
+        $download = $Matches.target
         if (!$pins[$id]) { continue }
         $message = "Workshop download $id requested=$($pins[$id]) downloading=$download"
         [IO.File]::AppendAllText($launchLog, "$message`r`n")

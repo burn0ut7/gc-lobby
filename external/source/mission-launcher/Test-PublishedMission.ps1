@@ -152,6 +152,16 @@ try {
         Read-WorkshopDownloads $state $root 'current' $pins $diagnostics
         throw 'Allowed a conflicting download'
     } catch { if ($_.Exception.Message -notlike '*requested=1.0.19 downloading=1.0.20*') { throw } }
+    # Existing installations report the source and destination of an update.
+    $update = "22:52:01.511 BACKEND      : Updating $owner from"
+    [IO.File]::AppendAllText($console, "$update 1.0.20 to 1.0.19`r`n")
+    Read-WorkshopDownloads $state $root 'current' $pins $diagnostics
+    if ([IO.File]::ReadAllLines($diagnostics).Count -ne 3) { throw 'Missed the requested downgrade' }
+    [IO.File]::AppendAllText($console, "$update 1.0.19 to 1.0.20`r`n")
+    try {
+        Read-WorkshopDownloads $state $root 'current' $pins $diagnostics
+        throw 'Allowed an update away from a pin'
+    } catch { if ($_.Exception.Message -notlike '*requested=1.0.19 downloading=1.0.20*') { throw } }
 
     # Grey Dawn's terrain and its building pack both have empty dependency slots.
     $terrain = Join-Path $root 'terrain.gproj'
