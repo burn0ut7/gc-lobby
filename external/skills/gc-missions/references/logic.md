@@ -2,6 +2,28 @@
 
 Use the current `gc-lobby/scripts/Game/MissionFramework/README.md` and authored classes under `Events`, `Conditions`, `Actions`, `Areas`, `Flags` and `Interactions`. Inspect `scripts/Game/GC_LobbyManager.c` for registration and `Runtime/GC_MissionRuleEngine.c` for actual dispatch. The runtime's compiled objects are internal. Check logs for `GC | Mission Framework` diagnostics even after successful compilation.
 
+## Assign objectives for the debrief
+
+When building, porting or revising mission tasks, read each faction’s orders alongside its triggers and endings. For every meaningful goal the server can verify, add or reuse a **GC Lobby Manager → Objectives** entry. Include secondary tasks even if they never end the match. Briefing text, markers, header tags, triggers and a named winner alone create no objective rows.
+
+Ask what players should be able to answer after the match. “Did we get the convoy across?” deserves a row. A checkpoint that only spawns an ambush, a setup timer or a routine casualty cutoff usually does not. Group repeated targets under one goal when players care about the total.
+
+| Order | Evidence to use |
+| --- | --- |
+| Reach the rally point or extract the convoy | Use `GC_AreaCondition` on the named trigger area. Require the intended faction, number of survivors or actual vehicles. One scout entering proves only that scout arrived. |
+| Seize the depot or hold the pass | Use the [area rules](#area-control) for actual control or the promised hold duration. For “hold until relief”, check ownership at relief. |
+| Destroy two radios or disable a truck | Use `GC_EntityDamageCondition` on each uniquely named, damageable entity. Check Destroyed on the main area for destruction or the specified component for disablement. Count each radio once. |
+| Eliminate the commander or protect a VIP | For a named character, check Destroyed on the main damage area for death. Unconsciousness does not count. Check survival at the agreed endpoint. Death alone cannot prove who killed the target. |
+| Recover intel, rescue hostages or deliver supplies | Use the accepted interaction or flag and require the actual people or cargo at the destination when delivery matters. |
+
+1. Give each `GC_MissionObjective` a globally unique stable `m_sId`, owning `m_sFaction`, short player-facing `m_sTitle` matching the orders and `m_iTarget` (default 1). Give opponents their own tasks when assigned, such as **Destroy the radar** and **Protect the radar**.
+2. For reporting alone set `m_iWeight = 0` and `m_bRequiredForVictory = 0`. The default weight is 1. Preserve existing scoring, endings and countdowns. Only make a task required or worth points when the design calls for it.
+3. Reuse the event that proves the outcome. Put `GC_ObjectiveAction` with the matching `m_sObjective` before `GC_EndMissionAction`. Complete or Fail each affected task according to its own criteria. For multiple targets Add progress once per distinct success. For reversible control Set progress to the current count, including losses. Avoid duplicate triggers or polling just for the report.
+4. Trace alternative endings, timeout and the countdown. Resolve tasks when decided, Cancel withdrawn orders and keep genuinely unfinished progress. Guard settled results against late events. The report freezes at Debrief. A faction defeat alone does not mean every task failed.
+5. Visible tasks also appear in that faction’s briefing and journal. Omit `m_sMapAnchor` for unknown locations. Use `m_bHidden` for undisclosed orders and reveal only when justified. The first action reveals a task and unrevealed tasks stay out of the report. Keep routine updates silent. If reliable tracking would spoil intelligence or misrepresent success, explain the gap and keep the order in prose.
+
+Check the saved IDs and action paths for each side. In a Play check, inspect the actual debrief for the correct faction, title, state, progress and totals. Confirm the intended winner is unchanged.
+
 ## In-game messages
 
 **Default to silence.** Omit player and admin popups, broadcasts and scripted hints. Let players discover events through play and communicate what they learn. Never narrate cinematics, flag changes, timers, spawns, patrol movements or routine objective progress. Follow explicit maker requests for exceptions.
@@ -64,7 +86,7 @@ This illustrates authoring choices, not literal serialized syntax. Replace the e
 1. Define false flag `RecordsTaken`. Place the named `ArchiveDesk` interaction for the intended faction, single use, Call Flag `RecordsTaken`. Mark `ExitZone` with a closed area and a separate map marker. The marker name goes in the briefing link and the area name goes in the condition.
 2. For `ReturnRecords`, require Match, flag true and Area Condition on `ExitZone` with that faction's player targets and the chosen threshold. Specify whether any survivor, the original carrier or a proportion must arrive. A faction flag plus any survivor models team credit only. For physical cargo use a named entity requirement too.
 3. For `Deadline`, use a Match timer and require that success has not already been awarded. Make competing branches mutually exclusive using explicit state or predicates. Decide what happens if the last qualifying arrival and timeout coincide. Test the actual ordering, including any delayed actions. Add a loss path if the team can no longer finish.
-4. Route success, timeout and casualty outcomes to the appropriate ending. Check the countdown and actual AAR.
+4. Assign **Recover the records** and **Extract with the records** to the team. Complete the first on accepted pickup and the second on verified return. If time expires after pickup, retain the first success and fail extraction before ending. Route each outcome to its intended ending and check both rows in the debrief.
 5. Test early exit, wrong faction, duplicate use, success, timeout, no survivors, simultaneous results, reconnect and an empty zone. Verify the actual state change.
 
 ## Briefing parameters

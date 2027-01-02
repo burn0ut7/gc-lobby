@@ -11,6 +11,7 @@ Apply relevant defaults. Explain narrow departures for the brief or a deliberate
 - **Briefing.** Follow the [standard GC briefing](lobby.md#standard-gc-briefings). Give unassigned players a short mission description under Summary. Give each side scannable orders, a reason to act and credible intelligence. Apply the same fog of war to prose, links and map markers. Preserve reconnaissance and command decisions. Verify the remaining claims against the mission.
 - **AI.** Check the [active AI budget](balance.md#active-ai-budget). Give each group a purpose. Use [static sentries](content.md#static-ai-sentries) for specific posts and Defend for an area. Check relevant behavior during the [appropriate pass](../SKILL.md#when-to-test).
 - **Replayability.** Preserve the premise while making a [second plan](design.md#play-it-again) worthwhile. For variable missions [check extreme combinations](dynamic.md#review-the-extremes).
+- **Debrief.** Give each side [trackable Lobby objectives](logic.md#assign-objectives-for-the-debrief) for its actual orders wherever possible. Preserve the intended win rules and fog of war.
 - **Endings.** Give players a concrete objective beyond kill counts, a mission deadline and appropriate casualty limits. Define the result for each path and which wins if they coincide. Use Lobby's End Mission action with its standard two-minute countdown. See [endings](logic.md#ending-the-mission).
 
 ## Creator folders
