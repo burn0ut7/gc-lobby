@@ -130,7 +130,20 @@ class ServerPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "metadata does not match"):
             self.plan()
 
-    def test_workshop_always_requests_latest(self):
+    def test_workshop_preserves_only_selected_template_pins(self):
+        owner = self.deployment["missionAddonId"]
+        mods = [{"modId": owner, "version": "1.0.19"},
+                {"modId": "FFFFFFFFFFFFFFFF", "version": "2.0.0"}]
+        def resolve():
+            return make_plan(self.assignment, self.deployment, self.installed, ["0000000000000001"],
+                             {"game": {"mods": mods}}, "workshop")["config"]["game"]["mods"]
+        self.assertEqual([m for m in resolve() if "version" in m],
+                         [{"modId": owner, "required": True, "version": "1.0.19"}])
+        mods[0]["version"] = "latest"
+        with self.assertRaisesRegex(ValueError, "Invalid Workshop version"):
+            resolve()
+
+    def test_workshop_does_not_pin_from_installed_versions(self):
         for version in ("", "1.2.3"):
             for mod in self.installed.values():
                 mod["version"] = version

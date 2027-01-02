@@ -30,7 +30,9 @@ GC Missions Dev release.
 ```
 
 Any mod can have its own version string. Omit it or use an empty string to
-follow Workshop updates. Manual and website launches apply pins by GUID to
+follow Workshop updates. Website launches with a versions map use only the
+website selection. A blank field requests latest even if the server JSON has
+a version. Manual launches and older jobs without a versions map apply config pins by GUID to
 selected mods, including mods reselected by a custom pack. Excluded mods stay
 excluded. Adding a new entry also adds that mod to the standard baseline.
 Each dependency follows its own version settings. Keep the base file as the

@@ -47,14 +47,13 @@ Supply all candidate installed projects explicitly; only the selected closure
 enters the plan. Output creation refuses overwrite. The output includes the
 private template and may contain passwords; do not publish production plans.
 
-`workshop` mode requires installed `ServerData.json` version metadata for every
-selected addon and emits those exact versions in `game.mods`. `.gproj`, not
-ServerData, remains dependency authority. `local` mode emits an empty
+The legacy `workshop` planner keeps explicit template versions for selected
+mods only. Installed versions do not pin a release. Project files determine
+dependencies. `local` mode emits an empty
 `game.mods` and records exact project paths/identities/hashes in `mods`.
 `server_worker.py` mounts only these projects through a fresh junction directory
 and revalidates their project hashes and mission version pins before launch.
-Workshop jobs with mission pins download into a job-specific directory and
-verify the installed versions before acknowledging startup. Both modes retain
+Legacy Workshop jobs share the worker's download directory. Both modes retain
 the requested scenario.
 
 This module creates a plan only. The [worker](server-worker.md) consumes the

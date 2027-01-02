@@ -776,17 +776,19 @@ if ($template.game.admins -is [pscustomobject]) {
 }
 $entries = [ordered]@{}
 $baselinePins = @{}
+$selection = if ($WorkerDirectory) { $assignment.modSelection }
+# An explicit website selection owns all versions, including an empty (latest) map.
+$websiteVersions = $selection.versions
 foreach ($entry in $template.game.mods) {
     $id = Get-AddonGuid $entry.modId
     if ($entries.Contains($id) -or $id -in $stock) { throw "Duplicate or vanilla baseline entry $id" }
-    if (!$Local -and $null -ne $entry.version -and !($entry.version -is [string] -and $entry.version.Length -eq 0)) {
+    if (!$Local -and $null -eq $websiteVersions -and $null -ne $entry.version -and !($entry.version -is [string] -and $entry.version.Length -eq 0)) {
         if ($entry.version -isnot [string]) { throw "Expected a version string for $id" }
         $baselinePins[$id] = (Get-AddonVersionPins @("$id=$($entry.version)"))[$id]
     }
     $entry.PSObject.Properties.Remove('version')
     $entries[$id] = $entry
 }
-$selection = if ($WorkerDirectory) { $assignment.modSelection }
 $omitted = @()
 $optionalMods = @()
 if ($selection) {
@@ -806,6 +808,18 @@ if ($selection) {
         $id = Get-AddonGuid $value
         if ($id -in $stock -or $id -in $omitted) { throw "Invalid included addon $id." }
         $required += $id
+    }
+    if ($null -ne $websiteVersions) {
+        if ($websiteVersions -isnot [pscustomobject]) { throw 'Expected Workshop versions by addon ID.' }
+        foreach ($property in $websiteVersions.PSObject.Properties) {
+            $id = Get-AddonGuid $property.Name
+            if ($property.Value -isnot [string] -or $id -in $omitted -or $id -eq '69D0C0E789FF456C') {
+                throw "Invalid website version selection for $id."
+            }
+            if ($id -in $protected -and $id -notin $required) { $required += $id }
+            if (!$entries.Contains($id) -and $id -notin $required) { throw "Pinned addon $id is not selected." }
+            $baselinePins[$id] = (Get-AddonVersionPins @("$id=$($property.Value)"))[$id]
+        }
     }
     if ($metadata.githubOwner) {
         # The exact mounted set is still checked against the native dependency graph.

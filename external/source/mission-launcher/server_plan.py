@@ -170,8 +170,22 @@ def make_plan(assignment, deployment, installed, core_ids, template, mode):
         raise ValueError("Deployment must identify the packed world's addon-qualified worldFile")
     config = copy.deepcopy(template)
     config.setdefault("game", {})["scenarioId"] = scenario
-    config["game"]["mods"] = ([{"modId": identity, "required": True}
-                               for identity in sorted(selected)] if mode == "workshop" else [])
+    roots = {}
+    if mode == "workshop":
+        roots = {key: {"modId": key, "required": True} for key in sorted(selected)}
+        for entry in config["game"].get("mods", []):
+            version = entry.get("version")
+            if version is None or version == "":
+                continue
+            identity = guid(entry["modId"])
+            if identity not in roots:
+                continue
+            if not isinstance(version, str) or not re.fullmatch(VERSION, version):
+                raise ValueError(f"Invalid Workshop version for {identity}")
+            if "version" in roots[identity]:
+                raise ValueError(f"Duplicate Workshop pin for {identity}")
+            roots[identity]["version"] = version
+    config["game"]["mods"] = list(roots.values())
     plan = {"version": 1, "mode": mode, "requestId": request_id, "missionId": mission_id,
             "source": manifest["source"], "scenario": scenario, "world": world, "worldFile": world_file,
             "dependencyResolution": coverage, "headerSha256": deployment["headerSha256"],

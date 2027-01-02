@@ -52,6 +52,15 @@ try {
         }
     }
     Write-Output 'Manual and managed plans match before and after editing the server baseline.'
+    $web = @{standard=$true;include=@();exclude=@();optional=@();versions=@{}}
+    foreach ($pin in @('', '1.0.18')) {
+        if ($pin) { $web.versions[$owner]=$pin }
+        @{scenario=$metadata.scenario;world=$metadata.world;modSelection=$web} |
+            ConvertTo-Json -Depth 6 | Set-Content (Join-Path $root 'assignment.json')
+        $plan = & $launcher @options -WorkerDirectory $root
+        if ([string]($plan.mods | Where-Object modId -eq $owner).version -cne $pin -or
+            ($plan.mods | Where-Object modId -eq $csi).version) { throw 'Website versions inherited config pins.' }
+    }
     foreach ($bad in @('latest','1.2.x',123)) {
         @{game=@{mods=@(@{modId=$owner;version=$bad})}} | ConvertTo-Json -Depth 5 | Set-Content $config
         try { & $launcher @options; throw 'Accepted invalid pin' }
